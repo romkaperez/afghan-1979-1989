@@ -104,6 +104,7 @@ function playerKey(code) {
         if (PL.fiber) { PL.fiber.player = true; HUD.msg(tr('fiberGo')); }
       } else HUD.msg(tr('fiberNone'));
     }
+    if (code === 'KeyM' && PL.veh.S.arty) { PL.artyMap = !PL.artyMap; if (PL.artyMap && !PL.mapCur) PL.mapCur = { x: 320, y: 320 }; SND.click(); }
     if (code === 'KeyY' && PL.veh.m.wings) { PL.wingMode = ((PL.wingMode || 0) + 1) % 3; HUD.msg(tr('wing' + PL.wingMode)); SND.click(); }
     if (code === 'KeyF' && isAir(PL.veh) && PL.flares > 0 && PL.flareCd <= 0) { PL.flares--; PL.flareCd = 2; PL.veh.flareT = 3; SND.whoosh(PL.veh.pos); }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
@@ -460,6 +461,9 @@ function updateInVeh(dt) {
   }
   const plane = u.cls === 'plane';
   const fb = PL.fiber && PROJ.includes(PL.fiber) ? PL.fiber : null; if (!fb) PL.fiber = null;
+  if (PL.artyVeh !== u) { PL.artyVeh = u; PL.artyTgt = null; PL.artyMap = false; }
+  if (PL.artyMap && (!u.S.arty || fb)) PL.artyMap = false;
+  if (PL.artyMap) { PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0; }
   if (fb) { PL.fbYaw -= MOUSE.dx * SENS.v * 0.6; PL.fbPitch = clamp(PL.fbPitch - MOUSE.dy * SENS.v * 0.6, -1.3, 0.6); if (MOUSE.l && fb.t > 0.6) fb.t = 1e3; }
   else { PL.camYaw -= MOUSE.dx * SENS.v; PL.camPitch = clamp(PL.camPitch - MOUSE.dy * SENS.v, plane ? -1.45 : -1.2, plane ? 1.45 : 0.8); }
   PL.vis = 1; $('scope').style.display = 'none'; $('rdot').style.display = 'none';
@@ -499,13 +503,17 @@ function updateInVeh(dt) {
   }
   // ground vehicles: the turret follows the camera; LMB the main gun, Space the machine gun
   if (u.S.arty && !fb) {
-    const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, u.S.arty.range + 400, u), ap = camera.position.clone().addScaledVector(d, r ? r.t : u.S.arty.range + 400);
+    let r = true, ap;
+    if (PL.artyMap) { const sc = 640 / (WORLD.play * 2.1), x = (PL.mapCur.x - 320) / sc, z = (PL.mapCur.y - 320) / sc; ap = V3(x, heightAt(x, z), z); }
+    else if (PL.artyTgt) ap = PL.artyTgt;
+    else { const d = V3(0, 0, -1).applyEuler(camera.rotation); r = castRay(camera.position, d, u.S.arty.range + 400, u); ap = camera.position.clone().addScaledVector(d, r ? r.t : u.S.arty.range + 400); }
+    if (PL.artyMap && MOUSE.r && !PL.artyRHeld) { PL.artyTgt = null; HUD.msg(tr('artyTgtOff')); } PL.artyRHeld = MOUSE.r;
     const dist = Math.hypot(ap.x - u.pos.x, ap.z - u.pos.z);
     if (u.m.turret) u.m.turret.rotation.y = angLerp(u.m.turret.rotation.y, wrapA(Math.atan2(-(ap.x - u.pos.x), -(ap.z - u.pos.z)) - u.yaw), Math.min(1, dt * 3));
     if (u.m.gun) u.m.gun.rotation.x = lerp(u.m.gun.rotation.x, artyElev(u, dist), Math.min(1, dt * 3));
     PL.artyInfo = { dist, ok: r && dist <= u.S.arty.range };
     const click = MOUSE.l && !PL.artyHeld; PL.artyHeld = MOUSE.l;
-    if (click) { if (!r || dist > u.S.arty.range) HUD.msg(tr('artyFar')); else if (u.reload > 0 || u.salvo > 0) HUD.msg(tr('reloading')); else { artyFire(u, ap); HUD.msg(tr('artyGo')); } }
+    if (click) { if (!r || dist > u.S.arty.range) HUD.msg(tr('artyFar')); else if (u.reload > 0 || u.salvo > 0) HUD.msg(tr('reloading')); else { if (PL.artyMap) PL.artyTgt = ap.clone(); artyFire(u, ap); HUD.msg(tr('artyGo')); } }
   } else PL.artyInfo = null;
   if (!isAir(u) && u.S.gun && !fb && !u.S.arty) {
     const ap = vehAimPoint(); aimTurret(u, ap, dt);
