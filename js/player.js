@@ -565,7 +565,7 @@ function flyPlane(u, dt) {
   const aimY = PL.fl ? PL.fl.y : PL.camYaw, aimP = PL.fl ? PL.fl.p : PL.camPitch;
   const heavy = !!u.S.high || !!u.S.transport, wep = KEY.ShiftLeft || KEY.ShiftRight;
   u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, 0.25, 1);
-  const top = (heavy ? 60 + u.thr * 190 : 80 + u.thr * 160) * (wep ? 1.18 : 1);
+  const top = u.S.mach ? (110 + u.thr * 200) * (wep ? 1.38 : 1) : (heavy ? 60 + u.thr * 190 : 80 + u.thr * 160) * (wep ? 1.18 : 1);   // the interceptors pass Mach 1 on afterburner
   u.speed = lerp(u.speed || 150, top, Math.min(1, dt * 0.4));
   const dir = V3(0, 0, -1).applyEuler(new THREE.Euler(aimP + 0.08, aimY, 0, 'YXZ'));
   const wy = Math.atan2(-dir.x, -dir.z), wp = Math.asin(clamp(dir.y, -1, 1));

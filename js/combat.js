@@ -28,6 +28,8 @@ const VSPEC = {
   mig15: { cls: 'plane', arm: 0, hp: 300, build: buildMiG15, gun: 'gsh30', rockets: 8, bombs: 2, aam: 0, maxV: 250, fighter: true },
   f86: { cls: 'plane', arm: 0, hp: 300, build: buildF86, gun: 'hmg', rockets: 8, bombs: 2, aam: 2, maxV: 255, fighter: true },
   mig21: { cls: 'plane', arm: 0, hp: 320, build: buildMiG21, gun: 'gsh23', rockets: 16, bombs: 2, aam: 4, maxV: 290, fighter: true },
+  mig25: { cls: 'plane', arm: 1, hp: 520, build: buildMiG25, gun: 'gsh23', rockets: 0, bombs: 2, aam: 4, maxV: 420, fighter: true, mach: 1 },
+  f14: { cls: 'plane', arm: 1, hp: 540, build: buildF14, gun: 'gsh23', rockets: 0, bombs: 2, aam: 6, maxV: 430, fighter: true, mach: 1 },
   dshk: { cls: 'static', arm: 0, hp: 160, build: buildDShK, gun: 'hmg', tr: 2.5 },
   zu23: { cls: 'static', arm: 0, hp: 240, build: buildZU23, gun: 'zu', tr: 2.2, aa: true },
   m60: { cls: 'tank', arm: 3, hp: 950, build: buildM60, gun: 'shell115', mg: true, maxV: 13, acc: 3.3, turn: 0.55, tr: 0.85 },

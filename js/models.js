@@ -695,6 +695,48 @@ function buildF4() {
   bake(b);
   return { root, muz: mark(b, 'muzzle', 0, -0.6, -7), half: V3(6, 1.5, 9.6), cy: 0, eye: V3(0, 1, -4.6), podL: mark(b, 'pl', -3.2, -0.6, -0.8), podR: mark(b, 'pr', 3.2, -0.6, -0.8) };
 }
+// MiG-25: a big twin-finned interceptor of steel, box intakes, a high wing, two huge nozzles
+function buildMiG25() {
+  const root = new THREE.Group(), b = grp(root);
+  b.add(new THREE.Mesh(loftGeo(-10.5, 21, t => {
+    const w = t < 0.22 ? lerp(0.12, 0.62, Math.sqrt(t / 0.22)) : t < 0.38 ? lerp(0.62, 1.9, (t - 0.22) / 0.16) : t < 0.92 ? 1.9 : lerp(1.9, 1.6, (t - 0.92) / 0.08);
+    const h = t < 0.22 ? lerp(0.12, 0.7, Math.sqrt(t / 0.22)) : t < 0.38 ? lerp(0.7, 0.85, (t - 0.22) / 0.16) : 0.85;
+    return [w, h, t < 0.22 ? lerp(-0.15, 0.12, t / 0.22) : 0.12];
+  }, 20, 26), M.silver));
+  const c = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(0.45, 0.5, 1.7); part(b, c, M.glass, 0, 0.72, -5.6);
+  part(b, new THREE.ConeGeometry(0.4, 1.4, 14), M.silver, 0, 0, -11.2, -Math.PI / 2);
+  for (const s of [-1, 1]) {
+    part(b, BOX(1.25, 1.55, 5.6), M.silver, s * 1.55, 0.05, -2.6);
+    part(b, BOX(1.15, 1.4, 0.05), M.black, s * 1.6, 0.05, -5.42, 0, 0, s * 0.05);   // the intake mouths
+    part(b, wingGeo([[0, -1.6], [s * 5.2, 3.3], [s * 5.2, 4.6], [0, 5.2]].map(([x, z]) => [x + s * 1.8, z]), 0.16), M.silver, 0, 0.62, 0, 0, 0, -s * 0.06);
+    part(b, wingGeo([[0, 7.0], [s * 2.6, 9.4], [s * 2.6, 10.2], [0, 10.2]].map(([x, z]) => [x + s * 1.5, z]), 0.1), M.silver, 0, 0.0, 0);
+    part(b, finGeo([[0, 5.4], [3.2, 8.6], [3.2, 9.8], [0, 10.0]], 0.14), M.silver, s * 1.25, 0.8, 0, 0, 0, -s * 0.14);
+    part(b, BOX(0.03, 0.8, 0.8), M.star, s * 1.55, 2.4, 8.4, 0, 0, -s * 0.14);
+    tubeZ(b, 0.78, 0.6, M.black, s * 0.85, 0.05, 10.6, 14);
+  }
+  bake(b);
+  return { root, muz: mark(b, 'muzzle', 0, -0.7, -6), half: V3(7, 1.4, 10.6), cy: 0, eye: V3(0, 1.15, -5.6), nozzles: [[-0.85, 0.05, 11.2], [0.85, 0.05, 11.2]] };
+}
+// F-14 Tomcat: a navy interceptor, two engines wide apart, wings swept back, twin fins
+function buildF14() {
+  const root = new THREE.Group(), b = grp(root);
+  b.add(new THREE.Mesh(loftGeo(-10, 9, t => { const w = lerp(0.12, 0.72, Math.min(1, Math.sqrt(t / 0.5))), h = lerp(0.12, 0.78, Math.min(1, Math.sqrt(t / 0.5))); return [w, h, lerp(-0.2, 0.15, Math.min(1, t * 2))]; }, 16, 18), M.wgrey));
+  const c = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(0.48, 0.55, 2.4); part(b, c, M.glass, 0, 0.82, -5.0);
+  part(b, BOX(3.4, 0.42, 11.5), M.wgrey, 0, 0.05, 3.2);   // the flat "pancake" between the engines
+  for (const s of [-1, 1]) {
+    part(b, BOX(1.05, 1.3, 3.4), M.wgrey, s * 1.75, -0.05, -2.2);
+    part(b, BOX(0.95, 1.15, 0.05), M.black, s * 1.75, -0.05, -3.93);
+    tubeZ(b, 0.62, 9.5, M.wgrey, s * 1.75, -0.05, 4.2, 14);
+    tubeZ(b, 0.58, 0.5, M.black, s * 1.75, -0.05, 9.2, 14);
+    part(b, wingGeo([[0, -6.2], [s * 1.6, -1.2], [0, -1.2]].map(([x, z]) => [x + s * 1.7, z]), 0.14), M.wgrey, 0, 0.2, 0);   // the glove
+    part(b, wingGeo([[0, -1.3], [s * 5.6, 4.8], [s * 5.6, 5.7], [0, 2.6]].map(([x, z]) => [x + s * 3.2, z]), 0.14), M.wgrey, 0, 0.2, 0);
+    part(b, wingGeo([[0, 6.4], [s * 3.0, 9.0], [s * 3.0, 9.8], [0, 9.6]].map(([x, z]) => [x + s * 2.2, z]), 0.1), M.wgrey, 0, 0.0, 0);
+    part(b, finGeo([[0, 4.8], [3.0, 7.6], [3.0, 8.6], [0, 8.8]], 0.14), M.wgrey, s * 1.55, 0.6, 0, 0, 0, -s * 0.1);
+  }
+  marks(b, 2.3, 0.1, -0.5, 0.9);
+  bake(b);
+  return { root, muz: mark(b, 'muzzle', -0.5, -0.3, -7), half: V3(9, 1.4, 10), cy: 0, eye: V3(0, 1.2, -5.0), nozzles: [[-1.75, -0.05, 9.7], [1.75, -0.05, 9.7]] };
+}
 function buildB52() {
   const root = new THREE.Group(), b = grp(root);
   b.add(new THREE.Mesh(loftGeo(-24, 48, t => {

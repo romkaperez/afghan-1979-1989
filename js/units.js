@@ -542,3 +542,51 @@ function callAirstrike(p, side) {
     const u = addVeh(side === 'sov' ? 'su25' : 'f4', side, sx + k * 40, sz, a, { alt: 330, crew: true }); u.speed = 180; u.ai.strike = V3(p.x + k * 25, p.y, p.z + rand(-15, 15)); u.god = false;
   }
 }
+
+// ======================= SUPERSONIC =======================
+// Near Mach 1 a cone of vapour stands round the airframe; the interceptors light their afterburners; past Mach 1 the
+// shock trails behind as a cone, and whoever it sweeps over hears the double crack of the sonic boom.
+const SOUND_V = 343, _sb = V3(), _sd = V3();
+function vaporCone(u) {
+  const r = Math.min(3.2, Math.max(1.6, u.m.half.x * 0.38));
+  const g = new THREE.ConeGeometry(r, r * 2.2, 20, 1, true); g.rotateX(-Math.PI / 2);
+  const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xf4f6f8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+  mesh.position.set(0, 0.2, -u.m.half.z * 0.1); u.root.add(mesh); return mesh;
+}
+function abFlames(u) {
+  const list = [];
+  for (const n of u.m.nozzles || []) {
+    const g = new THREE.ConeGeometry(0.5, 4.5, 12, 1, true); g.rotateX(Math.PI / 2); g.translate(0, 0, 2.25);
+    const f = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xff9a40, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+    f.position.set(n[0], n[1], n[2]); u.root.add(f); list.push(f);
+  }
+  return list;
+}
+function sonicBoom(k) {
+  if (AU.ctx) { const t = anow(); burst(AU.master, t, 'lowpass', 170, 0.7, 0.5, 1.2 * k); burst(AU.master, t + 0.15, 'lowpass', 210, 0.7, 0.45, 1.0 * k); burst(AU.master, t, 'bandpass', 900, 0.6, 0.12, 0.5 * k); }
+  CAM.shake = Math.max(CAM.shake, 0.7 * k);
+}
+function updateSonic(dt) {
+  for (const u of UNITS) {
+    if (u.cls !== 'plane' || !u.root) continue;
+    const v = u.alive ? (u.player ? u.speed : u.vel.length() || u.speed) : 0, M = v / SOUND_V;
+    const cone = u.alive && M > 0.93 && M < 1.12;
+    if (cone && !u.vcone) u.vcone = vaporCone(u);
+    if (u.vcone) { u.vcone.visible = cone; if (cone) { u.vcone.material.opacity = 0.42 * (1 - Math.abs(M - 1.02) / 0.1) * (0.75 + Math.random() * 0.25); u.vcone.scale.setScalar(0.9 + Math.random() * 0.15); } }
+    if (u.S.mach) {
+      const on = u.alive && (u.player ? !!(KEY.ShiftLeft || KEY.ShiftRight) && PL.veh === u : M > 0.85);
+      if (on && !u.ab) u.ab = abFlames(u);
+      if (u.ab) for (const f of u.ab) { f.visible = on; if (on) f.scale.set(1, 1, 0.8 + Math.random() * 0.5); }
+    }
+    if (u.alive && M > 1) {
+      if (u.player && PL.veh === u) { if (!u.supersonic) { sonicBoom(0.45); HUD.msg(tr('sonic')); } }
+      else {
+        _sd.copy(u.vel).normalize(); _sb.copy(camera.position).sub(u.pos); const d = _sb.length();
+        const inside = d > 5 && d < 3500 && -_sb.dot(_sd) / d > Math.cos(Math.asin(1 / M));   // behind the aircraft, inside the shock cone
+        if (inside && !u.inCone) sonicBoom(clamp(1.2 - d / 3000, 0.25, 1));
+        u.inCone = inside;
+      }
+    } else u.inCone = false;
+    u.supersonic = u.alive && M > 1;
+  }
+}
