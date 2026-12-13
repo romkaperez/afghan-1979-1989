@@ -1,0 +1,218 @@
+'use strict';
+// ======================= UTILS =======================
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const rand = (a, b) => a + Math.random() * (b - a);
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+const angLerp = (a, b, t) => a + wrapA(b - a) * t;
+const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const $ = id => document.getElementById(id);
+const _v1 = V3(), _v2 = V3(), _v3 = V3(), _q1 = new THREE.Quaternion(), _m1 = new THREE.Matrix4();
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+// seeded random + gradient noise for the landscape
+let _seed = 1337;
+const srand = () => { _seed = (_seed * 16807) % 2147483647; return (_seed - 1) / 2147483646; };
+const PERM = new Uint8Array(512);
+{ const p = [...Array(256).keys()]; for (let i = 255; i > 0; i--) { const j = Math.floor(srand() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) PERM[i] = p[i & 255]; }
+function noise2(x, y) {
+  const X = Math.floor(x) & 255, Y = Math.floor(y) & 255; x -= Math.floor(x); y -= Math.floor(y);
+  const u = x * x * x * (x * (x * 6 - 15) + 10), v = y * y * y * (y * (y * 6 - 15) + 10);
+  const g = (h, x, y) => { h &= 7; const a = h < 4 ? x : y, b = h < 4 ? y : x; return ((h & 1) ? -a : a) + ((h & 2) ? -2 * b : 2 * b); };
+  const A = PERM[X] + Y, B = PERM[X + 1] + Y;
+  return lerp(lerp(g(PERM[A], x, y), g(PERM[B], x - 1, y), u), lerp(g(PERM[A + 1], x, y - 1), g(PERM[B + 1], x - 1, y - 1), u), v) * 0.5;
+}
+function fbm(x, y, oct = 5) { let s = 0, a = 1, f = 1, n = 0; for (let i = 0; i < oct; i++) { s += noise2(x * f, y * f) * a; n += a; a *= 0.5; f *= 2.03; } return s / n; }
+function ridged(x, y, oct = 5) { let s = 0, a = 1, f = 1, n = 0; for (let i = 0; i < oct; i++) { s += (1 - Math.abs(noise2(x * f, y * f) * 1.6)) * a; n += a; a *= 0.5; f *= 2.1; } return s / n; }
+
+// ======================= RENDERER / SCENE =======================
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.62;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 6000);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+const MAXANISO = renderer.capabilities.getMaxAnisotropy();
+
+// ---- sky: physical atmosphere, a late-afternoon sun over the mountains ----
+const SUN_DIR = V3(-0.55, 0.42, 0.35).normalize();
+const sky = new THREE.Sky(); sky.scale.setScalar(5000); scene.add(sky);
+Object.assign(sky.material.uniforms.turbidity, { value: 6 });
+sky.material.uniforms.rayleigh.value = 1.3; sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
+sky.material.uniforms.sunPosition.value.copy(SUN_DIR).multiplyScalar(1000);
+const sun = new THREE.DirectionalLight(0xfff0d6, 3.2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.04;
+scene.add(sun, sun.target);
+const hemi = new THREE.HemisphereLight(0xbfd4f0, 0x8a6e4e, 0.55); scene.add(hemi);
+scene.fog = new THREE.FogExp2(0xc9c0ae, 0.00068);
+// image-based lighting from the sky itself, so metal and paint reflect the real sky colour
+{
+  const pm = new THREE.PMREMGenerator(renderer), sc = new THREE.Scene(), s2 = new THREE.Sky();
+  s2.scale.setScalar(100); s2.material = sky.material.clone(); s2.material.uniforms = sky.material.uniforms;
+  s2.material.fragmentShader = s2.material.fragmentShader.replace('retColor, 1.0', 'retColor * 0.3, 1.0'); sc.add(s2);   // the sky light is gentler than the sky looks
+  scene.environment = pm.fromScene(sc, 0, 0.1, 200).texture;
+}
+// keep the sun's shadow box around whatever the camera is looking at
+function followSun(p) {
+  sun.position.set(p.x + SUN_DIR.x * 300, p.y + SUN_DIR.y * 300, p.z + SUN_DIR.z * 300);
+  sun.target.position.copy(p);
+}
+
+// ======================= TEXTURES =======================
+const texLoader = new THREE.TextureLoader();
+const TX = {};
+function tex(key, rep = 1, srgb = true) {
+  const id = key + '|' + rep;
+  if (TX[id]) return TX[id];
+  const t = texLoader.load(window.TEX[key]);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = MAXANISO;
+  if (srgb) t.encoding = THREE.sRGBEncoding;
+  return TX[id] = t;
+}
+function canvasTex(w, h, draw, rep = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.encoding = THREE.sRGBEncoding; t.anisotropy = MAXANISO;
+  return t;
+}
+
+// ======================= INPUT =======================
+const KEY = {}, MOUSE = { l: false, r: false, dx: 0, dy: 0, wheel: 0 };
+let locked = false;
+addEventListener('keydown', e => { if (e.code === 'Tab' || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault(); if (!e.repeat) onKey(e.code); KEY[e.code] = true; });
+addEventListener('keyup', e => { KEY[e.code] = false; });
+addEventListener('blur', () => { for (const k in KEY) KEY[k] = false; MOUSE.l = MOUSE.r = false; });
+addEventListener('mousedown', e => { if (!locked) return; if (e.button === 0) MOUSE.l = true; if (e.button === 2) MOUSE.r = true; });
+addEventListener('mouseup', e => { if (e.button === 0) MOUSE.l = false; if (e.button === 2) MOUSE.r = false; });
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('mousemove', e => { if (locked) { MOUSE.dx += e.movementX; MOUSE.dy += e.movementY; } });
+addEventListener('wheel', e => { MOUSE.wheel += Math.sign(e.deltaY); });
+document.addEventListener('pointerlockchange', () => { locked = document.pointerLockElement === renderer.domElement; if (!locked && GAME.state === 'play') pauseGame(); });
+function lockMouse() { try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} }
+let onKey = () => {};
+// Ctrl is crouch: during a mission the browser asks before Ctrl+W closes the tab
+addEventListener('beforeunload', e => { if (/Electron/.test(navigator.userAgent)) return; if (GAME.state === 'play' || GAME.state === 'pause') { e.preventDefault(); e.returnValue = ''; } });
+
+// ======================= AUDIO =======================
+// everything is synthesised; a sound far away arrives late (343 m/s), quieter and duller
+const AU = { ctx: null };
+function initAudio() {
+  if (AU.ctx) { AU.ctx.resume(); return; }
+  const C = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  AU.ctx = C;
+  AU.master = C.createGain(); AU.master.gain.value = 0.5;
+  // loud bangs are squeezed by a limiter so they never hurt the ears; deafness only muffles the sound
+  AU.muffle = C.createBiquadFilter(); AU.muffle.type = 'lowpass'; AU.muffle.frequency.value = 20000;
+  const comp = C.createDynamicsCompressor(); comp.threshold.value = -24; comp.knee.value = 8; comp.ratio.value = 16; comp.attack.value = 0.001; comp.release.value = 0.25;
+  AU.out = C.createGain(); AU.out.gain.value = typeof CFG !== 'undefined' ? CFG.vol ?? 0.7 : 0.7;
+  AU.master.connect(AU.muffle); AU.muffle.connect(comp); comp.connect(AU.out); AU.out.connect(C.destination);
+  const len = C.sampleRate * 2, b = C.createBuffer(1, len, C.sampleRate), d = b.getChannelData(0);
+  let br = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = (br + 0.02 * w) / 1.02; d[i] = w * 0.6 + br * 3; }
+  AU.noise = b;
+  // wind over the mountains
+  const ws = C.createBufferSource(); ws.buffer = b; ws.loop = true; const wf = C.createBiquadFilter(); wf.type = 'lowpass'; wf.frequency.value = 400;
+  const wg = C.createGain(); wg.gain.value = 0.05; ws.connect(wf); wf.connect(wg); wg.connect(AU.master); ws.start();
+  const lfo = C.createOscillator(); lfo.frequency.value = 0.09; const lg = C.createGain(); lg.gain.value = 250; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
+  AU.wind = wg;
+}
+const anow = () => AU.ctx.currentTime;
+// a node that places a sound in the world: panned, delayed by distance, quieter and duller far away
+function spot(pos, vol = 1, maxD = 2000) {
+  if (!AU.ctx || !pos) return null;
+  const C = AU.ctx, d = camera.position.distanceTo(pos);
+  if (d > maxD) return null;
+  const g = C.createGain(), f = C.createBiquadFilter(), p = C.createStereoPanner ? C.createStereoPanner() : null;
+  f.type = 'lowpass'; f.frequency.value = clamp(18000 / (1 + d / 60), 500, 18000);
+  g.gain.value = vol / (1 + d / 25) ** 1.15;
+  _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y);
+  const side = d > 0.5 ? (_v1.x * rx + _v1.z * rz) / d : 0;
+  g.connect(f); if (p) { p.pan.value = clamp(side * 0.8, -0.8, 0.8); f.connect(p); p.connect(AU.master); } else f.connect(AU.master);
+  return { n: g, t: anow() + Math.min(d / 343, 3) };
+}
+function burst(dst, t, filt, freq, q, dur, vol, att = 0.002) {
+  const C = AU.ctx, s = C.createBufferSource(); s.buffer = AU.noise;
+  const f = C.createBiquadFilter(); f.type = filt; f.frequency.value = freq; f.Q.value = q;
+  const g = C.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(dst); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+}
+function tone(dst, t, type, f0, f1, dur, vol, att = 0.003) {
+  const C = AU.ctx, o = C.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
+  const g = C.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dst); o.start(t); o.stop(t + dur + 0.05);
+}
+const SND = {
+  shot(pos, kind = 'ak', near = false) {
+    const s = spot(pos, kind === 'big' ? 3 : kind === 'mg' ? 2 : 1.4); if (!s) return;
+    const loud = kind === 'big' ? 1.3 : 1;
+    burst(s.n, s.t, 'lowpass', kind === 'big' ? 1400 : 3200, 0.7, kind === 'big' ? 0.5 : 0.22, 0.9 * loud);
+    burst(s.n, s.t, 'bandpass', 1800, 0.8, 0.06, 0.8 * loud, 0.001);
+    tone(s.n, s.t, 'sine', kind === 'big' ? 90 : 150, 40, kind === 'big' ? 0.35 : 0.12, 0.8 * loud);
+    if (camera.position.distanceTo(pos) > 120) burst(s.n, s.t + 0.15, 'lowpass', 600, 0.5, 1.2, 0.25);   // echo from the mountains
+  },
+  cannon(pos) { const s = spot(pos, 5); if (!s) return; tone(s.n, s.t, 'sine', 70, 25, 0.8, 1.2); burst(s.n, s.t, 'lowpass', 900, 0.5, 1.6, 1.2); burst(s.n, s.t + 0.25, 'lowpass', 400, 0.5, 2.5, 0.4); },
+  boom(pos, size = 1) {
+    const s = spot(pos, 4 * size, 4000); if (!s) return;
+    tone(s.n, s.t, 'sine', 60, 18, 1.2 + size * 0.5, 1.3);
+    burst(s.n, s.t, 'lowpass', 1200, 0.4, 1.5 + size, 1.3);
+    burst(s.n, s.t + 0.05, 'lowpass', 300, 0.6, 3 + size, 0.7, 0.05);
+    burst(s.n, s.t + 0.4, 'lowpass', 250, 0.5, 3.5, 0.35, 0.2);   // the rumble rolling back from the slopes
+  },
+  whoosh(pos) { const s = spot(pos, 1.2); if (!s) return; burst(s.n, s.t, 'bandpass', 900, 1.5, 0.9, 0.7, 0.05); },
+  crack(pos) { const s = spot(pos, 0.6, 60); if (!s) return; burst(s.n, s.t, 'highpass', 3000, 0.7, 0.05, 0.6, 0.001); },   // a bullet passing close
+  ric(pos) { const s = spot(pos, 0.5, 150); if (!s) return; tone(s.n, s.t, 'sine', rand(1800, 3500), rand(500, 900), 0.25, 0.25); },
+  hit(pos) { const s = spot(pos, 0.5, 200); if (!s) return; burst(s.n, s.t, 'bandpass', 2500, 2, 0.05, 0.5); },
+  clank(pos) { const s = spot(pos, 0.7, 200); if (!s) return; tone(s.n, s.t, 'square', 700, 300, 0.08, 0.3); burst(s.n, s.t, 'bandpass', 4000, 3, 0.08, 0.4); },
+  click() { if (!AU.ctx) return; const t = anow(); tone(AU.master, t, 'square', 1200, 800, 0.03, 0.15); },
+  reload() { if (!AU.ctx) return; const t = anow(); burst(AU.master, t, 'bandpass', 2500, 3, 0.06, 0.4); burst(AU.master, t + 0.9, 'bandpass', 1800, 3, 0.08, 0.5); burst(AU.master, t + 1.6, 'bandpass', 3000, 3, 0.05, 0.5); },
+  beep(f = 880, d = 0.08) { if (!AU.ctx) return; tone(AU.master, anow(), 'square', f, f, d, 0.12); },
+  hurt() { if (!AU.ctx) return; const t = anow(); burst(AU.master, t, 'lowpass', 500, 1, 0.25, 0.6); },
+};
+// a running engine, rotor or jet: a looping voice whose pitch and volume follow the vehicle
+function loopVoice(kind) {
+  if (!AU.ctx) return null;
+  const C = AU.ctx, g = C.createGain(); g.gain.value = 0;
+  const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 800;
+  const p = C.createStereoPanner ? C.createStereoPanner() : null;
+  g.connect(f); if (p) { f.connect(p); p.connect(AU.master); } else f.connect(AU.master);
+  const v = { g, f, p, kind, oscs: [] };
+  if (kind === 'rotor') {
+    const n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = C.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 500;
+    const am = C.createGain(); am.gain.value = 0.5; const lfo = C.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 18; const lg = C.createGain(); lg.gain.value = 0.5;
+    lfo.connect(lg); lg.connect(am.gain); n.connect(bp); bp.connect(am); am.connect(g); n.start(); lfo.start(); v.oscs.push(n, lfo); v.rate = lfo.frequency;
+    const t = C.createOscillator(); t.type = 'sawtooth'; t.frequency.value = 110; const tg = C.createGain(); tg.gain.value = 0.05; t.connect(tg); tg.connect(g); t.start(); v.oscs.push(t); v.pitch = t.frequency;
+  } else if (kind === 'jet') {
+    const n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = C.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1200; bp.Q.value = 0.4;
+    n.connect(bp); bp.connect(g); n.start(); v.oscs.push(n); v.pitch = bp.frequency;
+    const t = C.createOscillator(); t.type = 'triangle'; t.frequency.value = 2400; const tg = C.createGain(); tg.gain.value = 0.04; t.connect(tg); tg.connect(g); t.start(); v.oscs.push(t);
+  } else {
+    const o = C.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 40; const o2 = C.createOscillator(); o2.type = 'square'; o2.frequency.value = 41.5;
+    const og = C.createGain(); og.gain.value = 0.35; o.connect(og); o2.connect(og); og.connect(g); o.start(); o2.start(); v.oscs.push(o, o2); v.pitch = o.frequency; v.pitch2 = o2.frequency;
+    const n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const nf = C.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 300; const ng = C.createGain(); ng.gain.value = 0.3;
+    n.connect(nf); nf.connect(ng); ng.connect(g); n.start(); v.oscs.push(n);
+  }
+  return v;
+}
+function setVoice(v, pos, vol, rate) {
+  if (!v) return;
+  const d = camera.position.distanceTo(pos), t = anow();
+  v.g.gain.setTargetAtTime(vol / (1 + d / 30) ** 1.1, t, 0.1);
+  v.f.frequency.setTargetAtTime(clamp(9000 / (1 + d / 80), 300, 9000), t, 0.1);
+  if (v.p) { _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y); v.p.pan.setTargetAtTime(d > 1 ? clamp((_v1.x * rx + _v1.z * rz) / d, -0.8, 0.8) : 0, t, 0.1); }
+  if (v.kind === 'rotor') { v.rate.setTargetAtTime(15 + rate * 6, t, 0.2); v.pitch.setTargetAtTime(90 + rate * 40, t, 0.2); }
+  else if (v.kind === 'jet') v.pitch.setTargetAtTime(700 + rate * 1400, t, 0.2);
+  else { v.pitch.setTargetAtTime(32 + rate * 45, t, 0.15); v.pitch2.setTargetAtTime(33 + rate * 46, t, 0.15); }
+}
+function killVoice(v) { if (!v) return; try { v.g.gain.setTargetAtTime(0, anow(), 0.1); v.oscs.forEach(o => o.stop(anow() + 0.5)); } catch (e) {} }
+
+// ======================= GAME STATE =======================
+const GAME = { state: 'menu', side: 'sov', mission: null, t: 0, lang: 'ru' };

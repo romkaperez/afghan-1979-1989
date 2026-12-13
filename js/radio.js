@@ -1,0 +1,68 @@
+'use strict';
+// ======================= RADIO =======================
+// Radio talk as subtitles: the words are typed out letter by letter with a short "trrrt" blip,
+// a squelch click before and after a transmission. Background chatter during the battle and the
+// shouts at the drop: "Пошёл! Прыгай, прыгай!"
+const RADIO = { q: [], cur: null, t: 8, jumpN: 0, jumpT: 0 };
+
+function squelch(vol = 0.06) { if (AU.ctx) burst(AU.master, anow(), 'bandpass', 2400, 1.5, 0.1, vol); }
+function blip(freq, vol) {
+  if (!AU.ctx) return;
+  const C = AU.ctx, t = anow(), o = C.createOscillator(), g = C.createGain();
+  o.type = 'square'; o.frequency.value = freq * rand(0.94, 1.06);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.045);
+  o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + 0.05);
+}
+// o: shout (big, fast, no radio click), pitch (the speaker's voice), vol
+RADIO.say = function (text, o = {}) {
+  if (!text) return;
+  text = String(text).replace(/<[^>]+>/g, '').replace(/📻/g, '').trim(); if (!text) return;
+  const m = { text, shout: !!o.shout, pitch: o.pitch || (o.shout ? 330 : rand(150, 260)), vol: o.vol ?? (o.shout ? 0.05 : 0.03), i: 0, t: 0, hold: 0 };
+  if (o.shout) { RADIO.q.length = 0; RADIO.cur = null; RADIO.q.push(m); }
+  else if (RADIO.q.length < 3) RADIO.q.push(m);
+};
+RADIO.shout = t => RADIO.say(t, { shout: true });
+RADIO.jump = () => { RADIO.jumpN = 3; RADIO.jumpT = 0; };
+
+// background talk on the net: fictional call signs, nothing from real operations
+const CHATTER = {
+  sov: [
+    'Берёза, я Сокол-два, наблюдаю движение в зелёнке, приём.', 'Сокол-два, понял тебя, работай.', 'Коробочки выходят на рубеж, прикройте с высоты.',
+    'Вертушки, отработайте по склону, левее кишлака.', 'Трёхсотый один, нужна эвакуация, приём.', 'Внимание всем! Дух с трубой на крыше!',
+    'Броня, стоп! Впереди мины.', 'Грач, повторите заход, цель на десять часов.', 'Связь проверка. Как слышите меня, приём.', 'Слышу хорошо, приём.',
+    'Ястреб, я Берёза, огонь по дувалу, ориентир два.', 'Патроны на исходе, подбросьте цинк.', 'Работает ДШК с горки, подавить!', 'Высота наша, закрепляемся.',
+    'Внимание, ПЗРК в районе ущелья, вертушкам выше не подниматься.', 'Понял, отходим за броню.', 'Двигаемся к точке, будем через пять минут.',
+    'Берёза, я Гроза, вижу колонну, иду на сближение.', 'Всем постам, усилить наблюдение.', 'Миномёт бьёт с юга, корректирую.',
+  ],
+  muj: [
+    'Братья, шурави идут по дороге, готовьте засаду.', 'Держите кишлак, не отходить!', 'Вертолёт над ущельем, стреляйте «Стингером»!', 'Танк у арыка, нужен гранатомёт.',
+    'Патроны несут с перевала, ждите.', 'Отходим в сады, там не увидят.', 'Пулемёт на горку, быстро!', 'Самолёты! Всем в укрытие!',
+    'Мы на позиции, ждём сигнала.', 'Двое ранены, уносим в пещеру.', 'Шурави высаживаются у реки!', 'Держите дорогу, броня не должна пройти.',
+  ],
+};
+RADIO.update = function (dt) {
+  const el = $('sub'); if (!el) return;
+  const play = GAME.state === 'play';
+  if (!play && GAME.state !== 'respawn') { if (RADIO.cur || RADIO.q.length) { RADIO.cur = null; RADIO.q.length = 0; el.style.opacity = 0; } return; }
+  // the jumpmaster repeats while you are still aboard
+  if (play && RADIO.jumpN > 0 && (RADIO.jumpT -= dt) <= 0) {
+    if (!PL.ride || !PL.doorOpen) RADIO.jumpN = 0;
+    else { RADIO.jumpN--; RADIO.jumpT = 4; RADIO.shout(RADIO.jumpN === 2 ? 'Пошёл! Пошёл! Прыгай, прыгай!' : 'Прыгай! Прыгай!'); }
+  }
+  if (play && MISSION && (RADIO.t -= dt) <= 0) { RADIO.t = rand(14, 28); if (!RADIO.cur && !RADIO.q.length) RADIO.say(pick(CHATTER[PL.side] || CHATTER.sov)); }
+  // typing out the current line
+  if (!RADIO.cur && RADIO.q.length) {
+    RADIO.cur = RADIO.q.shift(); el.className = RADIO.cur.shout ? 'shout' : ''; el.style.opacity = 1;
+    if (!RADIO.cur.shout) squelch();
+  }
+  const m = RADIO.cur; if (!m) return;
+  if (m.i < m.text.length) {
+    m.t += dt * (m.shout ? 45 : 32);
+    while (m.t >= 1 && m.i < m.text.length) {
+      m.t -= 1; const ch = m.text[m.i++];
+      if (/[A-Za-zА-Яа-яЁёІіЇїЄє0-9]/.test(ch) && m.i % 2) blip(m.pitch, m.vol);
+    }
+    el.textContent = (m.shout ? '' : '📻 ') + m.text.slice(0, m.i);
+    if (m.i >= m.text.length) { m.hold = m.shout ? 1.6 : 2.8; if (!m.shout) squelch(0.04); }
+  } else if ((m.hold -= dt) <= 0) { RADIO.cur = null; if (!RADIO.q.length) el.style.opacity = 0; }
+};

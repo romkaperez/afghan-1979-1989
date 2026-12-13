@@ -1,0 +1,339 @@
+'use strict';
+// ======================= UNITS =======================
+// Every soldier, vehicle, gun and aircraft is a unit: side, health, armour class, a model, and AI or the player.
+const UNITS = [];
+let UID = 1;
+const VSPEC = {
+  // cls, armour (0 soft .. 3 tank), hp, crew seat height, gun
+  t62: { cls: 'tank', arm: 3, hp: 900, build: buildT62, gun: 'shell115', mg: true, maxV: 12, acc: 3.2, turn: 0.55, tr: 0.8 },
+  bmp: { seats: 7, cls: 'ifv', arm: 2, hp: 520, build: buildBMP, gun: 'he73', mg: true, fiber: 4, maxV: 15, acc: 4, turn: 0.7, tr: 1.2 },
+  btr: { seats: 8, cls: 'apc', arm: 2, hp: 420, build: buildBTR, gun: 'kpvt', mg: false, maxV: 17, acc: 4, turn: 0.55, tr: 1.4 },
+  zil: { cls: 'truck', arm: 0, hp: 180, build: () => buildZIL('cargo'), maxV: 14, acc: 3, turn: 0.5 },
+  fuel: { cls: 'truck', arm: 0, hp: 120, build: () => buildZIL('fuel'), maxV: 13, acc: 3, turn: 0.5, boom: 6 },
+  uaz: { cls: 'car', arm: 0, hp: 110, build: buildUAZ, maxV: 22, acc: 6, turn: 0.9 },
+  mi24: { cls: 'heli', arm: 1, hp: 600, build: buildMi24, gun: 'yakb', rockets: 64, maxV: 60 },
+  mi8: { cls: 'heli', arm: 0, hp: 420, build: buildMi8, rockets: 32, maxV: 55, seats: 10 },
+  su25: { cls: 'plane', arm: 1, hp: 500, build: buildSu25, gun: 'gsh30', rockets: 40, bombs: 4, aam: 2, maxV: 240 },
+  tu22: { cls: 'plane', arm: 1, hp: 1600, build: buildTu22, bombs: 24, maxV: 250, high: true },
+  f4: { cls: 'plane', arm: 1, hp: 420, build: buildF4, gun: 'gsh23', rockets: 24, bombs: 6, aam: 4, maxV: 280, fighter: true },
+  b52: { cls: 'plane', arm: 1, hp: 2200, build: buildB52, bombs: 40, maxV: 230, high: true },
+  c130: { cls: 'plane', arm: 1, hp: 1400, build: buildC130, bombs: 16, maxV: 160, seats: 30, transport: true },
+  ah1: { cls: 'heli', arm: 1, hp: 520, build: buildAH1, gun: 'yakb', rockets: 38, maxV: 62 },
+  uh1: { cls: 'heli', arm: 0, hp: 360, build: buildUH1, rockets: 14, maxV: 55, seats: 8 },
+  il76: { cls: 'plane', arm: 1, hp: 1900, build: () => buildJetLifter(false), bombs: 24, maxV: 200, seats: 40, transport: true },
+  c141: { cls: 'plane', arm: 1, hp: 1900, build: () => buildJetLifter(true), bombs: 24, maxV: 205, seats: 40, transport: true },
+  an12: { cls: 'plane', arm: 1, hp: 1400, build: buildAn12, bombs: 16, maxV: 165, seats: 30, transport: true },
+  mig15: { cls: 'plane', arm: 0, hp: 300, build: buildMiG15, gun: 'gsh30', rockets: 8, bombs: 2, aam: 0, maxV: 250, fighter: true },
+  f86: { cls: 'plane', arm: 0, hp: 300, build: buildF86, gun: 'hmg', rockets: 8, bombs: 2, aam: 2, maxV: 255, fighter: true },
+  mig21: { cls: 'plane', arm: 0, hp: 320, build: buildMiG21, gun: 'gsh23', rockets: 16, bombs: 2, aam: 4, maxV: 290, fighter: true },
+  dshk: { cls: 'static', arm: 0, hp: 160, build: buildDShK, gun: 'hmg', tr: 2.5 },
+  zu23: { cls: 'static', arm: 0, hp: 240, build: buildZU23, gun: 'zu', tr: 2.2, aa: true },
+  m60: { cls: 'tank', arm: 3, hp: 950, build: buildM60, gun: 'shell115', mg: true, maxV: 13, acc: 3.3, turn: 0.55, tr: 0.85 },
+  m113: { seats: 8, cls: 'apc', arm: 2, hp: 400, build: buildM113, gun: 'hmg', mg: false, maxV: 17, acc: 4.2, turn: 0.7, tr: 1.6 },
+  tech: { cls: 'car', arm: 0, hp: 130, build: buildTech, gun: 'hmg', maxV: 21, acc: 5.5, turn: 0.85, tr: 2.2 },
+  jeep: { cls: 'car', arm: 0, hp: 100, build: buildJeep, maxV: 24, acc: 6, turn: 0.95 },
+  m2: { cls: 'static', arm: 0, hp: 160, build: buildM2, gun: 'hmg', tr: 2.5 },
+  vulcan: { cls: 'static', arm: 0, hp: 240, build: buildVulcan, gun: 'zu', tr: 2.4, aa: true },
+  depot: { cls: 'static', arm: 2, hp: 400, build: buildDepot, boom: 8 },
+};
+function addMan(side, x, z, weapon = 'ak', ai = {}, look = undefined) {
+  const m = buildSoldier(side, weapon, look || (typeof aiLook === 'function' ? aiLook(side, weapon) : {})); scene.add(m.root);
+  const u = { id: UID++, kind: 'man', side, weapon, hp: 100, maxHp: 100, alive: true, pos: V3(x, heightAt(x, z), z), yaw: ai.yaw ?? rand(-3, 3), pitch: 0, vel: V3(), crouch: false, m, root: m.root,
+    ai: Object.assign({ mode: 'hold', home: V3(x, 0, z), t: rand(0, 0.5), cool: rand(0.5, 2), burst: 0, react: 0, rpgT: 0, ammo: weapon === 'rpg' ? 4 : weapon === 'stinger' ? 3 : 999 }, ai) };
+  UNITS.push(u); return u;
+}
+function addVeh(type, side, x, z, yaw = 0, extra = {}) {
+  const S = VSPEC[type], m = S.build(); scene.add(m.root);
+  const u = Object.assign({ id: UID++, kind: 'veh', type, side, cls: S.cls, arm: S.arm, hp: S.hp, maxHp: S.hp, alive: true, S, m, root: m.root,
+    pos: V3(x, heightAt(x, z), z), yaw, pitch: 0, roll: 0, speed: 0, vel: V3(), tYaw: 0, gPitch: 0, reload: 0, mgT: 0, crew: true, ai: { t: rand(0, 1), cool: rand(1, 3) } }, extra);
+  if (S.cls === 'heli' || S.cls === 'plane') { u.alt = extra.alt ?? 80; u.pos.y = heightAt(x, z) + u.alt; u.rot = 0; u.ammoR = S.rockets || 0; u.ammoB = S.bombs || 0; u.ammoA = S.aam || 0; u.ammoG = 0; u.bombK = 'bomb'; }
+  u.voice = null; u.ammoF = S.fiber || 0;
+  UNITS.push(u); placeVeh(u, 0); return u;
+}
+// stand a ground vehicle on the slope under it
+function placeVeh(u, dt) {
+  const r = u.root;
+  if (u.cls === 'heli' || u.cls === 'plane') { r.position.copy(u.pos); r.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ'); return; }
+  if (u.cls === 'static') { u.pos.y = heightAt(u.pos.x, u.pos.z); r.position.copy(u.pos); r.rotation.y = u.yaw; return; }
+  const h = u.m.half, fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), rx = -fz, rz = fx;
+  const hf = heightAt(u.pos.x + fx * h.z * 0.8, u.pos.z + fz * h.z * 0.8), hb = heightAt(u.pos.x - fx * h.z * 0.8, u.pos.z - fz * h.z * 0.8);
+  const hr = heightAt(u.pos.x + rx * h.x * 0.8, u.pos.z + rz * h.x * 0.8), hl = heightAt(u.pos.x - rx * h.x * 0.8, u.pos.z - rz * h.x * 0.8);
+  const tp = Math.atan2(hf - hb, h.z * 1.6), tr = Math.atan2(hr - hl, h.x * 1.6), k = dt ? Math.min(1, dt * 8) : 1;
+  u.pitch = lerp(u.pitch, tp, k); u.roll = lerp(u.roll, -tr, k);
+  u.pos.y = Math.max((hf + hb + hr + hl) / 4, heightAt(u.pos.x, u.pos.z));
+  r.position.copy(u.pos); r.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ');
+}
+const enemyOf = (a, b) => a.side !== b.side && b.side !== 'none';
+const isAir = u => u.cls === 'heli' || u.cls === 'plane';
+const unitCenter = (u, out = V3()) => u.kind === 'man' ? out.set(u.pos.x, u.pos.y + (u.prone ? 0.25 : u.crouch ? 0.7 : 1.1), u.pos.z) : out.copy(u.pos).add(_v3.set(0, u.m.cy, 0).applyEuler(u.root.rotation));
+const unitEye = (u, out = V3()) => u.kind === 'man' ? out.set(u.pos.x, u.pos.y + (u.prone ? 0.38 : u.crouch ? 1.05 : 1.6), u.pos.z) : u.m.eye ? u.root.localToWorld(out.copy(u.m.eye)) : unitCenter(u, out);
+
+// ======================= RAYCAST =======================
+const _inv = new THREE.Matrix4(), _ro = V3(), _rd = V3(), _rv = V3();   // own scratch vectors: callers pass _v1 as the direction
+function rayUnits(o, d, maxD, ignore) {
+  let best = maxD, hit = null, part = 'body';
+  for (const u of UNITS) {
+    if (u === ignore || (ignore && ignore.inVeh === u) || u.ghost) continue;
+    if (u.kind === 'man') {
+      if (!u.alive || u.inVeh) continue;
+      // capsule from the feet to the top of the head
+      const top = u.prone ? 0.5 : u.crouch ? 1.25 : 1.8, ax = u.pos.x, az = u.pos.z;
+      const wx = o.x - ax, wz = o.z - az, a = d.x * d.x + d.z * d.z, b = wx * d.x + wz * d.z, c = wx * wx + wz * wz - 0.09;
+      if (a < 1e-9) continue;
+      const disc = b * b - a * c; if (disc < 0) continue;
+      const t = (-b - Math.sqrt(disc)) / a; if (t < 0 || t > best) continue;
+      const y = o.y + d.y * t - u.pos.y; if (y < 0 || y > top) continue;
+      best = t; hit = u; part = y > top - 0.27 ? 'head' : 'body';
+    } else {
+      if (!u.alive && u.cls !== 'tank' && u.cls !== 'ifv' && u.cls !== 'apc') continue;
+      const R = Math.max(u.m.half.x, u.m.half.y, u.m.half.z) * 1.5;
+      _rv.copy(u.pos).sub(o); const along = _rv.dot(d); if (along < -R || along > best + R) continue;
+      if (_rv.lengthSq() - along * along > R * R) continue;
+      u.root.updateMatrixWorld(); _inv.copy(u.root.matrixWorld).invert();
+      _ro.copy(o).applyMatrix4(_inv); _rd.copy(d).transformDirection(_inv);
+      const h = u.m.half, cy = u.m.cy;
+      let t0 = 0, t1 = best;
+      for (const [oo, dd, lo, hi] of [[_ro.x, _rd.x, -h.x, h.x], [_ro.y, _rd.y, cy - h.y, cy + h.y], [_ro.z, _rd.z, -h.z, h.z]]) {
+        if (Math.abs(dd) < 1e-9) { if (oo < lo || oo > hi) { t0 = 1e9; break; } continue; }
+        let a = (lo - oo) / dd, c = (hi - oo) / dd; if (a > c) [a, c] = [c, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, c); if (t0 > t1) break;
+      }
+      if (t0 <= t1 && t0 < best) { best = t0; hit = u; part = 'body'; }
+    }
+  }
+  return hit ? { t: best, u: hit, part } : null;
+}
+// what a ray hits first: a unit, a building or the ground
+function castRay(o, d, maxD, ignore) {
+  const g = rayGround(o, d, maxD), gt = g < 0 ? maxD : g;
+  const b = rayBld(o, d, gt), bt = b ? b.t : gt;
+  const u = rayUnits(o, d, bt, ignore);
+  if (u) return { t: u.t, u: u.u, part: u.part, type: 'unit' };
+  if (b) return { t: b.t, type: 'bld' };
+  if (g >= 0) return { t: g, type: 'ground' };
+  return null;
+}
+
+// ======================= DAMAGE =======================
+// how much of each kind of hit gets through each armour class
+const ARMF = { mine: [3, 1, 0.25, 0.35], bullet: [0.55, 0.12, 0, 0], hmg: [1, 0.6, 0.3, 0.02], blast: [1, 1, 0.55, 0.3], heat: [1.2, 1.2, 1.25, 0.9], ap: [1.5, 1.5, 1.4, 1.1] };
+let onKill = () => {}, onPlayerHurt = () => {};
+function damage(u, amount, kind, from, part = 'body', dir = null) {
+  if (!u.alive || u.god) return;
+  let dmg = amount;
+  if (u.kind === 'man') { if (part === 'head') dmg *= 2.6; if (kind === 'blast' || kind === 'heat') dmg *= 1; }
+  else dmg *= ARMF[kind] ? ARMF[kind][u.arm] : 1;
+  if (dmg <= 0) return;
+  u.hp -= dmg; u.lastHit = from; u.hitT = 0;
+  if (u.ai) { u.ai.alert = 3; if (from && from.alive !== undefined && !u.ai.target && enemyOf(u, from)) u.ai.target = from; }
+  if (u.isPlayer || u.player) onPlayerHurt(dmg, dir, from);
+  if (u.hp <= 0) kill(u, from, kind);
+}
+function kill(u, from, kind) {
+  if (!u.alive) return;
+  u.alive = false; u.hp = 0;
+  if (u.kind === 'man') {
+    u.m.fallDir = Math.random() < 0.5 ? -1.45 : 1.4; u.deadT = 0;
+    if (u.inVeh) u.root.visible = false;
+  } else {
+    const p = unitCenter(u, V3());
+    const big = u.S.boom || (u.cls === 'tank' ? 5 : u.cls === 'plane' || u.cls === 'heli' ? 4 : 3);
+    if (isAir(u)) { for (const c of UNITS) if (c.inVeh === u && c.alive && !c.isPlayer) kill(c, from, kind); u.falling = true; u.fallSpin = rand(-2, 2); addFire(u.root, V3(0, u.m.cy + 0.5, 0), 2, 60); explosionFx(p, 2, true); }
+    else {
+      explosionFx(p, big);
+      u.root.traverse(o => { if (o.isMesh && o.material !== M.glass) o.material = M.burnt; });
+      if (u.m.turret && u.cls === 'tank' && Math.random() < 0.6) { u.popT = 0; u.popV = V3(rand(-2, 2), rand(9, 14), rand(-2, 2)); }
+      addFire(u.root, V3(0, u.m.cy + 0.8, 0), u.cls === 'truck' ? 2 : 1.6, 90);
+      if (u.voice) { killVoice(u.voice); u.voice = null; }
+      // the crew and passengers die with it, or bail out burned
+      for (const c of UNITS) if (c.inVeh === u && c.alive && !c.isPlayer) { if (Math.random() < 0.5) { c.inVeh = null; c.root.visible = true; c.pos.copy(u.pos).add(V3(rand(-3, 3), 0, rand(-3, 3))); damage(c, 70, 'blast', from); } else kill(c, from, kind); }
+      if (u.S.boom) blast(p, u.S.boom * 1.5, 18 + u.S.boom * 2, 300, from, 'blast');
+    }
+    if (u.voice && !isAir(u)) { killVoice(u.voice); u.voice = null; }
+  }
+  onKill(u, from);
+}
+// a blast: hurts everything inside the radius, less further out; people behind a wall are spared
+function blast(p, size, radius, dmg, from, kind = 'blast') {
+  explosionFx(p, size);
+  for (const u of UNITS) {
+    if (!u.alive) continue;
+    const c = unitCenter(u, _v2), d = c.distanceTo(p); if (d > radius) continue;
+    if (u.kind === 'man' && !u.inVeh && d > 2 && !losClear(_v3.copy(p).add(V3(0, 0.4, 0)), c)) continue;
+    const k = (1 - d / radius) ** 1.6;
+    damage(u, dmg * k, kind, from, 'body', V3().copy(c).sub(p).normalize());
+    if (u.kind === 'man' && !u.alive) u.m.fallDir = -1.45;
+  }
+  // a blast next to the player knocks the breath out of them
+  if (PL && PL.body && PL.body.alive) { const d = camera.position.distanceTo(p); if (d < radius * 1.5) PL.deaf = Math.max(PL.deaf, clamp(1 - d / (radius * 1.5), 0, 1) * 2.5); }
+  // nearby traps go off too
+  for (const t of TRAPS) if (t.armed && t.pos.distanceTo(p) < radius * 0.5) triggerTrap(t, from);
+}
+
+// ======================= GUNS =======================
+const CAL = { ak: { dmg: 34, kind: 'bullet', sp: 715 }, akm: { dmg: 40, kind: 'bullet', sp: 715 }, svd: { dmg: 95, kind: 'bullet', sp: 830 }, bur: { dmg: 90, kind: 'bullet', sp: 740 }, zu: { dmg: 75, kind: 'hmg', sp: 970, he: 0.6 }, pkm: { dmg: 40, kind: 'bullet', sp: 825 }, hmg: { dmg: 70, kind: 'hmg', sp: 840 }, kpvt: { dmg: 90, kind: 'hmg', sp: 990 }, yakb: { dmg: 60, kind: 'hmg', sp: 860 }, gsh30: { dmg: 110, kind: 'hmg', sp: 870, he: 1.2 }, gsh23: { dmg: 80, kind: 'hmg', sp: 700 } };
+let tracerN = 0;
+function fireBullet(o, dir, cal, shooter, spread = 0) {
+  const C = CAL[cal]; if (shooter && PL.body && shooter.side !== PL.side) shooter.spotT = 4;
+  const d = _v1.copy(dir); if (spread) { d.x += rand(-1, 1) * spread; d.y += rand(-1, 1) * spread; d.z += rand(-1, 1) * spread; } d.normalize();
+  const D = d.clone(), r = castRay(o, D, 1200, shooter && shooter.inVeh ? shooter.inVeh : shooter);
+  const end = V3().copy(o).addScaledVector(D, r ? r.t : 1200);
+  if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu') tracer(V3().copy(o).addScaledVector(D, 2), end, C.sp);
+  // a bullet cracking past the player's head
+  if (shooter && PL.body && shooter.side !== PL.side) { _v2.copy(camera.position).sub(o); const al = _v2.dot(D); if (al > 5 && al < (r ? r.t : 1200)) { const miss = _v2.addScaledVector(D, -al).length(); if (miss < 3) { SND.crack(camera.position); PL.supp = Math.min(1, PL.supp + 0.25); } } }
+  if (!r) return null;
+  if (r.type === 'unit') {
+    const u = r.u; damage(u, C.dmg * rand(0.85, 1.15), C.kind, shooter, r.part, D);
+    impactFx(end, u.kind === 'man' ? 'flesh' : 'metal', D.clone().negate());
+    if (shooter && (shooter.isPlayer || shooter.player)) HUD.hitMark(u.kind === 'man' ? (u.alive ? 1 : 2) : (u.arm >= 2 && C.kind === 'bullet' ? 0 : 1));
+  } else impactFx(end, r.type === 'ground' ? 'ground' : 'wall', normalAt(end.x, end.z, V3()));
+  if (C.he) blast(end, 0.6 * C.he, 3, 40 * C.he, shooter, 'blast');
+  return r;
+}
+
+// ======================= PROJECTILES =======================
+const PROJ = [];
+const PSPEC = {
+  rpg: { v: 120, g: 2, size: 2, r: 4, dmg: 520, kind: 'heat', life: 5, trail: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.04, 0.5, smat(0x4a5238), 0, 0, 0, 8); part(g, new THREE.ConeGeometry(0.06, 0.2, 8), smat(0x4a5238), 0, 0, -0.33, -Math.PI / 2); return g; } },
+  shell115: { v: 900, g: 9.8, size: 2.4, r: 6, dmg: 700, kind: 'ap', life: 4, trail: 0 },
+  he73: { v: 600, g: 9.8, size: 2, r: 5, dmg: 420, kind: 'heat', life: 4, trail: 0 },
+  rocket: { v: 500, g: 3, size: 1.8, r: 6, dmg: 300, kind: 'blast', life: 4, trail: 1, spread: 0.012 },
+  fiber: { v: 95, g: 0, size: 2.6, r: 5, dmg: 1700, kind: 'heat', life: 30, trail: 1, guided: 'fpv', mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.07, 0.9, smat(0x4a5238), 0, 0, 0, 10); part(g, new THREE.ConeGeometry(0.07, 0.22, 10), smat(0x2a2a28), 0, 0, -0.56, -Math.PI / 2); for (let i = 0; i < 4; i++) part(g, BOX(0.01, 0.16, 0.12), smat(0x2a2a28), Math.cos(i * 1.57) * 0.08, Math.sin(i * 1.57) * 0.08, 0.35, 0, 0, i * 1.57); return g; } },
+  atgm: { v: 180, g: 0, size: 2.2, r: 4, dmg: 800, kind: 'heat', life: 8, trail: 1, guided: 'los' },
+  stinger: { v: 380, g: 0, size: 1.6, r: 5, dmg: 520, kind: 'heat', life: 9, trail: 1, guided: 'heat' },
+  aam: { v: 620, g: 0, size: 1.8, r: 7, dmg: 650, kind: 'heat', life: 10, trail: 1, guided: 'heat', turn: 2.2 },
+  agm: { v: 340, g: 0, size: 3, r: 7, dmg: 1200, kind: 'heat', life: 12, trail: 1, guided: 'los' },
+  s8: { v: 560, g: 3, size: 2.2, r: 8, dmg: 420, kind: 'blast', life: 4, trail: 1, spread: 0.01 },
+  s24: { v: 450, g: 3, size: 3.5, r: 14, dmg: 950, kind: 'blast', life: 6, trail: 1, spread: 0.008, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.12, 1.4, smat(0x55574e), 0, 0, 0, 8); return g; } },
+  mortar: { v: 0, g: 9.8, size: 2.6, r: 11, dmg: 520, kind: 'blast', life: 20, trail: 0, bombish: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.06, 0.5, smat(0x3d4232), 0, 0, 0, 8); return g; } },
+  r107: { v: 230, g: 2, size: 3, r: 13, dmg: 650, kind: 'blast', life: 12, trail: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.07, 0.85, smat(0x4a4a40), 0, 0, 0, 8); return g; } },
+  fab9000: { v: 0, g: 9.8, size: 14, r: 150, dmg: 7000, kind: 'blast', life: 40, trail: 0, bombish: 1, mega: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(3.8); return g; } },
+  fab1500: { v: 0, g: 9.8, size: 12, r: 58, dmg: 3200, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(2.1); return g; } },
+  rbk: { v: 0, g: 9.8, size: 3, r: 10, dmg: 300, kind: 'blast', life: 30, trail: 0, bombish: 1, cluster: 14, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.set(1.2, 1.2, 1.3); return g; } },
+  odab: { v: 0, g: 9.8, size: 9, r: 40, dmg: 1900, kind: 'blast', life: 30, trail: 0, bombish: 1, fire: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(1.5); return g; } },
+  fab500: { v: 0, g: 9.8, size: 7, r: 32, dmg: 1500, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(1.4); return g; } },
+  bomb: { v: 0, g: 9.8, size: 5, r: 22, dmg: 900, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.2, 1.6, smat(0x4b5233), 0, 0, 0, 12); part(g, new THREE.ConeGeometry(0.2, 0.5, 12), smat(0x4b5233), 0, 0, -1.05, -Math.PI / 2); for (let i = 0; i < 4; i++) part(g, BOX(0.02, 0.5, 0.4), smat(0x4b5233), 0, 0, 0.9, 0, 0, i * Math.PI / 4 * 2); return g; } },
+  grenade: { v: 0, g: 9.8, size: 1.2, r: 7, dmg: 220, kind: 'blast', life: 3.6, trail: 0, bounce: true, mesh: () => { const g = new THREE.Group(); const s = new THREE.SphereGeometry(0.05, 10, 8); s.scale(1, 1.3, 1); part(g, s, smat(0x3f4a2e)); return g; } },
+};
+const projMeshDefault = () => { const g = new THREE.Group(); tubeZ(g, 0.05, 0.4, smat(0x333333), 0, 0, 0, 6); return g; };
+function launch(type, o, v, owner, target = null) {
+  const S = PSPEC[type], mesh = (S.mesh || projMeshDefault)(); mesh.position.copy(o); scene.add(mesh);
+  const p = { type, S, pos: o.clone(), vel: v.clone(), owner, side: owner ? owner.side : 'none', t: 0, mesh, target, armT: type === 'rpg' ? 0.05 : 0 };
+  PROJ.push(p);
+  if (S.trail || type === 'shell115' || type === 'he73') SND.whoosh(o);
+  return p;
+}
+// the optical fibre unreeling behind a guided missile: it lies down on the ground slowly and fades after the hit
+const FIBERS = [], fiberMat = new THREE.LineBasicMaterial({ color: 0xd8dde2, transparent: true, opacity: 0.75 });
+function fiberStart(p, from) {
+  const N = 400, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); g.setDrawRange(0, 0);
+  const line = new THREE.Line(g, fiberMat); line.frustumCulled = false; scene.add(line);
+  const F = { p, line, n: 0, N, t: 0, dead: 0, base: from.clone() }; FIBERS.push(F); p.fiber = F; fiberPoint(F, from); return F;
+}
+function fiberPoint(F, at) {
+  const a = F.line.geometry.attributes.position;
+  if (F.n >= F.N) { a.array.copyWithin(3, 6); F.n = F.N - 1; }   // keep the start at the launcher, thin the middle
+  a.setXYZ(F.n++, at.x, at.y, at.z); a.needsUpdate = true; F.line.geometry.setDrawRange(0, F.n);
+}
+function updateFibers(dt) {
+  for (let i = FIBERS.length - 1; i >= 0; i--) {
+    const F = FIBERS[i], a = F.line.geometry.attributes.position; F.t += dt;
+    if (F.p && PROJ.includes(F.p)) { if ((F.k = (F.k || 0) + dt) > 0.08) { F.k = 0; fiberPoint(F, F.p.pos); } }
+    else { F.p = null; F.dead += dt; }
+    for (let k = 1; k < F.n - 1; k++) { const y = a.getY(k), h = heightAt(a.getX(k), a.getZ(k)) + 0.05; if (y > h) a.setY(k, Math.max(h, y - dt * 1.2)); }
+    a.needsUpdate = true;
+    if (F.dead > 25) { scene.remove(F.line); F.line.geometry.dispose(); FIBERS.splice(i, 1); }
+  }
+}
+function fireFiber(u, steer, aimAt) {
+  if (!(u.ammoF > 0) || (u.fiberCd || 0) > 0) return null;
+  u.ammoF--; u.fiberCd = 4;
+  const dir = muzzleDir(u), o = muzzleWorld(u).add(V3(0, 0.3, 0)).addScaledVector(dir, 0.6);
+  const p = launch('fiber', o, dir.clone().multiplyScalar(40), u); p.steer = steer; if (aimAt) { p.aim = aimAt; p.S = Object.assign({}, PSPEC.fiber, { guided: 'los' }); }
+  fiberStart(p, o); muzzleFx(o, dir, true); SND.shot(o, 'big');
+  for (let i = 0; i < 10; i++) SMOKE.add(o.x - dir.x * 1.5, o.y, o.z - dir.z * 1.5, -dir.x * 5 + rand(-1, 1), rand(0, 1), -dir.z * 5 + rand(-1, 1), rand(1.5, 3), 0.6, 3, 0xc9c2b5, 0xd6d0c4, 0.7, 0, 1.4, -0.1);
+  return p;
+}
+function updateProjectiles(dt) {
+  updateFibers(dt);
+  for (let i = PROJ.length - 1; i >= 0; i--) {
+    const p = PROJ[i], S = p.S; p.t += dt;
+    // guidance: the Stinger chases the hottest aircraft in front of it (a flare can fool it), the ATGM follows the gunner's aim
+    if (S.guided === 'heat' && p.target) {
+      const tg = p.target.flareT > 0 && Math.random() < dt * 3 ? null : p.target;
+      if (!tg || !p.target.alive && !p.target.falling) { if (!tg) p.target = null; }
+      else { _v1.copy(unitCenter(tg, _v2)).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * (S.turn || 2.8))); }
+    } else if (S.guided === 'fpv' && p.steer) { _v1.copy(p.steer()).multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 3.2)); }   // the operator flies it through the fibre
+    else if (S.guided === 'los' && p.aim) { _v1.copy(p.aim()).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 2)); }
+    if (p.type === 'rocket' || p.type === 'stinger' || p.type === 'aam') p.vel.multiplyScalar(1 + dt * 0.3 * (p.t < 1.5 ? 1 : 0));
+    p.vel.y -= S.g * dt;
+    const step = p.vel.length() * dt; _v1.copy(p.vel).normalize();
+    let hit = step > 0 ? castRay(p.pos, _v1, step, p.t < 0.3 || S.bombish ? p.owner && (p.owner.inVeh || p.owner) : null) : null;
+    // a proximity fuse for the Stinger
+    if (!hit && S.bombish && p.pos.y + p.vel.y * dt <= heightAt(p.pos.x, p.pos.z)) hit = { t: Math.max(0, (p.pos.y - heightAt(p.pos.x, p.pos.z)) / Math.max(1, -p.vel.y)) * p.vel.length(), type: 'ground' };
+    if (S.guided === 'heat' && p.target && p.target.alive && unitCenter(p.target, _v2).distanceTo(p.pos) < 6) hit = { t: 0, type: 'unit', u: p.target };
+    if (S.bounce) {
+      if (hit && hit.type !== 'unit') { p.pos.addScaledVector(_v1, Math.max(0, hit.t - 0.1)); const n = hit.type === 'ground' ? normalAt(p.pos.x, p.pos.z, V3()) : _v1.clone().negate(); p.vel.reflect(n).multiplyScalar(0.35); hit = null; }
+      else p.pos.addScaledVector(p.vel, dt);
+      if (p.t > S.life) { explode(p, p.pos); PROJ.splice(i, 1); continue; }
+    } else if (hit || p.t > S.life) {
+      if (hit) p.pos.addScaledVector(_v1, hit.t);
+      if (hit && hit.type === 'unit' && hit.u) damage(hit.u, S.dmg * (S.kind === 'ap' ? 1 : 0.6), S.kind, p.owner, 'body', _v1.clone());
+      explode(p, p.pos, hit); PROJ.splice(i, 1); continue;
+    } else p.pos.addScaledVector(p.vel, dt);
+    p.mesh.position.copy(p.pos); if (p.vel.lengthSq() > 1) p.mesh.lookAt(_v2.copy(p.pos).sub(p.vel));
+    if (S.trail && p.t > 0.02) {
+      SMOKE.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.3, 0.3), rand(0, 0.5), rand(-0.3, 0.3), rand(1.5, 3), 0.4, 2.2, 0xc9c2b5, 0xdcd6cc, 0.7, 0, 0.5, -0.1);
+      FIRE.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.06, 0.5, 0.2, 0xfff0b0, 0xff8030, 1, 0);
+    }
+    if (S.bombish || p.type === 'shell115' || p.type === 'he73') FIRE.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.03, S.bombish ? 0 : 0.3, 0.1, 0xffe0a0, 0xff9a40, 0.8, 0);
+  }
+}
+function explode(p, at, hit) {
+  scene.remove(p.mesh);
+  const S = p.S;
+  if (hit && hit.type === 'unit' && hit.u && hit.u.kind === 'veh') impactFx(at, 'metal', V3(0, 1, 0));
+  blast(at, S.size, S.r, S.dmg * (hit && hit.type === 'unit' ? 0.4 : 1), p.owner, S.kind === 'ap' || S.kind === 'heat' ? 'blast' : S.kind);
+  if (S.mega) {   // FAB-9000: a ring of secondary blasts, a mushroom of smoke and dust, the whole valley shakes
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + rand(-0.2, 0.2), d = rand(25, 75), q = V3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d); q.y = heightAt(q.x, q.z); setTimeout(() => explosionFx(q, 4), rand(120, 900)); }
+    if (typeof megaCloud === 'function') megaCloud(at);
+    for (let i = 0; i < 6; i++) { const q = V3(at.x + rand(-40, 40), 0, at.z + rand(-40, 40)); q.y = heightAt(q.x, q.z); if (typeof addFire === 'function') addFire(scene, q, 3, 40); }
+    if (camera.position.distanceTo(at) < 2500) CAM.shake = Math.max(CAM.shake, 1.6);
+  }
+  if (S.cluster) for (let i = 0; i < S.cluster; i++) { const a = rand(0, 6.28), d = rand(4, 34), q = V3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d); q.y = heightAt(q.x, q.z); setTimeout(() => { explosionFx(q, 1.4); blast(q, 1.6, 9, 260, p.owner, 'blast'); }, rand(80, 900)); }
+  if (S.fire && typeof addFire === 'function') for (let i = 0; i < 5; i++) { const q = V3(at.x + rand(-12, 12), 0, at.z + rand(-12, 12)); q.y = heightAt(q.x, q.z); addFire(scene, q, 2, 25); }
+}
+
+// ======================= MINES & TRIPWIRES =======================
+const TRAPS = [];
+const wireMat = new THREE.LineBasicMaterial({ color: 0x9a9a8a, transparent: true, opacity: 0.55 });
+function addTrap(kind, x, z, side, x2, z2) {
+  const t = { kind, side, armed: true, pos: V3(x, heightAt(x, z), z) };
+  if (kind === 'wire') {
+    t.b = V3(x2, heightAt(x2, z2), z2); const g = new THREE.Group();
+    for (const q of [t.pos, t.b]) { const st = part(g, CYL(0.015, 0.02, 0.45, 5), smat(0x6b4a2c), q.x, q.y + 0.2, q.z); }
+    const gr = new THREE.SphereGeometry(0.05, 8, 6); gr.scale(1, 1.3, 1); part(g, gr, smat(0x3f4a2e), t.pos.x, t.pos.y + 0.48, t.pos.z);   // the F-1 tied to a stake
+    const lg = new THREE.BufferGeometry().setFromPoints([V3(t.pos.x, t.pos.y + 0.15, t.pos.z), V3(t.b.x, t.b.y + 0.15, t.b.z)]);
+    g.add(new THREE.Line(lg, wireMat)); t.mesh = g;
+  } else { t.mesh = buildMine(kind); t.mesh.position.copy(t.pos); t.mesh.position.y -= kind === 'tm62' || kind === 'm15' ? 0.05 : 0.02; }
+  scene.add(t.mesh); TRAPS.push(t); return t;
+}
+function triggerTrap(t, who) {
+  if (!t.armed) return; t.armed = false; scene.remove(t.mesh);
+  const at = V3().copy(t.pos).add(V3(0, 0.2, 0));
+  if (t.kind === 'tm62') blast(at, 3.5, 7, 1400, t.owner || who, 'mine');
+  else if (t.kind === 'pmn') blast(at, 1, 3, 160, t.owner || who);
+  else blast(V3().copy(t.pos).lerp(t.b, 0.5).add(V3(0, 0.4, 0)), 1.2, 8, 200, t.owner || who);
+}
+function segDist2(p, a, b) { const abx = b.x - a.x, abz = b.z - a.z, l2 = abx * abx + abz * abz; let t = l2 ? ((p.x - a.x) * abx + (p.z - a.z) * abz) / l2 : 0; t = clamp(t, 0, 1); const dx = a.x + abx * t - p.x, dz = a.z + abz * t - p.z; return dx * dx + dz * dz; }
+function updateTraps() {
+  for (const t of TRAPS) {
+    if (!t.armed) continue;
+    for (const u of UNITS) {
+      if (!u.alive || u.inVeh || isAir(u) || u.cls === 'static') continue;
+      if (t.kind === 'tm62') { if (u.kind === 'veh' && Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 1.8) { triggerTrap(t, u); break; } }
+      else if (u.kind !== 'man') continue;
+      else if (t.kind === 'pmn') { if (Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 0.55) { triggerTrap(t, u); break; } }
+      else if (segDist2(u.pos, t.pos, t.b) < 0.09 && !u.crouchSafe) { triggerTrap(t, u); break; }
+    }
+  }
+}

@@ -1,0 +1,388 @@
+'use strict';
+// ======================= TEXT =======================
+const STR = {
+  ru: {
+    bandaging: 'Перевязка…', bandaged: 'Перевязался', grenadeOut: 'Граната!', noAir: 'Авиаподдержки нет', airWait: 'Авиация будет через ', airNoPoint: 'Не вижу точки — наведи на землю',
+    airCalled: 'Цель обозначена дымом. Ждите «грачей»', airIn: '«Грачи» на боевом курсе, работаем!', in: 'Вы в машине: ', tooHigh: 'Слишком высоко — сначала сядь', reloading: 'Заряжаю…',
+    leaveArea: 'Покидаете район операции!', minePlaced: 'Мина установлена', wirePlaced: 'Растяжка поставлена', useStop: 'Прервано', trapCleared: 'Ловушка снята', missileWarn: 'ПУСК РАКЕТЫ! ЛОВУШКИ — F',
+    veh_t62: 'танк Т-62', veh_bmp: 'БМП-1', veh_btr: 'БТР-70', veh_zil: 'ЗИЛ-131', veh_fuel: 'бензовоз', veh_uaz: 'УАЗ-469', veh_mi24: 'Ми-24', veh_mi8: 'Ми-8 (десант)', veh_su25: 'Су-25', veh_mig21: 'МиГ-21', veh_dshk: 'ДШК', veh_depot: 'склад',
+    w_ak: 'АКМ', w_akS: 'АК-74', w_rpg: 'РПГ-7', w_stinger: '«Стингер»', w_tm62: 'мина ТМ-62', fiberGo: 'Ракета пошла! Мышь — вести, ЛКМ или G — подорвать', fiberNone: 'Ракет по оптоволокну больше нет', fiberAmmo: 'ПТУР-оптоволокно', fiberKey: 'ракета по оптоволокну', fiberHud: 'ОПТОВОЛОКНО · %d км · высота %h м · осталось ракет: %n', fiberLeft: 'катушки хватит ещё на %s с · ЛКМ / G — подрыв', w_rpgM: '«Карл Густав»', w_tm62M: 'мина M15', sec_rpgM: '«Карл Густав» M2', veh_m60: 'танк M60A1', veh_mig15: 'МиГ-15', veh_f86: 'F-86 «Сейбр»', veh_m113: 'M113 (БТР)', veh_tech: 'пикап с пулемётом', veh_jeep: 'джип M151', veh_m2: 'пулемёт M2', veh_vulcan: 'M167 «Вулкан»', w_wire: 'растяжка',
+    play: 'Играть', sideSov: 'Советская армия', sideMuj: 'Моджахеды', sideSovT: 'ОКСВА, 40-я армия: мотострелки, ВДВ, танки, «крокодилы», «грачи» и МиГи.', sideMujT: 'Моджахеды: танки M60, M113, «Вулканы», «Стингеры», «Фантомы» и «Кобры».',
+    settings: 'Настройки', back: 'Назад', toBattle: 'В бой', resume: 'Продолжить', restart: 'Заново', toMenu: 'В меню', missions: 'Миссии', win: 'ЗАДАНИЕ ВЫПОЛНЕНО', lose: 'ЗАДАНИЕ ПРОВАЛЕНО',
+    pause: 'Пауза', sens: 'Чувствительность мыши', gfx: 'Графика', gLow: 'низкая', gMid: 'средняя', gHigh: 'высокая', diff: 'Сложность', dEasy: 'новобранец', dNorm: 'солдат', dHard: 'ветеран', lang: 'Язык',
+    time: 'Время', kills: 'Уничтожено', done: 'пройдена', controls: 'Управление', killed: 'Уничтожен: ', dead: 'убит', sov: 'шурави', muj: 'дух', hold: '(держать)', enter: 'сесть: ', clear: 'снять ловушку',
+    hp: 'Здоровье', air: 'Авиация', ready: 'готова', alt: 'Высота', spd: 'Скорость', flares: 'Ловушки', rockets: 'НУРС', bombs: 'Бомбы', lock: 'ЗАХВАТ', seek: 'поиск цели…', credits: 'Текстуры: Poly Haven (CC0). Модели, звук и код — процедурные.',
+    help: 'WASD — ходьба, Shift — бег, Пробел — прыжок, C/Ctrl — присесть, ЛКМ — огонь, ПКМ — прицел, R — перезарядка, 1–5 — оружие, G — граната, H — бинт, E — сесть/выйти/действие, B — штурмовики, N — ковровая бомбардировка Ту-22, V — вид из машины, F — ловушки, Esc — пауза',
+    load: 'Загрузка…', veh_tu22: 'бомбардировщик Ту-22М3', troopsOut: 'Десант, к машине!', seat: 'Место', roleDrive: 'За рулём — сам ведёшь и стреляешь', roleRide: 'Десантом — едешь 30 с, прыгаешь сам', cineTxt: 'ДЕСАНТ · до высадки % с', cineSkip: 'Пробел — пропустить', jump: 'прыгнуть', waitLand: 'Ждите посадки…', jumped: 'За мной! К бою!', openDoor: 'открыть дверь', lz: 'Высадка', veh_f4: 'F-4 «Фантом»', veh_il76: 'Ил-76 (парашютный десант)', veh_c141: 'C-141 «Старлифтер» (парашютный десант)', veh_b52: 'бомбардировщик B-52', veh_c130: 'C-130 «Геркулес» (парашютный десант)', veh_ah1: 'AH-1 «Кобра»', veh_uh1: 'UH-1 «Ирокез» (десант)', bombs3M: 'B-52', airCalledM: 'Цель обозначена дымом. Ждите «Фантомы»', airInM: '«Фантомы» на боевом курсе!', bombCalledM: 'Квадрат обозначен. Три B-52 на подходе, ковёр через полминуты — всем в укрытие!', ourBombersM: 'Наши B-52 идут на точку % — держитесь подальше!', mortS: 'миномёт', rocketsS: 'реактивные', mortCalled: 'Цель обозначена дымом. Миномёт пристреливается', mortIn: 'Миномёт, огонь по дыму!', rocketsCalled: 'Реактивные снаряды ушли — уходи от дыма!', ourRockets: 'Братья дали залп реактивными по точке %', enemyRockets: 'Духи бьют реактивными снарядами по точке %!', rocketsWarn: 'ОБСТРЕЛ!', vol: 'Громкость', veh_an12: 'Ан-12 (парашютный десант)', ourDrop: 'Наш Ан-12 с десантом идёт на точку %', enemyDrop: 'Вражеский десант над точкой %!', arrivedAir: 'Зелёный! Над точкой — пошёл! Жми E!', lzHereAir: 'Над точкой! X — сброс десанта', tooLowJump: 'Низко для парашютов — нужно выше 60 м', paraOut: 'Десант пошёл!', jumpChute: 'прыгнуть с парашютом', fireDoor: 'огонь из двери', chuteJump: 'Пошёл! Купол раскроется сам (или Пробел)', landed: 'Приземлился! К бою!', lzSet: 'Точка высадки у точки % — жёлтый дым. Довези десант!', lzHere: 'Точка высадки! Остановись и жми X', lzHereHeli: 'Точка высадки! Садись и жми X', lzDone: 'Десант высажен на точке, молодец!', dropHere: 'высадить десант', doorOpen: 'Дверь открыта!', view: 'вид', arrived: 'Приехали! Открывай дверь — E', noTroops: 'Десанта нет', ourBombers: 'Наши Ту-22 идут на точку % — держитесь подальше!', enemyBombers: 'Вражеские бомбардировщики над точкой %!', bombersWarn: 'БОМБАРДИРОВЩИКИ!', arms: 'Вооружение', ammoG: 'ПТУР/Х-25', sel: 'Выбрано',
+    cPlane: 'Мышь — курс · W/S газ · Shift форсаж · A/D крен · ЛКМ пушка · ПКМ выбранное (1–4) · R НУРС · Пробел бомбы · T Х-25 · Q Р-60 · F ловушки · C обзор', cHeli: 'Мышь — курс · W/S/A/D · Пробел/Ctrl высота · ЛКМ пулемёт · ПКМ выбранное (1–4) · R НУРС · T ПТУР · X десант · F ловушки', cTank: 'Мышь — башня · ЛКМ пушка · Пробел пулемёт · ПКМ прицел · X десант · V камера',
+    help: 'WASD — ходьба, Shift — бег, Пробел — прыжок, C — присесть, Z — лечь, ЛКМ — огонь, ПКМ — прицел, R — перезарядка, 1–5 — оружие (2 — РПГ: ЛКМ пуск; 3 — ПЗРК: держать ПКМ до писка захвата, потом ЛКМ), G — граната, H — бинт, E — сесть/выйти, B — штурмовики, N — ковровая бомбардировка, Esc — пауза',  veh_zu23: 'ЗУ-23-2', foot: 'Пешком', loadout: 'Снаряжение', char: 'Персонаж', camo: 'Камуфляж', wPri: 'Основное оружие', wSec: 'Дополнительное', vehSel: 'Техника', sec_rpg: 'РПГ-7', sec_stinger: 'ПЗРК', sec_mines: 'Мины и растяжки', sec_none: 'Нет (+3 гранаты)',
+    respawn: 'Вы погибли — снова в бой', toRespawn: 'В бой', camoFit: 'Маскировка на этой карте', fitGood: 'отличная', fitMid: 'средняя', fitBad: 'плохая', vehWait: 'через', ptTaken: 'Точка % наша!', ptLost: 'Мы потеряли точку %!', enemyBroken: 'Противник разбит — его резервы кончились!', weBroken: 'Наши резервы иссякли.',
+    sideSovS: 'СССР', sideMujS: 'Моджахеды', point: 'Точка', fight: 'идёт бой', holdPts: 'Захватите и удерживайте точки', vis: 'Заметность', aam: 'Р-60', help2: 'Q — ракета «воздух-воздух» (держать цель в прицеле), M — карта', tickets: 'Резервы', noBomb: 'Бомбардировщиков нет', bombClose: 'Слишком близко к нам — нужно дальше 150 м', bombCalled: '«Береза», квадрат обозначен. Три «Ту-22» на подходе, ковёр через полминуты — всем в укрытие!', bombs3: 'Ту-22',
+  },
+  uk: {
+    bandaging: 'Перев’язка…', bandaged: 'Перев’язався', grenadeOut: 'Граната!', noAir: 'Авіапідтримки немає', airWait: 'Авіація буде за ', airNoPoint: 'Не бачу точки — наведи на землю',
+    airCalled: 'Ціль позначено димом. Чекайте «грачів»', airIn: '«Грачі» на бойовому курсі, працюємо!', in: 'Ви в машині: ', tooHigh: 'Задто високо — спершу сядь', reloading: 'Заряджаю…',
+    leaveArea: 'Залишаєте район операції!', minePlaced: 'Міну встановлено', wirePlaced: 'Розтяжку поставлено', useStop: 'Перервано', trapCleared: 'Пастку знято', missileWarn: 'ПУСК РАКЕТИ! ПАСТКИ — F',
+    veh_t62: 'танк Т-62', veh_bmp: 'БМП-1', veh_btr: 'БТР-70', veh_zil: 'ЗІЛ-131', veh_fuel: 'бензовоз', veh_uaz: 'УАЗ-469', veh_mi24: 'Мі-24', veh_mi8: 'Мі-8 (десант)', veh_su25: 'Су-25', veh_mig21: 'МіГ-21', veh_dshk: 'ДШК', veh_depot: 'склад',
+    w_ak: 'АКМ', w_akS: 'АК-74', w_rpg: 'РПГ-7', w_stinger: '«Стінгер»', w_tm62: 'міна ТМ-62', fiberGo: 'Ракета пішла! Миша — вести, ЛКМ або G — підірвати', fiberNone: 'Ракет по оптоволокну більше немає', fiberAmmo: 'ПТКР-оптоволокно', fiberKey: 'ракета по оптоволокну', fiberHud: 'ОПТОВОЛОКНО · %d км · висота %h м · лишилось ракет: %n', fiberLeft: 'котушки вистачить ще на %s с · ЛКМ / G — підрив', w_rpgM: '«Карл Густав»', w_tm62M: 'міна M15', sec_rpgM: '«Карл Густав» M2', veh_m60: 'танк M60A1', veh_mig15: 'МіГ-15', veh_f86: 'F-86 «Сейбр»', veh_m113: 'M113 (БТР)', veh_tech: 'пікап з кулеметом', veh_jeep: 'джип M151', veh_m2: 'кулемет M2', veh_vulcan: 'M167 «Вулкан»', w_wire: 'розтяжка',
+    play: 'Грати', sideSov: 'Радянська армія', sideMuj: 'Моджахеди', sideSovT: 'ОКСВА, 40-ва армія: мотострільці, ВДВ, танки, «крокодили», «грачі» й МіГи.', sideMujT: 'Моджахеди: танки M60, M113, «Вулкани», «Стінгери», «Фантоми» й «Кобри».',
+    settings: 'Налаштування', back: 'Назад', toBattle: 'У бій', resume: 'Продовжити', restart: 'Наново', toMenu: 'У меню', missions: 'Місії', win: 'ЗАВДАННЯ ВИКОНАНО', lose: 'ЗАВДАННЯ ПРОВАЛЕНО',
+    pause: 'Пауза', sens: 'Чутливість миші', gfx: 'Графіка', gLow: 'низька', gMid: 'середня', gHigh: 'висока', diff: 'Складність', dEasy: 'новобранець', dNorm: 'солдат', dHard: 'ветеран', lang: 'Мова',
+    time: 'Час', kills: 'Знищено', done: 'пройдена', controls: 'Керування', killed: 'Знищено: ', dead: 'вбитий', sov: 'шураві', muj: 'дух', hold: '(тримати)', enter: 'сісти: ', clear: 'зняти пастку',
+    hp: 'Здоров’я', air: 'Авіація', ready: 'готова', alt: 'Висота', spd: 'Швидкість', flares: 'Пастки', rockets: 'НКРС', bombs: 'Бомби', lock: 'ЗАХОПЛЕННЯ', seek: 'пошук цілі…', credits: 'Текстури: Poly Haven (CC0). Моделі, звук і код — процедурні.',
+    help: 'WASD — ходьба, Shift — біг, Пробіл — стрибок, C/Ctrl — присісти, ЛКМ — вогонь, ПКМ — приціл, R — перезарядка, 1–5 — зброя, G — граната, H — бинт, E — сісти/вийти/дія, B — штурмовики, N — килимове бомбардування Ту-22, V — вид з машини, F — пастки, Esc — пауза',
+    load: 'Завантаження…', veh_tu22: 'бомбардувальник Ту-22М3', troopsOut: 'Десант, до машини!', seat: 'Місце', roleDrive: 'За кермом — сам ведеш і стріляєш', roleRide: 'Десантом — їдеш 30 с, стрибаєш сам', cineTxt: 'ДЕСАНТ · до висадки % с', cineSkip: 'Пробіл — пропустити', jump: 'зістрибнути', waitLand: 'Чекайте посадки…', jumped: 'За мною! До бою!', openDoor: 'відчинити двері', lz: 'Висадка', veh_f4: 'F-4 «Фантом»', veh_il76: 'Іл-76 (парашутний десант)', veh_c141: 'C-141 «Старліфтер» (парашутний десант)', veh_b52: 'бомбардувальник B-52', veh_c130: 'C-130 «Геркулес» (парашутний десант)', veh_ah1: 'AH-1 «Кобра»', veh_uh1: 'UH-1 «Ірокез» (десант)', bombs3M: 'B-52', airCalledM: 'Ціль позначено димом. Чекайте «Фантоми»', airInM: '«Фантоми» на бойовому курсі!', bombCalledM: 'Квадрат позначено. Три B-52 на підході, килим за пів хвилини — всім в укриття!', ourBombersM: 'Наші B-52 йдуть на точку % — тримайтеся подалі!', mortS: 'міномет', rocketsS: 'реактивні', mortCalled: 'Ціль позначено димом. Міномет пристрілюється', mortIn: 'Міномет, вогонь по диму!', rocketsCalled: 'Реактивні снаряди пішли — тікай від диму!', ourRockets: 'Брати дали залп реактивними по точці %', enemyRockets: 'Духи б’ють реактивними снарядами по точці %!', rocketsWarn: 'ОБСТРІЛ!', vol: 'Гучність', veh_an12: 'Ан-12 (парашутний десант)', ourDrop: 'Наш Ан-12 з десантом йде на точку %', enemyDrop: 'Ворожий десант над точкою %!', arrivedAir: 'Зелений! Над точкою — пішов! Тисни E!', lzHereAir: 'Над точкою! X — скинути десант', tooLowJump: 'Низько для парашутів — треба вище 60 м', paraOut: 'Десант пішов!', jumpChute: 'стрибнути з парашутом', fireDoor: 'вогонь з дверей', chuteJump: 'Пішов! Купол розкриється сам (або Пробіл)', landed: 'Приземлився! До бою!', lzSet: 'Точка висадки біля точки % — жовтий дим. Довези десант!', lzHere: 'Точка висадки! Зупинись і тисни X', lzHereHeli: 'Точка висадки! Сідай і тисни X', lzDone: 'Десант висаджено на точці, молодець!', dropHere: 'висадити десант', doorOpen: 'Двері відчинено!', view: 'вигляд', arrived: 'Приїхали! Відчиняй двері — E', noTroops: 'Десанту немає', ourBombers: 'Наші Ту-22 йдуть на точку % — тримайтеся подалі!', enemyBombers: 'Ворожі бомбардувальники над точкою %!', bombersWarn: 'БОМБАРДУВАЛЬНИКИ!', arms: 'Озброєння', ammoG: 'ПТКР/Х-25', sel: 'Вибрано',
+    cPlane: 'Миша — курс · W/S газ · Shift форсаж · A/D крен · ЛКМ гармата · ПКМ вибране (1–4) · R НКРС · Пробіл бомби · T Х-25 · Q Р-60 · F пастки · C огляд', cHeli: 'Миша — курс · W/S/A/D · Пробіл/Ctrl висота · ЛКМ кулемет · ПКМ вибране (1–4) · R НКРС · T ПТКР · X десант · F пастки', cTank: 'Миша — башта · ЛКМ гармата · Пробіл кулемет · ПКМ приціл · X десант · V камера',
+    help: 'WASD — ходьба, Shift — біг, Пробіл — стрибок, C — присісти, Z — лягти, ЛКМ — вогонь, ПКМ — приціл, R — перезарядка, 1–5 — зброя (2 — РПГ: ЛКМ пуск; 3 — ПЗРК: тримати ПКМ до писку захоплення, потім ЛКМ), G — граната, H — бинт, E — сісти/вийти, B — штурмовики, N — килимове бомбардування, Esc — пауза',  veh_zu23: 'ЗУ-23-2', foot: 'Пішки', loadout: 'Спорядження', char: 'Персонаж', camo: 'Камуфляж', wPri: 'Основна зброя', wSec: 'Додаткова', vehSel: 'Техніка', sec_rpg: 'РПГ-7', sec_stinger: 'ПЗРК', sec_mines: 'Міни й розтяжки', sec_none: 'Немає (+3 гранати)',
+    respawn: 'Ви загинули — знову в бій', toRespawn: 'У бій', camoFit: 'Маскування на цій карті', fitGood: 'відмінне', fitMid: 'середнє', fitBad: 'погане', vehWait: 'за', ptTaken: 'Точка % наша!', ptLost: 'Ми втратили точку %!', enemyBroken: 'Противника розбито — його резерви скінчилися!', weBroken: 'Наші резерви вичерпано.',
+    sideSovS: 'СРСР', sideMujS: 'Моджахеди', point: 'Точка', fight: 'йде бій', holdPts: 'Захопіть і утримуйте точки', vis: 'Помітність', aam: 'Р-60', help2: 'Q — ракета «повітря-повітря» (тримати ціль у прицілі), M — карта', tickets: 'Резерви', noBomb: 'Бомбардувальників немає', bombClose: 'Задто близько до нас — треба далі 150 м', bombCalled: '«Береза», квадрат позначено. Три «Ту-22» на підході, килим за пів хвилини — всім в укриття!', bombs3: 'Ту-22',
+  },
+};
+const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
+
+// ======================= SETTINGS =======================
+const CFG = Object.assign({ sens: 1, vol: 0.55, gfx: 'mid', diff: 'norm', lang: 'ru', done: {}, load: {} }, (() => { try { return JSON.parse(localStorage.getItem('afgan_cfg')) || {}; } catch (e) { return {}; } })());
+const saveCfg = () => { try { localStorage.setItem('afgan_cfg', JSON.stringify(CFG)); } catch (e) {} };
+function applyCfg() {
+  GAME.lang = CFG.lang; SENS.v = 0.0022 * CFG.sens;
+  const g = { low: [0.7, false, 1024], mid: [1, true, 1024], high: [Math.min(devicePixelRatio, 1.5), true, 4096] }[CFG.gfx] || [1, true, 1024];
+  RES.base = g[0]; RES.k = 1; renderer.setPixelRatio(g[0]); renderer.setSize(innerWidth, innerHeight);
+  if (renderer.shadowMap.enabled !== g[1]) { renderer.shadowMap.enabled = g[1]; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+  if (sun.shadow.mapSize.x !== g[2]) { sun.shadow.mapSize.set(g[2], g[2]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  postSetup(); if (MAP && GRASS.gfx !== CFG.gfx) { GRASS.gfx = CFG.gfx; initGrass(); }
+  Object.assign(DIFF, { easy: { acc: 0.6, dmg: 0.5 }, norm: { acc: 1, dmg: 1 }, hard: { acc: 1.3, dmg: 1.5 } }[CFG.diff]);
+}
+
+// ======================= HUD =======================
+const HUD = {
+  feed: [], msgT: 0, radioT: 0, warnT: 0, hitT: 0, slow: 0, prompt: '',
+  msg(t) { $('msg').textContent = t; $('msg').style.opacity = 1; this.msgT = 2.5; },
+  radio(t) { $('radio').innerHTML = '<b>📻</b> ' + t; $('radio').style.opacity = 1; this.radioT = 6; SND.beep(1400, 0.04); },
+  warn(t) { $('warn').textContent = t; this.warnT = 2.5; SND.beep(2000, 0.15); },
+  hitMark(k) { const h = $('hit'); h.className = 'k' + k; this.hitT = k === 2 ? 0.35 : 0.15; },
+  kill(u) {
+    const t = u.kind === 'man' ? (tr(u.side) + ' ' + tr('dead')) : tr('killed') + tr('veh_' + u.type);
+    const d = document.createElement('div'); d.textContent = t; $('feed').appendChild(d); setTimeout(() => d.remove(), 4500);
+  },
+  update(dt) {
+    for (const k of ['msg', 'radio']) { if ((this[k + 'T'] -= dt) <= 0) $(k).style.opacity = 0; }
+    $('warn').style.opacity = (this.warnT -= dt) > 0 ? (Math.floor(this.warnT * 6) % 2 ? 1 : 0.35) : 0;
+    $('hit').style.opacity = (this.hitT -= dt) > 0 ? 1 : 0;
+    const B = PL.body; if (!B) return;
+    // health, suppression, pain
+    const hp = B.hp / (B.maxHp || 100) * 100;
+    $('hpBar').style.width = Math.max(0, hp) + '%'; $('hpBar').style.background = hp > 50 ? '#c9c2a3' : hp > 25 ? '#d9a441' : '#c3402f';
+    $('blood').style.opacity = clamp((60 - hp) / 60, 0, 0.75) + PL.hurtT * 0.3;
+    $('supp').style.opacity = clamp(PL.supp, 0, 1) * 0.8;
+    $('hurt').style.opacity = PL.hurtT; $('hurt').style.transform = `translate(-50%,-50%) rotate(${-PL.hurtDir + Math.PI}rad)`;
+    // the weapon or vehicle panel
+    const V = PL.veh;
+    let w = '';
+    if (V) {
+      w = `<b>${tr('veh_' + V.type)}</b> <span class="bar"><i style="width:${(V.hp / V.maxHp * 100).toFixed(0)}%"></i></span>`;
+      if (isAir(V)) w += `<br>${tr('alt')} ${Math.max(0, V.pos.y - heightAt(V.pos.x, V.pos.z)).toFixed(0)} м · ${tr('spd')} ${(V.speed * 3.6).toFixed(0)} км/ч<br>${tr('rockets')} ${V.ammoR}${V.S.bombs || V.ammoB ? ' · ' + tr('bombs') + ' ' + V.ammoB : ''}${V.ammoA ? ' · Q ' + tr('aam') + ' ' + V.ammoA : ''}${V.ammoG ? ' · T ' + tr('ammoG') + ' ' + V.ammoG : ''} · ${tr('flares')} ${PL.flares}<br>${tr('sel')}: <b>${PL.sel === 'rocket' ? tr('rockets') : PL.sel === 'bomb' ? tr('bombs') : PL.sel === 'agm' ? tr('ammoG') : tr('aam')}</b>${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
+      else w += `<br>${tr('spd')} ${(Math.abs(V.speed) * 3.6).toFixed(0)} км/ч${V.reload > 0 ? ' · ' + tr('reloading') : ''}${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
+    } else {
+      const W = PL.weapons[PL.w];
+      if (W) w = `<b>${wName(PL.w)}</b> <span class="big">${W.mag}</span> / ${W.res}${PL.reloadT > 0 ? ' · ' + tr('reloading') : ''}`;
+      w += `<br>💣 ${PL.grenades} · ✚ ${PL.bandage}${PL.airOK ? (PL.char && PL.char.fastSupport ? ' · B ' + tr('mortS') + ' ' : ' · ✈ ') + (PL.airT > 0 ? Math.ceil(PL.airT) + ' с' : PL.char && PL.char.fastSupport ? (GAME.lang === 'uk' ? 'готовий' : 'готов') : tr('ready')) : ''}${MISSION ? ' · N ' + (MISSION.bombCd > MISSION.t ? Math.ceil(MISSION.bombCd - MISSION.t) + ' с' : tr(PL.char && PL.char.fastSupport ? 'rocketsS' : PL.side === 'muj' ? 'bombs3M' : 'bombs3')) : ''}`;
+      w += `<div class="slots">${WSLOT.map((s, i) => PL.weapons[s] ? `<span class="${s === PL.w ? 'on' : ''}">${i + 1} ${wName(s)}</span>` : '').join('')}</div>`;
+      const vb = Math.round(PL.vis * 5); w += `<div class="slots">${tr('vis')}: <span class="on">${'▮'.repeat(vb)}</span>${'▯'.repeat(5 - vb)}</div>`;
+    }
+    if (w !== this._w) { $('weap').innerHTML = w; this._w = w; }
+    // crosshair: hidden while aiming down the sights on foot
+    $('cross').style.display = !V && PL.zoom && PL.w !== 'stinger' ? 'none' : 'block';
+    { const h = battleHud(); if (h !== this._p) { $('pts').innerHTML = h; this._p = h; } }
+    $('cross').style.setProperty('--g', (V ? 6 : 6 + PL.spread * 300) + 'px');
+    // the Stinger lock box
+    const L = $('lockBox');
+    const lk = V && V.cls === 'plane' ? 1 : 1.4;
+    if (!V && PL.w === 'stinger' && PL.zoom || V && isAir(V) && V.ammoA > 0) {
+      $('lockTxt').textContent = PL.lockT > lk ? tr('lock') : tr('seek'); $('lockTxt').className = PL.lockT > lk ? 'on' : '';
+      if (PL.lockU && PL.lockU.alive) { const s = toScreen(unitCenter(PL.lockU, _v1)); if (s) { L.style.display = 'block'; L.style.left = s.x + 'px'; L.style.top = s.y + 'px'; L.className = PL.lockT > lk ? 'on' : ''; } else L.style.display = 'none'; } else L.style.display = 'none';
+      $('lockTxt').style.display = 'block';
+    } else { L.style.display = 'none'; $('lockTxt').style.display = 'none'; }
+    // "E" prompt and the progress of a held action
+    if ((this.slow -= dt) <= 0) {
+      this.slow = 0.2;
+      let p = '';
+      if (PL.ride) p = !PL.doorOpen ? 'E — ' + tr('openDoor') + ' · V — ' + tr('view') : (rideLow(PL.ride) ? 'E — ' + tr('jump') : 'E — ' + tr('jumpChute')) + ' · ЛКМ — ' + tr('fireDoor');
+      else if (!V && B.alive) { const n = nearestUse(); if (n) p = n.kind === 'veh' ? 'E — ' + tr('enter') + tr('veh_' + n.u.type) : n.kind === 'trap' ? 'E ' + tr('hold') + ' — ' + tr('clear') : 'E ' + tr('hold') + ' — ' + (n.label || ''); }
+      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + (GAME.lang === 'uk' ? 'вийти' : 'выйти') + ' · ' + tr(V.cls === 'plane' ? 'cPlane' : V.cls === 'heli' ? 'cHeli' : 'cTank') + (V.S.fiber ? ' · G ' + tr('fiberKey') : '');
+      $('prompt').textContent = p;
+      updateObjectives();
+    }
+    if (PL.useT > 0 && PL.useWhat) { $('prog').style.display = 'block'; const T = PL.useWhat.kind === 'trap' ? 2.5 : PL.useWhat.time || 2; $('progBar').style.width = (100 * (1 - PL.useT / T)) + '%'; } else $('prog').style.display = 'none';
+    drawCompass(); drawMap(); drawMarker(); vehMarks();
+  },
+};
+const _sv = V3();
+function toScreen(p) { _sv.copy(p).project(camera); if (_sv.z > 1) return null; return { x: (_sv.x + 1) / 2 * innerWidth, y: (1 - _sv.y) / 2 * innerHeight, off: Math.abs(_sv.x) > 1 || Math.abs(_sv.y) > 1 }; }
+function updateObjectives() {
+  const M = MISSION; if (!M) return;
+  const list = battleObjectives(M);
+  const h = list.map(o => `<div class="${o.done ? 'ok' : ''}">${o.done ? '☑' : '☐'} ${o.text}${o.opt ? ' <i>*</i>' : ''}</div>`).join('');
+  if (h !== HUD._o) { $('obj').innerHTML = `<h4>${Lx(M.def.name[M.side])}</h4>` + h; HUD._o = h; }
+}
+// heading of the camera, 0 = north (-z)
+const heading = () => { const d = V3(0, 0, -1).applyQuaternion(camera.quaternion); return Math.atan2(-d.x, -d.z); };
+function drawCompass() {
+  const h = heading(), c = $('compass'), x = c.getContext('2d'), W = c.width; x.clearRect(0, 0, W, c.height);
+  x.fillStyle = 'rgba(230,225,205,0.9)'; x.font = 'bold 13px sans-serif'; x.textAlign = 'center';
+  const names = GAME.lang === 'uk' ? ['Пн', 'ПнСх', 'Сх', 'ПдСх', 'Пд', 'ПдЗх', 'Зх', 'ПнЗх'] : ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+  for (let i = 0; i < 72; i++) {
+    const a = i * Math.PI / 36; const d = wrapA(a + h); if (Math.abs(d) > 1.2) continue;
+    const px = W / 2 + d / 1.2 * W / 2;
+    if (i % 9 === 0) x.fillText(names[i / 9], px, 15); else { x.fillRect(px, i % 3 === 0 ? 8 : 12, 1, i % 3 === 0 ? 10 : 6); }
+  }
+  x.fillStyle = '#d9a441'; x.fillRect(W / 2 - 1, 18, 2, 8);
+  const deg = ((-h * 180 / Math.PI) % 360 + 360) % 360; x.fillText(deg.toFixed(0) + '°', W / 2, 38);
+}
+function drawMap() {
+  const big = KEY.KeyM, c = big ? $('bigmap') : $('map'), x = c.getContext('2d'), S = c.width, R = S / 2, scale = big ? S / (WORLD.play * 2.1) : PL.veh && isAir(PL.veh) ? 0.08 : 0.3;   // px per metre
+  $('bigmap').style.display = big ? 'block' : 'none';
+  const P0 = PL.veh ? PL.veh.pos : PL.body.pos, P = big ? V3(0, 0, 0) : P0, h = big ? 0 : heading(), span = big ? WORLD.play * 1.1 : 900;
+  x.clearRect(0, 0, S, S); x.save(); x.beginPath(); if (big) x.rect(0, 0, S, S); else x.arc(R, R, R - 1, 0, 7); x.clip();
+  x.fillStyle = 'rgba(40,36,28,0.55)'; x.fillRect(0, 0, S, S);
+  x.translate(R, R); x.rotate(h);
+  // the road and the river
+  x.strokeStyle = 'rgba(200,185,150,0.7)'; x.lineWidth = 3; x.beginPath();
+  for (let z = P.z - span; z < P.z + span; z += 20) { const px = (roadX(z) - P.x) * scale, pz = (z - P.z) * scale; z === P.z - span ? x.moveTo(px, pz) : x.lineTo(px, pz); } x.stroke();
+  x.strokeStyle = 'rgba(90,130,150,0.6)'; x.lineWidth = 2; x.beginPath();
+  for (let z = P.z - span; z < P.z + span; z += 20) { const px = (riverX(z) - P.x) * scale, pz = (z - P.z) * scale; z === P.z - span ? x.moveTo(px, pz) : x.lineTo(px, pz); } x.stroke();
+  // places, and the capture points in the colour of their owner
+  for (const q of Object.values(PLACES)) { x.strokeStyle = 'rgba(220,210,180,0.3)'; x.beginPath(); x.arc((q.x - P.x) * scale, (q.z - P.z) * scale, Math.max(3, q.r * scale), 0, 7); x.stroke(); }
+  if (MISSION) for (const p of MISSION.pts) {
+    const px = (p.x - P.x) * scale, pz = (p.z - P.z) * scale; x.fillStyle = p.owner === PL.side ? 'rgba(127,178,224,0.45)' : p.owner ? 'rgba(224,90,69,0.45)' : 'rgba(230,225,205,0.3)';
+    x.beginPath(); x.arc(px, pz, Math.max(big ? 12 : 6, p.r * scale), 0, 7); x.fill(); x.save(); x.translate(px, pz); x.rotate(-h); x.fillStyle = '#fff'; x.font = 'bold ' + (big ? 16 : 11) + 'px sans-serif'; x.textAlign = 'center'; x.fillText(p.name, 0, 4); x.restore();
+  }
+  // units: friends always, enemies when spotted or close and visible
+  for (const u of UNITS) {
+    if (!u.alive || u.isPlayer || u === PL.veh) continue;
+    const friend = u.side === PL.side;
+    if (!friend) { u.spotT = Math.max(0, (u.spotT || 0) - 0.016); if (u.spotT <= 0 && u.pos.distanceTo(P0) > 35) continue; }
+    const px = (u.pos.x - P.x) * scale, pz = (u.pos.z - P.z) * scale; if (px * px + pz * pz > R * R) continue;
+    x.fillStyle = friend ? '#7fb2e0' : '#e05a45';
+    if (u.kind === 'man') { x.beginPath(); x.arc(px, pz, 2.2, 0, 7); x.fill(); } else if (isAir(u)) { x.save(); x.translate(px, pz); x.rotate(-u.yaw); x.beginPath(); x.moveTo(0, -6); x.lineTo(4, 4); x.lineTo(-4, 4); x.fill(); x.restore(); } else x.fillRect(px - 3.5, pz - 3.5, 7, 7);
+  }
+  // the objective
+  const mk = MISSION ? battleMarker(MISSION) : null;
+  if (mk) { let px = (mk.x - P.x) * scale, pz = (mk.z - P.z) * scale; const l = Math.hypot(px, pz); if (l > R - 8) { px *= (R - 8) / l; pz *= (R - 8) / l; } x.fillStyle = '#f2c94c'; x.save(); x.translate(px, pz); x.rotate(Math.PI / 4); x.fillRect(-4, -4, 8, 8); x.restore(); }
+  x.restore();
+  if (big) { x.save(); x.translate(R + P0.x * scale, R + P0.z * scale); x.rotate(-heading()); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(0, 3); x.lineTo(-6, 6); x.fill(); x.restore(); }
+  else { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(R, R - 7); x.lineTo(R + 5, R + 5); x.lineTo(R, R + 2); x.lineTo(R - 5, R + 5); x.fill(); }
+  if (!big) { x.strokeStyle = 'rgba(230,225,205,0.5)'; x.lineWidth = 1.5; x.beginPath(); x.arc(R, R, R - 1, 0, 7); x.stroke(); }
+}
+function drawMarker() {
+  const mk = MISSION ? battleMarker(MISSION) : null, el = $('marker');
+  if (!mk) { el.style.display = 'none'; return; }
+  const p = V3(mk.x, (mk.y || heightAt(mk.x, mk.z)) + 2, mk.z), s = toScreen(p);
+  if (!s || s.off) { el.style.display = 'none'; return; }
+  el.style.display = 'block'; el.style.left = s.x + 'px'; el.style.top = s.y + 'px';
+  el.lastChild.textContent = (LZ.p ? tr('lz') + ' · ' : '') + camera.position.distanceTo(p).toFixed(0) + ' м';
+}
+
+// ======================= MENUS =======================
+function show(id) { for (const e of document.querySelectorAll('.screen')) e.style.display = e.id === id ? 'flex' : 'none'; $('hud').style.display = id ? 'none' : 'block'; }
+function i18n() { for (const e of document.querySelectorAll('[data-t]')) e.textContent = tr(e.dataset.t); }
+function mainMenu() {
+  GAME.state = 'menu'; if (document.pointerLockElement) document.exitPointerLock();
+  i18n(); show('mMain'); demoScene();
+}
+function missionMenu(side) {
+  GAME.side = side; const box = $('mList'); box.innerHTML = '';
+  $('mSide').textContent = tr(side === 'sov' ? 'sideSov' : 'sideMuj');
+  for (const d of BATTLES) {
+    const b = document.createElement('button'); b.className = 'mis';
+    b.innerHTML = `<b>${Lx(d.name[side])}</b>${CFG.done[d.id + '_' + side] ? ' <span class="ok">✓ ' + tr('done') + '</span>' : ''}<small>${Lx(MAPS[d.map].name)} — ${Lx(d.brief[side]).split('. ')[0]}.</small>`;
+    b.onclick = () => briefing(d); box.appendChild(b);
+  }
+  show('mMis');
+}
+function briefing(d) {
+  GAME.mission = d; const side = GAME.side;
+  $('bName').textContent = Lx(d.name[side]); $('bText').textContent = Lx(d.brief[side]); $('bHelp').textContent = tr('help') + ', ' + tr('help2');
+  show('mBrief');
+}
+// ---- the loadout screen: before the battle and after every death ----
+function curLoad() {
+  const side = GAME.side, L = CFG.load[side] = CFG.load[side] || {}, C = CHARS[side];
+  if (!C.find(c => c.id === L.char)) L.char = C[0].id;
+  const ch = C.find(c => c.id === L.char);
+  if (!CAMO_CHOICE[side].includes(L.camo)) L.camo = CAMO_CHOICE[side][0];
+  if (!PRI_CHOICE[side].includes(L.pri)) L.pri = ch.pri;
+  if (!SEC_CHOICE.includes(L.sec)) L.sec = ch.sec;
+  if (!VEH_CHOICE[side].includes(L.veh)) L.veh = 'foot';
+  return L;
+}
+function openLoadout(respawn, fromPause = false) {
+  GAME.loadRespawn = respawn; GAME.loadFromPause = fromPause;
+  if (respawn && !fromPause) { GAME.state = 'respawn'; if (document.pointerLockElement) document.exitPointerLock(); }
+  $('lTitle').textContent = tr(respawn && !fromPause ? 'respawn' : 'loadout');
+  $('lGo').textContent = tr(fromPause ? 'resume' : respawn ? 'toRespawn' : 'toBattle');
+  $('lMenu').textContent = tr(respawn && !fromPause ? 'toMenu' : 'back');
+  renderLoadout(); show('mLoad');
+}
+function optBtn(box, html, on, click, dis) { const b = document.createElement('button'); b.innerHTML = html; if (on) b.classList.add('on'); if (dis) b.disabled = true; b.onclick = click; box.appendChild(b); return b; }
+function renderLoadout() {
+  const side = GAME.side, L = curLoad(), d = GAME.mission, biome = MAPS[d.map].biome;
+  const cb = $('lChar'); cb.innerHTML = '';
+  for (const c of CHARS[side]) optBtn(cb, `<b>${Lx(c.name)}</b><small>${Lx(c.desc)}</small>`, c.id === L.char, () => {
+    L.char = c.id; L.pri = c.pri; L.sec = c.sec;
+    if (c.veh && VEH_CHOICE[side].includes(c.veh)) L.veh = c.veh; else if (!c.veh) L.veh = 'foot';
+    renderLoadout();
+  });
+  const kb = $('lCamo'); kb.innerHTML = '';
+  for (const id of CAMO_CHOICE[side]) { const b = optBtn(kb, `<i class="sw"></i>${Lx(CAMO[id].name)}`, id === L.camo, () => { L.camo = id; renderLoadout(); }); b.querySelector('.sw').style.backgroundImage = `url(${camoCanvas(id).toDataURL()})`; }
+  const m = camoMatch(L.camo, biome);
+  $('lCamoInfo').innerHTML = `${tr('camoFit')} «${Lx(MAPS[d.map].name)}»: <b class="${m > 0.75 ? 'good' : m > 0.5 ? 'mid' : 'bad'}">${tr(m > 0.75 ? 'fitGood' : m > 0.5 ? 'fitMid' : 'fitBad')}</b>`;
+  const pb = $('lPri'); pb.innerHTML = '';
+  for (const id of PRI_CHOICE[side]) optBtn(pb, WSPEC[id].name, id === L.pri, () => { L.pri = id; renderLoadout(); });
+  const sb = $('lSec'); sb.innerHTML = '';
+  for (const id of SEC_CHOICE) optBtn(sb, id === 'stinger' ? (side === 'sov' ? 'ПЗРК «Стрела-2М»' : 'ПЗРК ' + tr('w_stinger')) : tr('sec_' + id + (side === 'muj' && id === 'rpg' ? 'M' : '')), id === L.sec, () => { L.sec = id; renderLoadout(); });
+  const vb = $('lVeh'); vb.innerHTML = '';
+  for (const id of VEH_CHOICE[side]) {
+    const wait = MISSION && MISSION.vcd[id] > MISSION.t ? Math.ceil(MISSION.vcd[id] - MISSION.t) : 0;
+    optBtn(vb, (id === 'foot' ? tr('foot') : tr('veh_' + id)) + (wait ? ` <small>${tr('vehWait')} ${wait} с</small>` : ''), id === L.veh, () => { L.veh = id; renderLoadout(); }, wait > 0);
+  }
+  const seats = VSPEC[L.veh] && VSPEC[L.veh].seats, rb = $('lRole'); rb.innerHTML = ''; $('lRoleL').style.display = seats ? 'block' : 'none';
+  if (!seats || L.role !== 'ride') L.role = seats ? L.role || 'drive' : 'drive';
+  if (seats) for (const r of ['drive', 'ride']) optBtn(rb, tr(r === 'drive' ? 'roleDrive' : 'roleRide'), L.role === r, () => { L.role = r; renderLoadout(); });
+  const ride = L.role === 'ride';
+  const ab = $('lArm'); ab.innerHTML = ''; $('lArmL').style.display = ARMS[L.veh] && !ride ? 'block' : 'none';
+  L.arm = L.arm || {};
+  if (ARMS[L.veh] && !ride) { if (!ARMS[L.veh].find(x => x.id === L.arm[L.veh])) L.arm[L.veh] = ARMS[L.veh][0].id; for (const A of ARMS[L.veh]) optBtn(ab, Lx(A.name), A.id === L.arm[L.veh], () => { L.arm[L.veh] = A.id; renderLoadout(); }); }
+}
+function confirmLoadout() {
+  const L = curLoad(); saveCfg();
+  if (GAME.loadFromPause) { resumeGame(); return; }   // the new loadout is used from the next life
+  if (GAME.loadRespawn) {
+    if (!MISSION || MISSION.ended) return;
+    const l = Object.assign({}, L); if (!vehReady(l.veh) && l.role !== 'ride') l.veh = 'foot';
+    spawnPlayerBattle(l); GAME.state = 'play'; HUD._o = HUD._w = HUD._p = null; show(null); lockMouse(); return;
+  }
+  startGame();
+}
+function loadoutBack() {
+  if (GAME.loadFromPause) show('mPause');
+  else if (GAME.loadRespawn) mainMenu();
+  else briefing(GAME.mission);
+}
+function startGame() {
+  initAudio(); const d = GAME.mission, L = Object.assign({}, curLoad());
+  $('loading').style.display = 'flex'; $('loading').textContent = tr('load');
+  setTimeout(() => {
+    buildMap(d.map);
+    startMission(d, GAME.side, L); GAME.state = 'play'; GAME.t = 0; HUD._o = HUD._w = HUD._p = null; $('feed').innerHTML = ''; $('obj').innerHTML = '';
+    $('loading').style.display = 'none';
+    show(null); lockMouse(); HUD.radio(Lx(d.name[GAME.side]) + ' — ' + Lx(d.brief[GAME.side]).split('. ')[0] + '.');
+  }, 30);
+}
+// while the player chooses the next life, the camera circles over the fight
+function specCam(dt) {
+  const M = MISSION; if (!M) return;
+  const p = M.pts.find(q => q.contested) || battleMarker(M) || M.pts[0];
+  GAME.specA = (GAME.specA || 0) + dt * 0.08;
+  const cx = p.x + Math.cos(GAME.specA) * 220, cz = p.z + Math.sin(GAME.specA) * 220;
+  camera.fov = 60; camera.updateProjectionMatrix(); camera.rotation.z = 0;
+  camera.position.set(cx, Math.max(heightAt(cx, cz), heightAt(p.x, p.z)) + 110, cz); camera.lookAt(p.x, heightAt(p.x, p.z), p.z);
+}
+function pauseGame() {
+  if (GAME.state !== 'play') return;
+  GAME.state = 'pause'; if (AU.master) AU.master.gain.setTargetAtTime(0.15, anow(), 0.05);
+  MOUSE.l = MOUSE.r = false; for (const k in KEY) KEY[k] = false;
+  show('mPause'); $('pObj').innerHTML = $('obj').innerHTML;
+}
+function resumeGame() { GAME.state = 'play'; show(null); lockMouse(); }
+function endMission(win, why) {
+  if (GAME.state !== 'play' && GAME.state !== 'pause' && GAME.state !== 'respawn') return;
+  GAME.state = 'end'; if (document.pointerLockElement) document.exitPointerLock();
+  if (win) { CFG.done[MISSION.def.id + '_' + MISSION.side] = true; saveCfg(); }
+  $('eTitle').textContent = tr(win ? 'win' : 'lose'); $('eTitle').className = win ? 'win' : 'lose';
+  $('eWhy').textContent = win ? '' : why || '';
+  const t = MISSION.t; $('eStats').textContent = `${tr('time')}: ${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')} · ${tr('kills')}: ${GAME.kills || 0} · ${tr('tickets')}: ${tr('sideSovS')} ${Math.ceil(MISSION.tickets.sov)} / ${tr('sideMujS')} ${Math.ceil(MISSION.tickets.muj)}`;
+  show('mEnd');
+  if (AU.master) AU.master.gain.setTargetAtTime(0.3, anow(), 0.3);
+}
+function settingsMenu(from) {
+  HUD._from = from;
+  $('sSens').value = CFG.sens; $('sSensV').textContent = CFG.sens.toFixed(2); $('sVol').value = CFG.vol; $('sVolV').textContent = Math.round(CFG.vol * 100) + '%';
+  for (const [id, key] of [['sGfx', 'gfx'], ['sDiff', 'diff'], ['sLang', 'lang']]) for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === CFG[key]);
+  show('mSet');
+}
+// a slow flight over the gorge behind the menu, with a convoy and helicopters
+function demoScene() {
+  clearWorld(); MISSION = null;
+  makeConvoy(['btr', 'zil', 'fuel', 'zil', 'bmp'], 'sov', 300, -800, 26, 0.5);
+  for (let k = 0; k < 2; k++) { const h = addVeh('mi24', 'sov', roadX(100) + k * 40, 100 + k * 30, 0, { alt: 70 + k * 15 }); h.ai.center = V3(roadX(-50), 0, -50); h.ai.ang = k * 2; }
+  GAME.demoT = 0; GAME.demoBomb = false;
+}
+function demoCam(dt) {
+  GAME.demoT += dt; const t = GAME.demoT * 0.03, z = 260 - (GAME.demoT * 4) % 900;
+  const lead = UNITS.find(u => u.type === 'btr' && u.alive), fz = lead ? lead.pos.z : z;
+  const cx = roadX(fz) + Math.sin(t) * 90, cz = fz + 60 + Math.cos(t) * 40, cy = heightAt(cx, cz) + 35;
+  camera.position.set(cx, Math.max(cy, heightAt(roadX(fz), fz) + 30), cz);
+  camera.lookAt(roadX(fz - 30), heightAt(roadX(fz - 30), fz - 30) + 2, fz - 30);
+  if (lead && lead.pos.z < -700) demoScene();
+  if (!GAME.demoBomb && GAME.demoT > 25 && lead) { GAME.demoBomb = true; const q = slopeSpot(lead.pos.z - 260, 1, 60); callBombers(q, 'sov'); }
+}
+
+// ======================= WIRING =======================
+onKey = code => {
+  if (code === 'F3') { const f = $('fps'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; }
+  if (GAME.state === 'play') playerKey(code);
+  if (code === 'Escape' && GAME.state === 'pause') { /* the browser frees the mouse itself, the button resumes */ }
+};
+function bindUI() {
+  $('bSov').onclick = () => missionMenu('sov'); $('bMuj').onclick = () => missionMenu('muj');
+  $('bSet').onclick = () => settingsMenu('mMain'); $('pSet').onclick = () => settingsMenu('mPause');
+  for (const b of document.querySelectorAll('.back')) b.onclick = () => b.dataset.to === 'mis' ? missionMenu(GAME.side) : show('mMain');
+  $('bGo').onclick = () => openLoadout(false); $('lGo').onclick = confirmLoadout; $('lMenu').onclick = loadoutBack;
+  $('pResume').onclick = resumeGame; $('pRestart').onclick = () => { GAME.state = 'menu'; startGame(); }; $('pLoad').onclick = () => openLoadout(true, true); $('pMenu').onclick = mainMenu;
+  $('eRetry').onclick = () => { GAME.state = 'menu'; startGame(); }; $('eMenu').onclick = () => { mainMenu(); missionMenu(GAME.side); };
+  $('sBack').onclick = () => { saveCfg(); applyCfg(); i18n(); show(HUD._from); if (HUD._from === 'mPause') $('pObj').innerHTML = $('obj').innerHTML; };
+  $('sVol').oninput = e => { CFG.vol = +e.target.value; $('sVolV').textContent = Math.round(CFG.vol * 100) + '%'; if (AU.out) AU.out.gain.value = CFG.vol; };
+  $('sSens').oninput = e => { CFG.sens = +e.target.value; $('sSensV').textContent = CFG.sens.toFixed(2); };
+  for (const [id, key] of [['sGfx', 'gfx'], ['sDiff', 'diff'], ['sLang', 'lang']]) for (const b of $(id).children) b.onclick = () => { CFG[key] = b.dataset.v; for (const c of $(id).children) c.classList.toggle('on', c === b); if (key === 'lang') { GAME.lang = CFG.lang; i18n(); } };
+  addEventListener('contextmenu', e => e.preventDefault());
+  // a click on the game while playing takes the mouse back if it was lost
+  renderer.domElement.addEventListener('click', () => { if (GAME.state === 'play' && !locked) lockMouse(); });
+}
+
+// ======================= LOOP =======================
+let last = performance.now(), fpsN = 0, fpsT = 0;
+// dynamic resolution: when the frame rate sags the picture is rendered smaller, and back up when there is room
+const RES = { base: 1, k: 1, t: 0, n: 0 };
+function autoRes(dt) {
+  if (CFG.autoRes === false || GAME.state !== 'play') return;
+  RES.t += dt; RES.n++; if (RES.t < 2) return;
+  const fps = RES.n / RES.t; RES.t = RES.n = 0;
+  const k = fps < 40 ? Math.max(0.55, RES.k - 0.1) : fps > 57 ? Math.min(1, RES.k + 0.05) : RES.k;
+  if (k !== RES.k) { RES.k = k; renderer.setPixelRatio(RES.base * k); renderer.setSize(innerWidth, innerHeight); }
+}
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  fpsN++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = (fpsN / fpsT).toFixed(0) + ' FPS'; fpsN = fpsT = 0; }
+  if (GAME.state === 'play' || GAME.state === 'end') {
+    GAME.t += dt;
+    updatePlayer(dt); updateUnits(dt); updateProjectiles(dt); updateFx(dt);
+    if (GAME.state === 'play') { updateMission(dt); HUD.update(dt); }
+  } else if (GAME.state === 'respawn') {
+    // the battle goes on while the player chooses the next loadout
+    GAME.t += dt; updateUnits(dt); updateProjectiles(dt); updateFx(dt); updateMission(dt); specCam(dt); followSun(camera.position);
+    followSun(PL.veh ? PL.veh.pos : PL.body ? PL.body.pos : camera.position);
+  } else if (GAME.state === 'menu') {
+    updateUnits(dt); updateProjectiles(dt); updateFx(dt); demoCam(dt); followSun(camera.position);
+  }
+  RADIO.update(dt); updateGrass(dt, camera.position); updateAtmo(dt); autoRes(dt); renderFrame(dt);
+}
+function boot() {
+  buildMap('pass');
+  for (const m of [...Object.values(M), ...Object.values(MAT), DEB.mesh.material, wireMat]) linMat(m);
+  scene.traverse(o => { if (o.material) [].concat(o.material).forEach(linMat); });
+  applyCfg(); bindUI(); i18n();
+  $('loading').style.display = 'none';
+  mainMenu(); requestAnimationFrame(frame);
+}
+boot();

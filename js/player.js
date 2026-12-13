@@ -1,0 +1,564 @@
+'use strict';
+// ======================= THE PLAYER =======================
+const SENS = { v: 0.0022 };
+const PL = { body: null, veh: null, side: 'sov', yaw: 0, pitch: 0, vy: 0, onGround: true, supp: 0, deaf: 0, bob: 0, cam: 'tp', camYaw: 0, camPitch: -0.15, zoom: false,
+  w: 'pri', weapons: {}, reloadT: 0, fireT: 0, recoil: 0, spread: 0.02, bandage: 3, bandT: 0, grenades: 4, airT: 0, airOK: false, lockT: 0, lockU: null, flares: 8, flareCd: 0, hurtDir: 0, hurtT: 0, useT: 0 };
+// ---- weapons the player can choose ----
+const WSPEC = {
+  ak74: { side: 'sov', name: 'АК-74', cal: 'ak', rate: 0.092, mag: 30, res: 240, hip: 0.022, aim: 0.0035, kick: 0.011, fov: 50, rel: 2.4, auto: 1, view: 'ak', ai: 'ak' },
+  aks74u: { side: 'sov', name: 'АКС-74У', cal: 'ak', rate: 0.082, mag: 30, res: 240, hip: 0.019, aim: 0.0065, kick: 0.012, fov: 55, rel: 2.2, auto: 1, view: 'aks', spd: 1.05, ai: 'ak' },
+  akm: { side: 'any', name: 'АКМ', cal: 'akm', rate: 0.1, mag: 30, res: 210, hip: 0.024, aim: 0.0045, kick: 0.015, fov: 50, rel: 2.5, auto: 1, view: 'ak', ai: 'ak' },
+  ak47: { side: 'muj', name: 'АК-47', cal: 'akm', rate: 0.1, mag: 30, res: 210, hip: 0.025, aim: 0.005, kick: 0.016, fov: 50, rel: 2.5, auto: 1, view: 'ak', ai: 'ak' },
+  rpk: { side: 'any', name: 'РПК-74', cal: 'ak', rate: 0.095, mag: 45, res: 270, hip: 0.03, aim: 0.003, kick: 0.009, fov: 46, rel: 3.2, auto: 1, view: 'rpk', spd: 0.95, ai: 'ak' },
+  pkm: { side: 'any', name: 'ПКМ', cal: 'pkm', rate: 0.088, mag: 100, res: 300, hip: 0.045, aim: 0.006, kick: 0.013, fov: 48, rel: 5.5, auto: 1, view: 'pkm', spd: 0.88, ai: 'pkm' },
+  svd: { side: 'any', name: 'СВД', cal: 'svd', rate: 0.4, mag: 10, res: 60, hip: 0.035, aim: 0.0005, kick: 0.05, fov: 16, rel: 2.8, auto: 0, view: 'svd', scope: 1, ai: 'svd' },
+  m16: { side: 'muj', name: 'M16A1', cal: 'ak', rate: 0.075, mag: 30, res: 240, hip: 0.022, aim: 0.003, kick: 0.01, fov: 50, rel: 2.3, auto: 1, view: 'm16', ai: 'ak' },
+  car15: { side: 'muj', name: 'CAR-15', cal: 'ak', rate: 0.072, mag: 30, res: 240, hip: 0.019, aim: 0.006, kick: 0.012, fov: 55, rel: 2.1, auto: 1, view: 'car15', spd: 1.05, ai: 'ak' },
+  fal: { side: 'muj', name: 'FN FAL', cal: 'pkm', rate: 0.1, mag: 20, res: 160, hip: 0.026, aim: 0.0025, kick: 0.019, fov: 46, rel: 2.6, auto: 1, view: 'fal', ai: 'ak' },
+  m60: { side: 'muj', name: 'M60', cal: 'pkm', rate: 0.1, mag: 100, res: 300, hip: 0.045, aim: 0.006, kick: 0.013, fov: 48, rel: 5.5, auto: 1, view: 'm60', spd: 0.88, ai: 'pkm' },
+  bur: { side: 'muj', name: '«Бур» (Ли-Энфилд)', cal: 'bur', rate: 1.1, mag: 10, res: 60, hip: 0.03, aim: 0.0008, kick: 0.06, fov: 36, rel: 3.5, auto: 0, view: 'bur', ai: 'bur' },
+};
+const priSpec = () => WSPEC[(PL.weapons.pri && PL.weapons.pri.id) || 'ak74'];
+// the name of whatever is in a weapon slot
+function wName(slot) {
+  if (slot === 'pri') return priSpec().name;
+  if (slot === 'stinger') return PL.side === 'sov' ? '«Стрела-2М»' : tr('w_stinger');
+  if (PL.side === 'muj' && (slot === 'rpg' || slot === 'tm62')) return tr('w_' + slot + 'M');
+  return tr('w_' + slot);
+}
+const VIEW = { pri: null, rpg: null, stinger: null, mine: null, root: new THREE.Group() };
+camera.add(VIEW.root);
+function setupViewModels(side) {
+  VIEW.root.clear();
+  VIEW.pri = buildViewGun(side, priSpec().view, PL.camo ? camoMat(PL.camo) : null); VIEW.rpg = side === 'muj' ? buildViewCG() : buildViewRPG(); VIEW.stinger = buildViewStinger();
+  VIEW.mine = new THREE.Group(); const mn = buildMine(side === 'muj' ? 'm15' : 'tm62'); mn.scale.setScalar(1.4); mn.rotation.x = 0.5; VIEW.mine.add(mn);
+  VIEW.wire = new THREE.Group(); { const st = part(VIEW.wire, CYL(0.015, 0.02, 0.45, 5), smat(0x6b4a2c), 0, 0, 0); const g = new THREE.SphereGeometry(0.05, 8, 6); g.scale(1, 1.3, 1); part(VIEW.wire, g, smat(0x3f4a2e), 0, 0.25, 0); }
+  for (const k of ['pri', 'rpg', 'stinger']) { VIEW[k].g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } }); VIEW.root.add(VIEW[k].g); }
+  VIEW.root.add(VIEW.mine, VIEW.wire);
+}
+// the weapons each side carries; a mission may add or remove some
+// the loadout chosen before the battle: a character, camouflage, a rifle and a second weapon
+function giveLoadout(L) {
+  const S = WSPEC[L.pri] || WSPEC.ak74;
+  PL.weapons = { pri: { id: L.pri, mag: S.mag, res: S.res } };
+  if (L.sec === 'rpg') PL.weapons.rpg = { mag: 1, res: L.char === 'at' ? 5 : 3 };
+  if (L.sec === 'stinger') PL.weapons.stinger = { mag: 1, res: 2 };
+  if (L.sec === 'mines') { PL.weapons.tm62 = { mag: 3, res: 0 }; PL.weapons.wire = { mag: 3, res: 0 }; }
+  PL.w = 'pri';
+}
+const WSLOT = ['pri', 'rpg', 'stinger', 'tm62', 'wire'];
+function spawnPlayer(side, x, z, yaw, L = null) {
+  PL.side = side;
+  L = L || { char: 'rifle', camo: side === 'sov' ? 'afganka' : 'peran', pri: side === 'sov' ? 'ak74' : 'm16', sec: 'rpg' };
+  const C = (CHARS[side] || []).find(c => c.id === L.char) || { hp: 100, spd: 1, gren: 4, band: 3 };
+  PL.camo = L.camo; PL.ghillie = !!C.ghillie || !!(CAMO[L.camo] && CAMO[L.camo].ghillie); PL.grassSuit = !!(CAMO[L.camo] && CAMO[L.camo].ghillie === 'grass'); PL.char = C;
+  giveLoadout(L);
+  const S = priSpec();
+  PL.body = addMan(side, x, z, S.ai || 'ak', {}, { camo: L.camo, hat: C.hat, ghillie: (CAMO[L.camo] && CAMO[L.camo].ghillie) || C.ghillie }); PL.body.isPlayer = true; PL.body.root.visible = false; PL.body.ai = null;
+  PL.body.hp = PL.body.maxHp = C.hp || 100; PL.spdK = (C.spd || 1) * (S.spd || 1);
+  PL.yaw = yaw; PL.pitch = 0; PL.veh = null; PL.vy = 0; PL.supp = 0; PL.deaf = 0; PL.bandage = C.band ?? 3; PL.grenades = (C.gren ?? 4) + (L.sec === 'none' ? 3 : 0); PL.airT = 30; PL.flares = 8;
+  ridePurge(); PL.bombN = 1; PL.proneT = false; PL.crouchT = false; PL.sel = 'rocket'; PL.airOK = true; PL.lastShot = 9; PL.vis = 1; PL.lockU = null; PL.lockT = 0;
+  setupViewModels(side);
+}
+// ---- input that happens once per key press ----
+function playerKey(code) {
+  if (GAME.state !== 'play' || !PL.body || !PL.body.alive) return;
+  if (PL.ride) { rideKey(code); return; }
+  if (code === 'KeyE') { if (PL.veh) exitVeh(); else useNearest(); }
+  if (PL.veh) {
+    if (code === 'KeyV') PL.cam = PL.cam === 'tp' ? 'fp' : 'tp';
+    if (code === 'KeyG' && !isAir(PL.veh) && PL.veh.S.fiber) {
+      if (PL.fiber && PROJ.includes(PL.fiber)) { PL.fiber.t = 1e3; }   // blow it up where it is
+      else if (PL.veh.ammoF > 0) {
+        const u = PL.veh, d = muzzleDir(u); PL.fbYaw = Math.atan2(-d.x, -d.z); PL.fbPitch = Math.asin(clamp(d.y, -1, 1)) + 0.04;
+        PL.fiber = fireFiber(u, () => V3(-Math.sin(PL.fbYaw) * Math.cos(PL.fbPitch), Math.sin(PL.fbPitch), -Math.cos(PL.fbYaw) * Math.cos(PL.fbPitch)));
+        if (PL.fiber) { PL.fiber.player = true; HUD.msg(tr('fiberGo')); }
+      } else HUD.msg(tr('fiberNone'));
+    }
+    if (code === 'KeyF' && isAir(PL.veh) && PL.flares > 0 && PL.flareCd <= 0) { PL.flares--; PL.flareCd = 2; PL.veh.flareT = 3; SND.whoosh(PL.veh.pos); }
+    const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
+    if (k >= 0 && isAir(PL.veh) && airHas(PL.veh, AIRW[k])) { PL.sel = AIRW[k]; SND.click(); }
+    if (code === 'KeyX') { const alt = PL.veh.pos.y - heightAt(PL.veh.pos.x, PL.veh.pos.z);
+      if (isAir(PL.veh) && (PL.veh.S.transport || alt > 30) && PL.veh.cargo > 0) { if (alt < 60) HUD.msg(tr('tooLowJump')); else { const inLZ = LZ.inside; paraTroops(PL.veh); HUD.msg(tr('paraOut')); RADIO.shout('Пошёл! Прыгай, прыгай!'); if (inLZ) HUD.radio(tr('lzDone')); } }
+      else if (isAir(PL.veh) && alt > 4) HUD.msg(tr('tooHigh')); else { const inLZ = LZ.inside, n = unloadTroops(PL.veh); if (n) RADIO.shout('Десант, на выход! Пошли, пошли!'); if (n && inLZ) HUD.radio(tr('lzDone')); HUD.msg(n ? tr('troopsOut') : tr('noTroops')); } }
+    return;
+  }
+  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
+  if (i >= 0 && PL.weapons[WSLOT[i]] && PL.w !== WSLOT[i]) { PL.w = WSLOT[i]; PL.reloadT = 0; PL.switchT = 0.5; SND.click(); }
+  if (code === 'KeyR') reload();
+  if (code === 'KeyG') throwGrenade();
+  if (code === 'KeyH') { if (PL.bandage > 0 && PL.body.hp < (PL.body.maxHp || 100) && PL.bandT <= 0) { PL.bandT = 3; HUD.msg(tr('bandaging')); } }
+  if (code === 'KeyB') callAir();
+  if (code === 'KeyN') callBomb();
+  if (code === 'KeyC') { PL.crouchT = !PL.crouchT; PL.proneT = false; }
+  if (code === 'KeyZ') { PL.proneT = !PL.proneT; PL.crouchT = false; }
+}
+function reload() {
+  const W = PL.weapons[PL.w]; if (!W || PL.reloadT > 0 || W.res <= 0) return;
+  const full = PL.w === 'pri' ? priSpec().mag : 1; if (W.mag >= full) return;
+  PL.reloadT = PL.w === 'pri' ? priSpec().rel : PL.w === 'rpg' ? 3.4 : 4; SND.reload();
+}
+function finishReload() { const W = PL.weapons[PL.w]; if (!W) return; const full = PL.w === 'pri' ? priSpec().mag : 1, n = Math.min(full - W.mag, W.res); W.mag += n; W.res -= n; }
+function throwGrenade() {
+  if (PL.grenades <= 0 || PL.throwT > 0) return; PL.grenades--; PL.throwT = 0.9;
+  const d = V3(0, 0, -1).applyEuler(camera.rotation); d.y += 0.25; d.normalize();
+  launch('grenade', V3().copy(camera.position).addScaledVector(d, 0.5), d.multiplyScalar(17), PL.body);
+  HUD.msg(tr('grenadeOut'));
+}
+function callAir() {
+  if (!PL.airOK) { HUD.msg(tr('noAir')); return; }
+  if (PL.airT > 0) { HUD.msg(tr('airWait') + Math.ceil(PL.airT) + ' с'); return; }
+  const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 1800, PL.body);
+  if (!r) { HUD.msg(tr('airNoPoint')); return; }
+  const p = V3().copy(camera.position).addScaledVector(d, r.t);
+  const muj = PL.char && PL.char.fastSupport, fast = muj;
+  PL.airT = (muj ? 70 : 100) * (fast ? 0.5 : 1); HUD.msg(tr(muj ? 'mortCalled' : PL.side === 'muj' ? 'airCalledM' : 'airCalled'));
+  // a red smoke marks the point for the pilots
+  PL.smoke = { p, t: 25 };
+  if (muj) { callMortars(p, PL.side, PL.body); HUD.radio(tr('mortIn')); return; }
+  setTimeout(() => { if (GAME.state === 'play' || GAME.state === 'pause') { callAirstrike(p, PL.side); HUD.radio(tr(PL.side === 'muj' ? 'airInM' : 'airIn')); } }, 4000);
+}
+// heavy bombers: one carpet strike per mission, 30 seconds to get away from the point
+function callBomb() {
+  if (MISSION && MISSION.bombCd > MISSION.t) { HUD.msg(tr('airWait') + Math.ceil(MISSION.bombCd - MISSION.t) + ' с'); return; }
+  const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 2500, PL.body);
+  if (!r) { HUD.msg(tr('airNoPoint')); return; }
+  const p = V3().copy(camera.position).addScaledVector(d, r.t);
+  if (p.distanceTo(PL.body.pos) < 150) { HUD.msg(tr('bombClose')); return; }
+  const muj = PL.char && PL.char.fastSupport, fast = muj;
+  if (MISSION) MISSION.bombCd = MISSION.t + (muj ? 120 : 150) * (fast ? 0.5 : 1); HUD.radio(tr(muj ? 'rocketsCalled' : PL.side === 'muj' ? 'bombCalledM' : 'bombCalled'));
+  PL.smoke = { p, t: 40 };
+  if (muj) callRockets(p, PL.side, PL.body); else callBombers(p, PL.side);
+}
+// the nearest thing to use: a vehicle to get into, a trap to clear, a mission object
+function nearestUse() {
+  const p = PL.body.pos; let best = null, bd = 1e9;
+  for (const u of UNITS) {
+    if (u.kind !== 'veh' || !u.alive || isAir(u) && u.cls === 'plane' || u.type === 'depot') continue;
+    if (u.side !== PL.side && u.crew) continue;
+    const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
+    if (d < 2.5 && d < bd && Math.abs(u.pos.y + u.m.cy - p.y) < 6) { bd = d; best = { kind: 'veh', u }; }
+  }
+  if (PL.side === 'sov') for (const t of TRAPS) if (t.armed) { const d = t.pos.distanceTo(p); if (d < 2 && d < bd) { bd = d; best = { kind: 'trap', t }; } }
+  const mu = MISSION && MISSION.use && MISSION.use(p); if (mu && mu.d < bd) best = mu;
+  return best;
+}
+function useNearest() {
+  const n = nearestUse(); if (!n) return;
+  if (n.kind === 'veh') enterVeh(n.u);
+  else if (n.kind === 'trap') { PL.useT = 2.5; PL.useWhat = n; }
+  else if (n.kind === 'mission') { PL.useT = n.time || 2; PL.useWhat = n; }
+}
+function enterVeh(u) {
+  PL.veh = u; u.player = true; u.crew = true; u.side = PL.side; u.ai.path = null; u.speed = 0;
+  PL.body.inVeh = u; PL.body.root.visible = false; VIEW.root.visible = false;
+  PL.camYaw = u.yaw; PL.camPitch = isAir(u) ? -0.1 : -0.12; PL.cam = 'tp';
+  if (isAir(u)) { if (u.pos.y - heightAt(u.pos.x, u.pos.z) < 3) { u.speed = 0; u.vel.set(0, 0, 0); } }
+  HUD.msg(tr('in') + tr('veh_' + u.type));
+}
+function exitVeh() {
+  const u = PL.veh; if (!u) return;
+  if (isAir(u) && u.pos.y - heightAt(u.pos.x, u.pos.z) > 4) { HUD.msg(tr('tooHigh')); return; }
+  u.player = false; if (u.cls !== 'static') u.crew = false;
+  PL.veh = null; PL.body.inVeh = null; VIEW.root.visible = true; PL.fiber = null; $('fpv').style.display = 'none'; $('hud').classList.remove('fpv'); POST.mat.uniforms.mono.value = 0;
+  const s = u.m.half.x + 1.2, rx = Math.cos(u.yaw), rz = -Math.sin(u.yaw);
+  PL.body.pos.set(u.pos.x - rx * s, 0, u.pos.z - rz * s); PL.body.pos.y = heightAt(PL.body.pos.x, PL.body.pos.z);
+  PL.yaw = PL.camYaw; PL.pitch = 0;
+  if (u.voice) setVoice(u.voice, u.pos, 0.6, 0);
+}
+
+// ======================= RIDING AS A TROOPER =======================
+// the AI drives; you sit in the troop compartment with the guys. E opens the rear doors, E again and you jump
+const RIDE_T = 30;
+function startRide(v) {
+  ridePurge();
+  PL.ride = v; PL.rideT = RIDE_T; PL.body.inVeh = v; PL.body.root.visible = false; VIEW.root.visible = false;
+  PL.cab = buildCabin(v.type, v.side, Math.max(3, v.cargo || 0)); scene.add(PL.cab.root);
+  PL.door = 0; PL.doorOpen = false; PL.lookTo = null; PL.rideView = 'out'; PL.introT = 4; PL.lookY = 0; PL.lookP = -0.12; PL.arrived = false;
+  if (v.cls === 'plane') PL.cab.lampM.color.setHex(0xff3020);
+  PL.yaw = v.yaw; PL.pitch = 0; PL.outT = 0; $('cine').style.display = 'block'; $('hud').classList.add('cine');
+}
+function endCine() { PL.rideT = 0; $('cine').style.display = 'none'; $('hud').classList.remove('cine'); }
+function ridePurge() {
+  endCine(); CABIN_LIGHT.intensity = 0; PL.gunMode = false;
+  if (PL.chute) { scene.remove(PL.chute.g); PL.chute = null; }
+  if (PL.cab) { disposeCabin(PL.cab); PL.cab = null; }
+  if (PL.ride) { PL.ride.root.visible = true; PL.ride = null; }
+  if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); }
+}
+const rideLow = v => !isAir(v) || v.pos.y - heightAt(v.pos.x, v.pos.z) < 5;
+function rideKey(code) {
+  if (code === 'KeyV') { PL.rideView = PL.rideView === 'in' ? 'out' : 'in'; PL.introT = 0; return; }
+  if (code === 'Space' && PL.rideT > 0) { endCine(); return; }
+  if (PL.gunMode) {   // shooting from the open door: the usual weapon keys
+    const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
+    if (i >= 0 && PL.weapons[WSLOT[i]] && PL.w !== WSLOT[i]) { PL.w = WSLOT[i]; PL.reloadT = 0; PL.switchT = 0.5; SND.click(); }
+    if (code === 'KeyR') reload(); if (code === 'KeyG') throwGrenade();
+  }
+  if (code !== 'KeyE' && code !== 'KeyX') return;
+  if (!PL.doorOpen) { PL.doorOpen = true; PL.lookTo = -1.25; PL.rideView = 'in'; PL.introT = 0; endCine(); SND.click(); HUD.msg(tr('doorOpen')); return; }
+  if (PL.door < 0.7) return;
+  if (rideLow(PL.ride)) RADIO.shout('Пошли, пошли! За мной!'); else RADIO.shout('Пошёл!');
+  jumpOut(false);
+}
+function jumpOut(force) {
+  const v = PL.ride; if (!v) return;
+  const para = isAir(v) && !rideLow(v);
+  ridePurge(); PL.body.inVeh = null; VIEW.root.visible = true;
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), back = (v.m.half.z || 3) + 1.6, a = rand(-0.8, 0.8);
+  PL.body.pos.set(v.pos.x - fx * back + fz * a, 0, v.pos.z - fz * back - fx * a);
+  PL.yaw = v.yaw; PL.pitch = 0; PL.vy = 0; PL.proneT = false;
+  if (para) {   // out of the door into the air: the canopy opens by itself after a second, or on Space
+    PL.body.pos.y = v.pos.y - 1.2; PL.body.vel.set(v.vel.x * 0.5, 0, v.vel.z * 0.5); PL.onGround = false; PL.chute = { t: 0, open: false, g: null };
+    if (v.alive && v.cargo > 0) paraTroops(v);
+    HUD.msg(tr('chuteJump')); return;
+  }
+  collideCircle(PL.body.pos, 0.4); PL.body.pos.y = heightAt(PL.body.pos.x, PL.body.pos.z);
+  if (v.alive && v.cargo > 0) unloadTroops(v);   // the guys follow you out
+  if (!force) HUD.msg(tr('jumped'));
+}
+const _ct = V3(), _cq = new THREE.Quaternion();
+function updateRide(dt) {
+  const v = PL.ride, B = PL.body, cab = PL.cab;
+  if (!v.alive || v.gone) {   // the transport is hit: out of the burning box, or down with the helicopter
+    const high = !rideLow(v); jumpOut(true);
+    if (!v.alive && !high) damage(B, 35, 'blast', null); return;
+  }
+  B.pos.copy(v.pos);
+  if (PL.rideT > 0) { PL.rideT -= dt; if (PL.rideT <= 0) endCine(); }
+  if (!PL.arrived && (v.arrived || PL.rideT <= 0 && !PL.doorOpen && rideLow(v) && Math.abs(v.speed) < 1)) { PL.arrived = true; if (isAir(v) && !rideLow(v)) { HUD.radio(tr('arrivedAir')); cab.lampM.color.setHex(0x30ff50); PL.doorOpen = true; PL.rideView = 'in'; PL.introT = 0; endCine(); if (typeof RADIO !== 'undefined') RADIO.jump(); } else { HUD.radio(tr('arrived')); RADIO.shout('Приехали! Открывай, к бою!'); } }
+  if (v.cargo === 0 && (PL.outT -= dt) <= 0) { const g = cab.men.find(g => g.m.root.visible); if (g) { g.m.root.visible = false; PL.outT = 0.45; } }
+  if (PL.introT > 0 && (PL.introT -= dt) <= 0) PL.rideView = 'in';
+  if (PL.lookTo != null) { if (Math.abs(MOUSE.dx) > 2 || Math.abs(PL.lookY - PL.lookTo) < 0.02) PL.lookTo = null; else { PL.lookY = lerp(PL.lookY, PL.lookTo, Math.min(1, dt * 3.5)); PL.lookP = lerp(PL.lookP, -0.15, Math.min(1, dt * 3.5)); } }
+  // the cabin rides with the hull; inside, the hull itself is hidden
+  const inside = PL.rideView === 'in', gun = inside && PL.door > 0.7;
+  if (!gun) { PL.lookY = clamp(PL.lookY - MOUSE.dx * SENS.v, -2.7, 2.7); PL.lookP = clamp(PL.lookP - MOUSE.dy * SENS.v, -1.1, 1); }
+  if (gun && !PL.gunMode) { PL.yaw = camera.rotation.y; PL.pitch = camera.rotation.x; VIEW.root.visible = true; PL.fireT = 0.3; }
+  if (!gun && PL.gunMode) VIEW.root.visible = false;
+  PL.gunMode = gun;
+  cab.root.position.copy(v.root.position); cab.root.quaternion.copy(v.root.quaternion); cab.root.visible = inside;
+  v.root.visible = !inside;
+  PL.door = clamp(PL.door + (PL.doorOpen ? dt * 1.6 : -dt * 2), 0, 1);
+  for (const d of cab.doors) d.hinge.rotation.y = d.s * smooth(0, 1, PL.door) * 1.75;
+  // the guys sway with the bumps and look around
+  const t = GAME.t || performance.now() / 1000, bump = Math.min(1, Math.abs(v.speed) / 8) * (isAir(v) ? 0.4 : 1);
+  for (const g of cab.men) {
+    g.ph += dt * (6 + bump * 6);
+    g.m.torso.rotation.z = Math.sin(g.ph) * 0.035 * bump; g.m.torso.rotation.x = 0.06 + Math.sin(g.ph * 0.7) * 0.02 * bump;
+    if ((g.lt -= dt) <= 0) { g.lt = rand(1.5, 5); g.look = PL.doorOpen ? rand(0.6, 1.2) * (g.m.root.rotation.y > 0 ? -1 : 1) : rand(-0.6, 0.6); }
+    g.m.head.rotation.y = lerp(g.m.head.rotation.y, g.look, Math.min(1, dt * 3)); g.m.head.rotation.x = Math.sin(g.ph * 0.5) * 0.05 * bump;
+  }
+  cab.root.updateMatrixWorld(true);
+  if (gun) {   // kneeling in the doorway with your own weapon
+    CABIN_LIGHT.intensity = 1.6; cab.lampP.getWorldPosition(CABIN_LIGHT.position);
+    cab.eye.position.lerp(_ct.set(0, 0.95, cab.L / 2 - 0.3), Math.min(1, dt * 4)); cab.eye.updateMatrixWorld(true);
+    const e = cab.eye.getWorldPosition(V3());
+    updateOnFoot(dt, e);
+    const back = v.yaw + Math.PI, rel = wrapA(PL.yaw - back); if (Math.abs(rel) > 1.3) { PL.yaw = back + clamp(rel, -1.3, 1.3); camera.rotation.y = PL.yaw; }
+  } else if (inside) {
+    CABIN_LIGHT.intensity = 1.6; cab.lampP.getWorldPosition(CABIN_LIGHT.position);
+    cab.eye.position.y = cab.eyeY + Math.sin(t * 13) * 0.014 * bump + Math.sin(t * 4.3) * 0.01 * bump;
+    cab.eye.rotation.set(PL.lookP, -Math.PI / 2 + PL.lookY, Math.sin(t * 5) * 0.012 * bump);
+    cab.eye.updateMatrixWorld(true); cab.eye.getWorldPosition(camera.position); cab.eye.getWorldQuaternion(_cq); camera.quaternion.copy(_cq);
+  } else {
+    CABIN_LIGHT.intensity = 0;
+    const C = unitCenter(v, _ct), hz = v.m.half.z || 3, d = hz * 3 + 9, a = v.yaw + PL.lookY;
+    camera.position.set(C.x + Math.sin(a) * d * Math.cos(PL.lookP * 0.6 - 0.25), C.y + 3 - Math.sin(PL.lookP * 0.6 - 0.25) * d, C.z + Math.cos(a) * d * Math.cos(PL.lookP * 0.6 - 0.25));
+    const gy = heightAt(camera.position.x, camera.position.z) + 0.8; if (camera.position.y < gy) camera.position.y = gy;
+    camera.lookAt(C);
+  }
+  if (PL.rideT > 0) $('cineTxt').textContent = tr('cineTxt').replace('%', Math.ceil(PL.rideT)) + ' · E — ' + tr('openDoor') + ' · V — ' + tr('view') + ' · ' + tr('cineSkip');
+}
+
+// ======================= ON FOOT =======================
+function updateOnFoot(dt, seat = null) {
+  const B = PL.body;
+  PL.yaw -= MOUSE.dx * SENS.v * (PL.zoom ? 0.55 : 1); PL.pitch = clamp(PL.pitch - MOUSE.dy * SENS.v * (PL.zoom ? 0.55 : 1), -1.45, 1.45);
+  if ((KEY.ShiftLeft || KEY.ShiftRight || KEY.Space) && PL.proneT) PL.proneT = false;   // running or jumping gets you up
+  const prone = PL.proneT, crouch = KEY.ControlLeft || KEY.ControlRight || PL.crouchT || prone || !!seat;
+  const ix = (KEY.KeyD ? 1 : 0) - (KEY.KeyA ? 1 : 0), iz = (KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0);
+  const sprint = (KEY.ShiftLeft || KEY.ShiftRight) && iz > 0 && !crouch && !PL.zoom;
+  const spd = (prone ? 0.8 : crouch ? 1.6 : sprint ? 5.8 : PL.zoom ? 1.9 : 3.3) * (PL.spdK || 1);
+  const fx = -Math.sin(PL.yaw), fz = -Math.cos(PL.yaw), rx = Math.cos(PL.yaw), rz = -Math.sin(PL.yaw);
+  const chute = PL.chute && PL.chute.open;
+  if (seat) { B.vel.set(0, 0, 0); PL.onGround = true; PL.vy = 0; } else {
+  let mx = fx * iz + rx * ix, mz = fz * iz + rz * ix; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+  const k = Math.min(1, dt * (PL.onGround ? 10 : chute ? 2 : PL.chute ? 0.05 : 1.5)), sp2 = chute ? 5 : spd;
+  B.vel.x = lerp(B.vel.x, mx * sp2 * (ix || iz ? 1 : 0), k); B.vel.z = lerp(B.vel.z, mz * sp2 * (ix || iz ? 1 : 0), k);
+  const ox = B.pos.x, oz = B.pos.z;
+  B.pos.x += B.vel.x * dt; B.pos.z += B.vel.z * dt;
+  // a slope too steep to climb pushes back
+  const n = normalAt(B.pos.x, B.pos.z, _v1);
+  if (n.y < 0.62 && heightAt(B.pos.x, B.pos.z) > heightAt(ox, oz)) { B.pos.x = ox + n.x * dt * 2; B.pos.z = oz + n.z * dt * 2; }
+  collideCircle(B.pos, 0.35, crouch ? 1.2 : 1.75);
+  for (const u of UNITS) if (u.kind === 'veh' && !isAir(u) && u.alive !== undefined && u.root.visible) { const dx = B.pos.x - u.pos.x, dz = B.pos.z - u.pos.z, r = u.m.half.x + 0.6, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 0.001) { const d = Math.sqrt(d2); B.pos.x = u.pos.x + dx / d * r; B.pos.z = u.pos.z + dz / d * r; } }
+  inWorld(B.pos);
+  const gy = heightAt(B.pos.x, B.pos.z);
+  if (PL.onGround && KEY.Space && !crouch) { PL.vy = 4.2; PL.onGround = false; }
+  PL.vy -= 9.8 * dt;
+  if (PL.chute) {
+    const C = PL.chute; C.t += dt;
+    if (!C.open && (C.t > 1.2 || KEY.Space && C.t > 0.3)) { C.open = true; C.g = buildChute(); SND.whoosh(B.pos); }
+    if (C.open) { if (PL.vy < -4.5) PL.vy = lerp(PL.vy, -4.5, Math.min(1, dt * 4)); C.g.position.copy(B.pos); C.g.rotation.y = PL.yaw; C.g.scale.setScalar(Math.min(1, C.g.scale.x + dt * 2.2)); }
+  }
+  B.pos.y += PL.vy * dt;
+  if (B.pos.y <= gy) { if (PL.vy < -11) damage(B, (-PL.vy - 11) * 12, 'blast', null); B.pos.y = gy; PL.vy = 0; PL.onGround = true; }
+  else if (B.pos.y - gy > 0.3) PL.onGround = false;
+  if (PL.chute && PL.onGround) { if (PL.chute.g) scene.remove(PL.chute.g); PL.chute = null; HUD.msg(tr('landed')); }
+  }
+  B.crouch = crouch; B.prone = prone; B.crouchSafe = crouch && Math.hypot(B.vel.x, B.vel.z) < 1;   // crouching slowly you step over a wire
+  const moving = Math.hypot(B.vel.x, B.vel.z);
+  PL.bob += moving * dt * (sprint ? 1.9 : 2.4);
+  PL.eyeH = lerp(PL.eyeH || 1.62, prone ? 0.38 : crouch ? 1.05 : 1.62, Math.min(1, dt * 6));
+  B.yaw = PL.yaw; B.spd = moving;
+  // footsteps
+  PL.stepAcc = (PL.stepAcc || 0) + moving * dt; if (PL.stepAcc > (sprint ? 1.6 : 1.2) && PL.onGround && AU.ctx) { PL.stepAcc = 0; burst(AU.master, anow(), 'lowpass', 700, 0.8, 0.09, crouch ? 0.05 : 0.15); }
+  // weapons
+  PL.fireT -= dt; PL.reloadT > 0 && (PL.reloadT -= dt) <= 0 && finishReload(); PL.switchT = Math.max(0, (PL.switchT || 0) - dt); PL.throwT = Math.max(0, (PL.throwT || 0) - dt);
+  if (PL.bandT > 0) { PL.bandT -= dt; if (PL.bandT <= 0) { PL.bandage--; B.hp = Math.min(B.maxHp || 100, B.hp + 45); HUD.msg(tr('bandaged')); } }
+  PL.zoom = MOUSE.r && PL.reloadT <= 0 && !sprint && PL.bandT <= 0 && (PL.w === 'pri' || PL.w === 'rpg' || PL.w === 'stinger');
+  const W = PL.weapons[PL.w], busy = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint || PL.useT > 0;
+  const SP = priSpec(), isPri = PL.w === 'pri';
+  const baseSpread = isPri ? (PL.zoom ? SP.aim : SP.hip) : PL.zoom ? 0.0035 : 0.022, mvSpread = moving * (isPri && SP.scope && PL.zoom ? 0.02 : 0.006) + (PL.onGround ? 0 : 0.05);
+  // how far away the enemy notices you: camouflage that fits the ground, crouching, standing still; a shot gives you away
+  PL.lastShot = (PL.lastShot || 9) + dt;
+  { let v = 1 - 0.6 * camoMatch(PL.camo, MAP.biome); if (PL.ghillie) v *= PL.grassSuit ? 0.6 : 0.75; if (prone) v *= 0.45; else if (crouch) v *= 0.65; if (sprint) v *= 1.25; if (moving < 0.3) v *= 0.8;
+    const cv = coverAt(B.pos.x, B.pos.z), bush = cv.bush * (prone ? 1 : crouch ? 0.95 : 0.35), grass = Math.min(1, cv.grass * (prone ? 1.1 : crouch ? 0.4 : 0) * (PL.grassSuit ? 1.4 : 1));
+    PL.cover = Math.max(bush, grass); v *= 1 - 0.85 * PL.cover * (moving > 2.5 ? 0.6 : 1);
+    if (PL.lastShot < 2.5) v = Math.max(v, SP.scope || SP.cal === 'bur' ? 0.4 : 0.85); PL.vis = clamp(v, 0.03, 1); }
+  PL.spread = lerp(PL.spread, (baseSpread + mvSpread) * (prone ? 0.55 : 1) + (crouch ? -0.002 : 0), Math.min(1, dt * 8));
+  if (isPri && MOUSE.l && !busy && PL.fireT <= 0 && (SP.auto || !PL.lHeld)) {
+    if (W.mag > 0) {
+      PL.fireT = SP.rate; W.mag--; PL.lastShot = 0;
+      const d = V3(0, 0, -1).applyEuler(camera.rotation), o = camera.position.clone();
+      fireBullet(o, d, SP.cal, B, PL.spread);
+      const mp = VIEW.pri.muz.getWorldPosition(V3()); muzzleFx(mp, d); SND.shot(o, SP.cal === 'pkm' ? 'mg' : 'ak'); flashLight(mp, 6, 12, 0.05);
+      PL.pitch += SP.kick + Math.random() * SP.kick * 0.5; PL.yaw += rand(-1, 1) * SP.kick * 0.35; PL.recoil = 1; PL.spread += SP.kick * 0.5;
+      if (!SP.auto && SP.rate > 0.8) setTimeout(() => SND.clank(camera.position), 350);   // working the bolt
+    } else if (PL.fireT <= 0) { PL.fireT = 0.3; SND.click(); reload(); }
+  }
+  PL.lHeld = MOUSE.l;
+  // a sniper's scope breathes a little
+  if (isPri && SP.scope && PL.zoom) { PL.yaw += Math.sin(GAME.t * 1.3) * 0.00012; PL.pitch += Math.cos(GAME.t * 1.7) * 0.0001; }
+  if (PL.w === 'rpg' && MOUSE.l && !busy && PL.fireT <= 0) {
+    if (W.mag > 0) {
+      W.mag--; PL.fireT = 0.6; PL.lastShot = 0;
+      const d = V3(0, 0, -1).applyEuler(camera.rotation); d.x += rand(-1, 1) * PL.spread * 0.5; d.y += rand(-1, 1) * PL.spread * 0.5; d.normalize();
+      const o = camera.position.clone().addScaledVector(d, 0.8).add(V3(0, -0.08, 0));
+      launch('rpg', o, d.clone().multiplyScalar(120), B); muzzleFx(o, d, true); SND.shot(o, 'big'); CAM.shake = Math.max(CAM.shake, 0.4);
+      for (let i = 0; i < 18; i++) SMOKE.add(o.x - d.x * 2, o.y, o.z - d.z * 2, -d.x * 7 + rand(-1, 1), rand(0, 1), -d.z * 7 + rand(-1, 1), rand(1.5, 3), 0.6, 3.5, 0xc9c2b5, 0xd6d0c4, 0.7, 0, 1.6, -0.1);
+      PL.pitch += 0.06; setTimeout(() => reload(), 700);
+    } else if (PL.fireT <= 0) { PL.fireT = 0.3; SND.click(); reload(); }
+  }
+  // the Stinger needs a heat lock: keep an aircraft in the sight while aiming
+  if (PL.w === 'stinger') {
+    let tg = null;
+    if (PL.zoom && W.mag > 0) {
+      const d = V3(0, 0, -1).applyEuler(camera.rotation); let bestA = 0.97;
+      for (const u of UNITS) if (isAir(u) && u.alive && enemyOf(B, u)) { const c = unitCenter(u, _v2), to = V3().copy(c).sub(camera.position), L = to.length(); if (L > 2600) continue; const a = to.divideScalar(L).dot(d); if (a > bestA) { bestA = a; tg = u; } }
+    }
+    if (tg && tg === PL.lockU) { PL.lockT += dt; if (Math.floor(PL.lockT * 8) !== Math.floor((PL.lockT - dt) * 8)) SND.beep(PL.lockT > 1.4 ? 1500 : 900, 0.05); } else { PL.lockU = tg; PL.lockT = 0; }
+    if (MOUSE.l && !busy && PL.fireT <= 0 && W.mag > 0 && PL.lockT > 1.4) {
+      W.mag--; PL.fireT = 1;
+      const d = V3(0, 0, -1).applyEuler(camera.rotation), o = camera.position.clone().addScaledVector(d, 1);
+      const p = launch('stinger', o, d.clone().multiplyScalar(60), B, PL.lockU); muzzleFx(o, d, true); SND.shot(o, 'big'); PL.lockT = 0;
+      if (PL.lockU.cls === 'heli' && Math.random() < 0.55) PL.lockU.flareT = 3;   // the pilot sees the launch
+      setTimeout(() => reload(), 900);
+    }
+  }
+  // laying a mine or a wire in front of your feet
+  if ((PL.w === 'tm62' || PL.w === 'wire') && MOUSE.l && !busy && PL.fireT <= 0 && W.mag > 0) {
+    PL.fireT = 1; W.mag--;
+    const px = B.pos.x + fx * 1.5, pz = B.pos.z + fz * 1.5;
+    const t = PL.w === 'tm62' ? addTrap('tm62', px, pz, PL.side) : addTrap('wire', px - rx * 2, pz - rz * 2, PL.side, px + rx * 2, pz + rz * 2);
+    t.owner = B; SND.clank(t.pos); HUD.msg(tr(PL.w === 'tm62' ? 'minePlaced' : 'wirePlaced'));
+  }
+  // holding E: clearing a trap or a mission task
+  if (PL.useT > 0) {
+    if (!KEY.KeyE || moving > 0.5) { PL.useT = 0; HUD.msg(tr('useStop')); }
+    else { PL.useT -= dt; if (PL.useT <= 0) { const w = PL.useWhat; if (w.kind === 'trap') { w.t.armed = false; scene.remove(w.t.mesh); HUD.msg(tr('trapCleared')); MISSION && MISSION.onClear && MISSION.onClear(w.t); } else if (w.done) w.done(); } }
+  }
+  // the camera
+  const bobY = Math.sin(PL.bob * 2) * 0.035 * Math.min(1, moving / 3), bobX = Math.cos(PL.bob) * 0.025 * Math.min(1, moving / 3);
+  if (seat) camera.position.copy(seat); else camera.position.set(B.pos.x + rx * bobX, B.pos.y + PL.eyeH + bobY, B.pos.z + rz * bobX);
+  camera.rotation.set(PL.pitch, PL.yaw, 0);
+  const fov = PL.zoom ? (isPri ? SP.fov : 40) : 72; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 12)); camera.updateProjectionMatrix(); }
+  // the weapon in the hands: sway, recoil, aiming down the sight, lowered while sprinting or reloading
+  PL.recoil = Math.max(0, PL.recoil - dt * 9);
+  const scoped = isPri && SP.scope && PL.zoom && camera.fov < 30; $('scope').style.display = scoped ? 'block' : 'none';
+  for (const k of ['pri', 'rpg', 'stinger']) VIEW[k].g.visible = PL.w === k && !scoped;
+  VIEW.mine.visible = PL.w === 'tm62'; VIEW.wire.visible = PL.w === 'wire';
+  const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : VIEW.wire);
+  const aimP = PL.w === 'pri' ? [0, -0.083, -0.3] : PL.w === 'rpg' ? [0, -0.06, -0.15] : PL.w === 'stinger' ? [-0.05, -0.08, -0.1] : [0.2, -0.25, -0.5];
+  const hipP = PL.w === 'pri' ? [0.17, -0.2, -0.42] : PL.w === 'rpg' ? [0.2, -0.17, -0.2] : PL.w === 'stinger' ? [0.2, -0.18, -0.15] : [0.25, -0.3, -0.5];
+  const P0 = PL.zoom ? aimP : hipP, low = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint ? 1 : 0;
+  g.position.set(lerp(g.position.x, P0[0] + bobX * 0.6, Math.min(1, dt * 14)), lerp(g.position.y, P0[1] + bobY * 0.6 - low * 0.18, Math.min(1, dt * 14)), lerp(g.position.z, P0[2] + PL.recoil * 0.05, Math.min(1, dt * 20)));
+  g.rotation.set(lerp(g.rotation.x, low * -0.6 + PL.recoil * 0.05, Math.min(1, dt * 10)), lerp(g.rotation.y, sprint ? 0.6 : 0, Math.min(1, dt * 8)), 0);
+  if (VIEW.rpg.head) VIEW.rpg.head.visible = PL.weapons.rpg ? PL.weapons.rpg.mag > 0 : false;
+}
+
+// ======================= VEHICLES =======================
+const _aim = V3();
+function vehAimPoint() { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 1500, PL.veh); return _aim.copy(camera.position).addScaledVector(d, r ? r.t : 1500); }
+function updateInVeh(dt) {
+  const u = PL.veh;
+  if (!u.alive) {   // the vehicle burns: the player gets out if still alive
+    if (PL.body.alive) { exitVeh(); damage(PL.body, 35, 'blast', null); } return;
+  }
+  const plane = u.cls === 'plane';
+  const fb = PL.fiber && PROJ.includes(PL.fiber) ? PL.fiber : null; if (!fb) PL.fiber = null;
+  if (fb) { PL.fbYaw -= MOUSE.dx * SENS.v * 0.6; PL.fbPitch = clamp(PL.fbPitch - MOUSE.dy * SENS.v * 0.6, -1.3, 0.6); if (MOUSE.l && fb.t > 0.6) fb.t = 1e3; }
+  else { PL.camYaw -= MOUSE.dx * SENS.v; PL.camPitch = clamp(PL.camPitch - MOUSE.dy * SENS.v, plane ? -1.45 : -1.2, plane ? 1.45 : 0.8); }
+  PL.vis = 1; $('scope').style.display = 'none';
+  PL.flareCd -= dt; PL.aamCd = (PL.aamCd || 0) - dt; PL.agmCd = (PL.agmCd || 0) - dt;
+  if (u.cls === 'heli') flyHeli(u, dt);
+  else if (plane) flyPlane(u, dt);
+  else if (u.cls === 'static') { u.ai.target = null; }
+  else {
+    const thr = fb ? 0 : (KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0), st = fb ? 0 : (KEY.KeyD ? 1 : 0) - (KEY.KeyA ? 1 : 0);   // the operator does not drive while he flies the missile
+    driveVeh(u, thr, st, dt);
+    engineSound(u, 0.25 + Math.abs(u.speed) / u.S.maxV);
+  }
+  // the camera: behind and above (War Thunder style), through the gunner's sight on the right button, or the V view
+  const ground = !isAir(u) && u.cls !== 'static';
+  const sight = PL.cam === 'fp' || u.cls === 'static' || ground && MOUSE.r;
+  const C = unitCenter(u, V3()), dist = plane ? (u.S.high || u.S.transport ? 55 : 26) : u.cls === 'heli' ? 20 : u.cls === 'static' ? 4 : u.m.half.z * 2 + 6;
+  if (sight) {
+    const e = unitEye(u, V3()); camera.position.copy(e);
+    if (u.cls === 'static') camera.position.set(u.pos.x + Math.sin(PL.camYaw) * 0.9, u.pos.y + 1.7, u.pos.z + Math.cos(PL.camYaw) * 0.9);
+    camera.rotation.set(PL.camPitch, PL.camYaw, 0);
+  } else {
+    const cp = Math.cos(PL.camPitch);
+    camera.position.set(C.x + Math.sin(PL.camYaw) * cp * dist, C.y - Math.sin(PL.camPitch) * dist + (plane ? 4 : 2.5), C.z + Math.cos(PL.camYaw) * cp * dist);
+    const gy = heightAt(camera.position.x, camera.position.z) + 1; if (camera.position.y < gy) camera.position.y = gy;
+    camera.rotation.set(PL.camPitch + (plane ? 0 : 0.08), PL.camYaw, 0);
+  }
+  const fov = sight && (MOUSE.r || ground) ? (MOUSE.r ? 22 : 45) : 70; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); }
+  // flying the fibre-optic missile: the picture comes from its nose camera
+  $('fpv').style.display = fb ? 'block' : 'none'; $('hud').classList.toggle('fpv', !!fb); POST.mat.uniforms.mono.value = fb ? 1 : 0;
+  if (fb) {
+    camera.position.copy(fb.pos).addScaledVector(fb.vel.clone().normalize(), 0.8);
+    camera.rotation.set(PL.fbPitch, PL.fbYaw, 0);
+    if (Math.abs(camera.fov - 50) > 0.1) { camera.fov = 50; camera.updateProjectionMatrix(); }
+    const dist = fb.pos.distanceTo(u.pos), gh = fb.pos.y - heightAt(fb.pos.x, fb.pos.z);
+    $('fpvT').innerHTML = tr('fiberHud').replace('%d', (dist / 1000).toFixed(2)).replace('%h', gh.toFixed(0)).replace('%n', u.ammoF) + '<br><small>' + tr('fiberLeft').replace('%s', Math.max(0, fb.S.life - fb.t).toFixed(0)) + '</small>';
+    followSun(fb.pos);
+  }
+  // ground vehicles: the turret follows the camera; LMB the main gun, Space the machine gun
+  if (!isAir(u) && u.S.gun && !fb) {
+    const ap = vehAimPoint(); aimTurret(u, ap, dt);
+    if (MOUSE.l) { if (vehFire(u) && (u.S.gun === 'shell115' || u.S.gun === 'he73')) HUD.msg(tr('reloading')); }
+    if (KEY.Space && u.S.mg) vehFire(u, 'mg');
+  }
+  PL.body.pos.copy(u.pos);
+}
+// the weapons an aircraft carries right now, in the order of keys 1-4
+const AIRW = ['rocket', 'bomb', 'agm', 'aam'];
+const airHas = (u, w) => w === 'rocket' ? u.ammoR > 0 : w === 'bomb' ? u.ammoB > 0 : w === 'agm' ? u.ammoG > 0 : u.ammoA > 0;
+function airWeapons(u, dt) {
+  const ap = vehAimPoint();
+  if (!airHas(u, PL.sel || 'rocket')) PL.sel = AIRW.find(w => airHas(u, w)) || 'rocket';
+  const fire = w => {
+    if (w === 'rocket') airFire(u, 'rocket', u.cls === 'plane' ? null : ap);
+    else if (w === 'bomb') airFire(u, 'bomb');
+    else if (w === 'agm' && PL.agmCd <= 0 && u.ammoG > 0) { PL.agmCd = 1.2; airFire(u, 'agm', ap); }
+    else if (w === 'aam' && PL.lockU && PL.lockT > 1 && PL.aamCd <= 0) { airFire(u, 'aam', null, PL.lockU); PL.aamCd = 1.5; PL.lockT = 0; }
+  };
+  if (MOUSE.l && u.S.gun) airFire(u, 'gun', u.cls === 'plane' ? null : ap);
+  if (MOUSE.r) fire(PL.sel);
+  if (KEY.KeyR) fire('rocket');
+  if (KEY.Space && u.cls === 'plane') fire('bomb');
+  if (KEY.KeyT) fire('agm');
+  if (KEY.KeyQ) fire('aam');
+  // the seeker of the R-60 looks for an enemy aircraft near the nose
+  const fw = V3(0, 0, -1).applyEuler(u.root.rotation); let tg = null, best = 0.94;
+  if (u.ammoA > 0) for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > 3200 || L < 150) continue; const a = to.divideScalar(L).dot(fw); if (a > best) { best = a; tg = t; } }
+  if (tg && tg === PL.lockU) { PL.lockT += dt; if (Math.floor(PL.lockT * 8) !== Math.floor((PL.lockT - dt) * 8)) SND.beep(PL.lockT > 1 ? 1500 : 900, 0.04); } else { PL.lockU = tg; PL.lockT = 0; }
+}
+function flyHeli(u, dt) {
+  // arcade helicopter: the machine turns to where you look; W/S forward and back, A/D sideways, Space/Ctrl up and down
+  const ground = heightAt(u.pos.x, u.pos.z);
+  const fwd = (KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0), side = (KEY.KeyD ? 1 : 0) - (KEY.KeyA ? 1 : 0);
+  const up = (KEY.Space ? 1 : 0) - (KEY.ControlLeft || KEY.KeyC ? 1 : 0);
+  const onGround = u.pos.y - ground < 2.2;
+  u.yaw = angLerp(u.yaw, PL.camYaw, Math.min(1, dt * (onGround ? 0.3 : 1.3)));
+  const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), rx = Math.cos(u.yaw), rz = -Math.sin(u.yaw);
+  const want = V3(fx * fwd * 62 + rx * side * 22, up * 12, fz * fwd * 62 + rz * side * 22);
+  if (onGround && up <= 0) want.set(0, Math.min(0, want.y), 0);
+  u.vel.lerp(want, Math.min(1, dt * 0.9));
+  u.pos.addScaledVector(u.vel, dt);
+  if (u.pos.y < ground + 0.3) { if (u.vel.y < -7 || u.vel.length() > 20) kill(u, null, 'blast'); u.pos.y = ground + 0.3; u.vel.y = Math.max(0, u.vel.y); }
+  collideCircle(u.pos, 3, 3);
+  const local = V3().copy(u.vel).applyAxisAngle(V3(0, 1, 0), -u.yaw);
+  u.pitch = lerp(u.pitch, clamp(local.z / 60, -0.35, 0.3), Math.min(1, dt * 3)); u.roll = lerp(u.roll, clamp(-local.x / 30, -0.4, 0.4), Math.min(1, dt * 3));
+  u.speed = Math.hypot(u.vel.x, u.vel.z); inWorld(u.pos);
+  placeVeh(u, dt);
+  if (u.m.rotor) { u.m.rotor.rotation.y += dt * 26; u.m.tail.rotation.x += dt * 45; u.m.disc.material.opacity = 0.18; }
+  engineSound(u, 0.5 + u.speed / 60 + Math.abs(up) * 0.2);
+  airWeapons(u, dt);
+}
+function flyPlane(u, dt) {
+  // War Thunder style mouse aim: the aircraft flies itself towards where the camera looks; C holds the aim for a free look
+  if (KEY.KeyC) { if (!PL.fl) PL.fl = { y: PL.camYaw, p: PL.camPitch }; }
+  else if (PL.fl) { PL.camYaw = PL.fl.y; PL.camPitch = PL.fl.p; PL.fl = null; }
+  const aimY = PL.fl ? PL.fl.y : PL.camYaw, aimP = PL.fl ? PL.fl.p : PL.camPitch;
+  const heavy = !!u.S.high || !!u.S.transport, wep = KEY.ShiftLeft || KEY.ShiftRight;
+  u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, 0.25, 1);
+  const top = (heavy ? 60 + u.thr * 190 : 80 + u.thr * 160) * (wep ? 1.18 : 1);
+  u.speed = lerp(u.speed || 150, top, Math.min(1, dt * 0.4));
+  const dir = V3(0, 0, -1).applyEuler(new THREE.Euler(aimP + 0.08, aimY, 0, 'YXZ'));
+  const wy = Math.atan2(-dir.x, -dir.z), wp = Math.asin(clamp(dir.y, -1, 1));
+  const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, tr = heavy ? 0.35 : 0.85;
+  const roll = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0);
+  u.yaw += clamp(ey, -tr * dt, tr * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -tr * 0.85 * dt, tr * 0.85 * dt); u.pitch = clamp(u.pitch, -1.3, 1.3);
+  u.roll = lerp(u.roll, clamp(-ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));
+  u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
+  u.pos.addScaledVector(u.vel, dt);
+  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'blast'); return; }
+  if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); }
+  placeVeh(u, dt);
+  engineSound(u, u.thr + (wep ? 0.2 : 0));
+  airWeapons(u, dt);
+}
+// War Thunder style marks for aircraft and tanks: where the nose (or the gun) points, a lead mark on the enemy aircraft,
+// and where the bombs will fall
+function vehMarks() {
+  const u = PL.veh, put = (id, p) => { const el = $(id); const s = p && toScreen(p); if (!s || s.off) { el.style.display = 'none'; return; } el.style.display = 'block'; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; };
+  if (!u || !u.alive) { for (const id of ['nose', 'lead', 'bsight', 'gunret']) $(id).style.display = 'none'; return; }
+  const air = isAir(u);
+  put('nose', air ? V3().copy(u.pos).addScaledVector(V3(0, 0, -1).applyEuler(u.root.rotation), 600) : null);
+  // lead: where to aim the guns at the nearest enemy aircraft in front
+  let lp = null;
+  if (air && u.S.gun) {
+    const fw = V3(0, 0, -1).applyEuler(u.root.rotation); let best = 0.8, T = null;
+    for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > 1600) continue; const a = to.divideScalar(L).dot(fw); if (a > best) { best = a; T = t; } }
+    if (T) { const d = T.pos.distanceTo(u.pos), tt = d / (CAL[u.S.gun].sp + u.speed); lp = V3().copy(T.pos).addScaledVector(T.vel, tt).addScaledVector(u.vel, -tt * 0.3); }
+  }
+  put('lead', lp);
+  // the bomb sight: fall time from this height, the bomb keeps the aircraft's speed
+  let bp = null;
+  if (air && u.ammoB > 0 && u.cls === 'plane') {
+    const p = V3().copy(u.pos), v = V3().copy(u.vel);
+    for (let i = 0; i < 200; i++) { v.y -= 9.8 * 0.1; p.addScaledVector(v, 0.1); if (p.y < heightAt(p.x, p.z)) break; }
+    p.y = heightAt(p.x, p.z); bp = p;
+  }
+  put('bsight', bp);
+  put('gunret', !air && u.m.muz && u.cls !== 'static' ? muzzleWorld(u, V3()).addScaledVector(muzzleDir(u, V3()), 400) : null);
+}
+// ======================= PER FRAME =======================
+function updatePlayer(dt) {
+  if (!PL.body) return;
+  PL.supp = Math.max(0, PL.supp - dt * 0.6); PL.deaf = Math.max(0, PL.deaf - dt); PL.airT = Math.max(0, PL.airT - dt);
+  if (AU.master) { AU.master.gain.setTargetAtTime(0.5 * (1 - Math.min(0.3, PL.deaf * 0.15)), anow(), 0.05); AU.muffle.frequency.setTargetAtTime(PL.deaf > 0 ? lerp(16000, 600, Math.min(1, PL.deaf / 2)) : 20000, anow(), 0.08); }
+  if (PL.smoke) { PL.smoke.t -= dt; if (PL.smoke.t > 0 && Math.random() < dt * 14) SMOKE.add(PL.smoke.p.x, PL.smoke.p.y + 0.3, PL.smoke.p.z, rand(-0.4, 0.4) + 0.8, rand(1.5, 3), rand(-0.4, 0.4), rand(4, 7), 0.6, 5, 0xc41e1a, 0xd8706a, 0.85, 0, 0.3, -0.05); }
+  if (!PL.body.alive) { if (PL.ride || PL.chute) ridePurge(); camera.position.y = lerp(camera.position.y, PL.body.pos.y + 0.3, Math.min(1, dt * 3)); camera.rotation.z = lerp(camera.rotation.z, 1.2, dt * 2); return; }
+  if (PL.ride) updateRide(dt); else if (PL.veh) updateInVeh(dt); else updateOnFoot(dt);
+  // shake
+  if (CAM.shake > 0) { const s = CAM.shake * 0.04; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.rotation.z = rand(-s, s) * 0.5; CAM.shake = Math.max(0, CAM.shake - dt * 2.5); } else camera.rotation.z = 0;
+  PL.hurtT = Math.max(0, PL.hurtT - dt);
+  MOUSE.dx = MOUSE.dy = 0;
+}
+onPlayerHurt = (dmg, dir, from) => {
+  PL.hurtT = 1; SND.hurt(); CAM.shake = Math.max(CAM.shake, 0.25);
+  if (dir) PL.hurtDir = Math.atan2(dir.x, dir.z) - PL.yaw; else if (from && from.pos) PL.hurtDir = Math.atan2(PL.body.pos.x - from.pos.x, PL.body.pos.z - from.pos.z) - PL.yaw;
+};
