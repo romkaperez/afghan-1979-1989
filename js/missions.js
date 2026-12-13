@@ -385,6 +385,7 @@ function spawnSlot(side, sl) {
   if (sl.kind === 'air') {
     const S = VSPEC[sl.type], back = S.cls === 'plane' ? 550 : 250, x = base.x + bx * back + rand(-200, 200), z = base.z + bz * back + rand(-100, 100);
     u = addVeh(sl.type, side, x, z, yaw, { alt: S.cls === 'plane' ? 380 : 90 }); u.speed = S.transport ? 120 : S.cls === 'plane' ? 180 : 35;
+    if (S.cls === 'plane' && !S.transport && !S.high && sl.kind !== 'ride') catMount(u, side);
   } else {
     const z = base.z - bz * 70 + rand(-25, 25), x = roadX(z) + rand(-8, 8);
     u = addVeh(sl.type, side, x, z, yaw);
@@ -530,7 +531,12 @@ function spawnPlayerBattle(L) {
   }
   if (L.veh && L.veh !== 'foot' && vehReady(L.veh)) {
     const S = VSPEC[L.veh]; let u;
-    if (S.cls === 'plane') { const x = base.x + bx * 500, z = base.z + bz * 500, hi = !!S.high; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: hi ? 1000 : 380 }); u.speed = hi ? 200 : 170; u.thr = 0.7; }
+    if (S.cls === 'plane') {
+      const x = base.x + bx * 500, z = base.z + bz * 500, hi = !!S.high, C = CATS[side];
+      if (C && C.busy && C.busy.alive && C.busy.cat) { const a = C.busy; a.cat = null; a.pos.y += 300; a.speed = 180; C.busy = null; C.shuttle.position.z = 0; }   // an AI jet waiting on the shuttle makes room
+      spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: hi ? 1000 : 380 }); u.speed = hi ? 200 : 170; u.thr = 0.7;
+      if (catMount(u, side)) { PL.body.pos.copy(u.pos); HUD.msg(tr('catKey')); }
+    }
     else if (S.cls === 'heli') { const x = base.x - bx * 60, z = base.z - bz * 60; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: 25 }); u.vel.set(0, 0, 0); }
     else { const z = base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }
     const arm = applyArm(u, L.arm && L.arm[L.veh]);

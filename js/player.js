@@ -507,6 +507,11 @@ function flyHeli(u, dt) {
   airWeapons(u, dt);
 }
 function flyPlane(u, dt) {
+  if (u.cat) {   // on the catapult: J fires it, the mouse looks around
+    if (KEY.KeyJ && !u.cat.go) catGo(u);
+    if (catStep(u, dt)) { placeVeh(u, dt); engineSound(u, 1); return; }
+    PL.camPitch = Math.max(PL.camPitch, 0.18); PL.camYaw = u.yaw;
+  }
   // War Thunder style mouse aim: the aircraft flies itself towards where the camera looks; C holds the aim for a free look
   if (KEY.KeyC) { if (!PL.fl) PL.fl = { y: PL.camYaw, p: PL.camPitch }; }
   else if (PL.fl) { PL.camYaw = PL.fl.y; PL.camPitch = PL.fl.p; PL.fl = null; }
@@ -520,6 +525,7 @@ function flyPlane(u, dt) {
   const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, tr = heavy ? 0.35 : 0.85;
   const roll = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0);
   u.yaw += clamp(ey, -tr * dt, tr * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -tr * 0.85 * dt, tr * 0.85 * dt); u.pitch = clamp(u.pitch, -1.3, 1.3);
+  if (u.climbT > 0) { u.climbT -= dt; u.pitch = Math.max(u.pitch, 0.15); }   // just off the catapult: climb away first
   u.roll = lerp(u.roll, clamp(-ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.pos.addScaledVector(u.vel, dt);
