@@ -63,6 +63,10 @@ function updateMan(u, dt) {
   if (!u.alive) { animSoldier(u.m, dt, 0, false, 0, false, true); u.root.position.copy(u.pos); u.deadT += dt; return; }
   if (u.inVeh) { u.pos.copy(u.inVeh.pos); return; }
   if (u.chute) { paraMan(u, dt); return; }
+  if (u.med === undefined) u.med = 4;
+  u.hitT = (u.hitT ?? 99) + dt;
+  if (u.healT > 0) { if ((u.healT -= dt) <= 0) { if (u.hitT > 3) { u.med--; u.hp = u.maxHp || 100; } } }
+  else if (u.med > 0 && u.hp < (u.maxHp || 100) * 0.55 && u.hitT > 4) u.healT = 3;
   const A = u.ai; A.t -= dt; A.cool -= dt; A.alert = Math.max(0, (A.alert || 0) - dt); A.react -= dt; A.rpgT -= dt;
   // look for an enemy a few times a second
   if (A.t <= 0) {

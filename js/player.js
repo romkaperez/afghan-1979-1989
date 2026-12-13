@@ -84,7 +84,7 @@ function spawnPlayer(side, x, z, yaw, L = null) {
   const S = priSpec();
   PL.body = addMan(side, x, z, S.ai || 'ak', {}, { camo: L.camo, hat: C.hat, ghillie: (CAMO[L.camo] && CAMO[L.camo].ghillie) || C.ghillie }); PL.body.isPlayer = true; PL.body.root.visible = false; PL.body.ai = null;
   PL.body.hp = PL.body.maxHp = C.hp || 100; PL.spdK = (C.spd || 1) * (S.spd || 1);
-  PL.yaw = yaw; PL.pitch = 0; PL.veh = null; PL.vy = 0; PL.supp = 0; PL.deaf = 0; PL.bandage = C.band ?? 3; PL.grenades = (C.gren ?? 4) + (L.sec === 'none' ? 3 : 0); PL.airT = 30; PL.flares = 8;
+  PL.yaw = yaw; PL.pitch = 0; PL.veh = null; PL.vy = 0; PL.supp = 0; PL.deaf = 0; PL.bandage = 4; PL.grenades = (C.gren ?? 4) + (L.sec === 'none' ? 3 : 0); PL.airT = 30; PL.flares = 8;
   ridePurge(); PL.bombN = 1; PL.proneT = false; PL.crouchT = false; PL.sel = 'rocket'; PL.airOK = true; PL.lastShot = 9; PL.vis = 1; PL.lockU = null; PL.lockT = 0;
   setupViewModels(side);
 }
@@ -365,7 +365,7 @@ function updateOnFoot(dt, seat = null) {
   PL.stepAcc = (PL.stepAcc || 0) + moving * dt; if (PL.stepAcc > (sprint ? 1.6 : 1.2) && PL.onGround && AU.ctx) { PL.stepAcc = 0; burst(AU.master, anow(), 'lowpass', 700, 0.8, 0.09, crouch ? 0.05 : 0.15); }
   // weapons
   PL.fireT -= dt; PL.reloadT > 0 && (PL.reloadT -= dt) <= 0 && finishReload(); PL.switchT = Math.max(0, (PL.switchT || 0) - dt); PL.throwT = Math.max(0, (PL.throwT || 0) - dt);
-  if (PL.bandT > 0) { PL.bandT -= dt; if (PL.bandT <= 0) { PL.bandage--; B.hp = Math.min(B.maxHp || 100, B.hp + 45); HUD.msg(tr('bandaged')); } }
+  if (PL.bandT > 0) { PL.bandT -= dt; if (PL.bandT <= 0) { PL.bandage--; B.hp = B.maxHp || 100; HUD.msg(tr('bandaged')); } }
   PL.zoom = MOUSE.r && PL.reloadT <= 0 && !sprint && PL.bandT <= 0 && (PL.w === 'pri' || PL.w === 'rpg' || PL.w === 'stinger');
   const W = PL.weapons[PL.w], busy = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint || PL.useT > 0;
   const SP = priSpec(), isPri = PL.w === 'pri', SG = SIGHTS[PL.sight] || SIGHTS.iron, scopeOn = SG.scope || PL.sight === 'iron' && SP.scope;
