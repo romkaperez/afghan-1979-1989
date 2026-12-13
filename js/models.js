@@ -306,15 +306,15 @@ function buildTu22() {
     b.add(new THREE.Mesh(loftGeo(-11, 28, t => [lerp(0.9, 1.05, t), lerp(1.2, 1.1, t), 0], 14, 6).translate(s * 1.75, -0.2, 0), M.grey));
     tubeZ(b, 0.95, 0.3, M.black, s * 1.75, -0.2, -11.1, 14); tubeZ(b, 0.85, 0.6, M.black, s * 1.75, -0.2, 17.2, 14);
   }
-  // swept wings (fully back, as in a fast run), the glove and the tail
+  // the glove and the tail; the outer wings swing (Tu-22M3: 20 to 65 degrees)
   part(b, wingGeo([[-1.5, -9], [1.5, -9], [3.2, -3], [-3.2, -3]], 0.4), M.grey, 0, 0.6, 0);
-  for (const s of [-1, 1]) part(b, wingGeo([[0, -4], [s * 14.5, 6], [s * 14.5, 7.6], [0, 1.5]].map(([x, z]) => [x + s * 2.6, z]), 0.3), M.grey, 0, 0.5, 0);
   part(b, wingGeo([[0, 11.5], [8.2, 17.8], [8.2, 19.2], [0, 17], [-8.2, 19.2], [-8.2, 17.8]], 0.25), M.grey, 0, 1.0, 0);
   part(b, finGeo([[0, -5.5], [7.2, 2.4], [7.4, 4.8], [0, 4.6]], 0.35), M.grey, 0, 1.2, 14.8);
   part(b, BOX(0.05, 1.3, 1.3), M.star, 0.2, 4.8, 18.6); part(b, BOX(0.05, 1.3, 1.3), M.star, -0.2, 4.8, 18.6);
   part(b, BOX(2.2, 0.1, 9), M.black, 0, -1.35, 1.5);   // bomb bay doors
   bake(b);
-  return { root, muz: mark(b, 'muzzle', 0, -1.6, 1.5), half: V3(17, 3, 21), cy: 0.5, eye: V3(0, 1.6, -15.5) };
+  const wings = swingWings(root, 3.1, 0.5, -4.2, [[0, 0], [15.5, 3.2], [15.5, 5.0], [0, 6.2]], M.grey);
+  return { root, wings, muz: mark(b, 'muzzle', 0, -1.6, 1.5), half: V3(17, 3, 21), cy: 0.5, eye: V3(0, 1.6, -15.5) };
 }
 function buildMiG21() {
   const root = new THREE.Group(), b = grp(root);
@@ -717,6 +717,37 @@ function buildMiG25() {
   bake(b);
   return { root, muz: mark(b, 'muzzle', 0, -0.7, -6), half: V3(7, 1.4, 10.6), cy: 0, eye: V3(0, 1.15, -5.6), nozzles: [[-0.85, 0.05, 11.2], [0.85, 0.05, 11.2]] };
 }
+// wings that swing on a pivot: outline drawn spread out (left wing mirrored), the pivot turns them back
+function swingWings(root, px, py, pz, pts, mat) {
+  const list = [];
+  for (const s of [-1, 1]) {
+    const g = grp(root, s * px, py, pz);
+    const w = part(g, wingGeo(pts.map(([x, z]) => [x * s, z]), 0.13), mat, 0, 0, 0); w.castShadow = true;
+    part(g, CYL(0.28, 0.28, 0.2, 10), mat, 0, 0.05, 0.6);   // the pivot
+    list.push({ g, s });
+  }
+  return list;
+}
+// MiG-23: the Soviet swing-wing fighter, side intakes, one tall fin
+function buildMiG23() {
+  const root = new THREE.Group(), b = grp(root);
+  b.add(new THREE.Mesh(loftGeo(-8.5, 17, t => { const w = t < 0.25 ? lerp(0.1, 0.62, Math.sqrt(t / 0.25)) : t < 0.85 ? 0.75 : lerp(0.75, 0.55, (t - 0.85) / 0.15); const h = t < 0.25 ? lerp(0.1, 0.68, Math.sqrt(t / 0.25)) : 0.8; return [w, h, t < 0.25 ? lerp(-0.1, 0.1, t / 0.25) : 0.1]; }, 18, 22), M.wtan));
+  const c = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(0.44, 0.5, 1.5); part(b, c, M.glass, 0, 0.68, -4.3);
+  part(b, new THREE.ConeGeometry(0.36, 1.3, 14), M.wgrey, 0, 0, -9.1, -Math.PI / 2);
+  for (const s of [-1, 1]) {
+    part(b, BOX(0.75, 1.15, 4.2), M.wtan, s * 1.0, 0.05, -1.4);
+    part(b, BOX(0.68, 1.05, 0.05), M.black, s * 1.0, 0.05, -3.52);
+    part(b, wingGeo([[0, -1.6], [s * 1.1, 0.1], [s * 1.1, 2.4], [0, 2.6]].map(([x, z]) => [x + s * 0.9, z]), 0.16), M.wtan, 0, 0.3, 0);   // the fixed glove
+    part(b, wingGeo([[0, 5.8], [s * 2.6, 7.8], [s * 2.6, 8.5], [0, 8.4]].map(([x, z]) => [x + s * 0.6, z]), 0.1), M.wtan, 0, 0.1, 0);
+  }
+  part(b, finGeo([[0, 3.0], [3.4, 6.2], [3.4, 7.4], [0, 7.8]], 0.14), M.wtan, 0, 0.65, 0);
+  part(b, finGeo([[0, 5.8], [-1.1, 6.9], [-1.1, 7.6], [0, 7.8]], 0.1), M.wtan, 0, -0.6, 0);
+  part(b, BOX(0.03, 0.8, 0.8), M.star, 0.08, 2.3, 6.6);
+  tubeZ(b, 0.55, 0.4, M.black, 0, 0.05, 8.6, 14);
+  bake(b);
+  const wings = swingWings(root, 1.9, 0.32, -0.4, [[0, 0], [6.0, 1.3], [6.0, 2.3], [0, 3.4]], M.wtan);
+  return { root, wings, muz: mark(b, 'muzzle', 0, -0.6, -5), half: V3(7.5, 1.3, 8.6), cy: 0, eye: V3(0, 1.1, -4.3), nozzles: [[0, 0.05, 9.0]] };
+}
 // F-14 Tomcat: a navy interceptor, two engines wide apart, wings swept back, twin fins
 function buildF14() {
   const root = new THREE.Group(), b = grp(root);
@@ -729,13 +760,13 @@ function buildF14() {
     tubeZ(b, 0.62, 9.5, M.wgrey, s * 1.75, -0.05, 4.2, 14);
     tubeZ(b, 0.58, 0.5, M.black, s * 1.75, -0.05, 9.2, 14);
     part(b, wingGeo([[0, -6.2], [s * 1.6, -1.2], [0, -1.2]].map(([x, z]) => [x + s * 1.7, z]), 0.14), M.wgrey, 0, 0.2, 0);   // the glove
-    part(b, wingGeo([[0, -1.3], [s * 5.6, 4.8], [s * 5.6, 5.7], [0, 2.6]].map(([x, z]) => [x + s * 3.2, z]), 0.14), M.wgrey, 0, 0.2, 0);
     part(b, wingGeo([[0, 6.4], [s * 3.0, 9.0], [s * 3.0, 9.8], [0, 9.6]].map(([x, z]) => [x + s * 2.2, z]), 0.1), M.wgrey, 0, 0.0, 0);
     part(b, finGeo([[0, 4.8], [3.0, 7.6], [3.0, 8.6], [0, 8.8]], 0.14), M.wgrey, s * 1.55, 0.6, 0, 0, 0, -s * 0.1);
   }
   marks(b, 2.3, 0.1, -0.5, 0.9);
   bake(b);
-  return { root, muz: mark(b, 'muzzle', -0.5, -0.3, -7), half: V3(9, 1.4, 10), cy: 0, eye: V3(0, 1.2, -5.0), nozzles: [[-1.75, -0.05, 9.7], [1.75, -0.05, 9.7]] };
+  const wings = swingWings(root, 2.9, 0.2, -1.0, [[0, 0], [6.6, 2.0], [6.6, 2.9], [0, 3.4]], M.wgrey);
+  return { root, wings, muz: mark(b, 'muzzle', -0.5, -0.3, -7), half: V3(9, 1.4, 10), cy: 0, eye: V3(0, 1.2, -5.0), nozzles: [[-1.75, -0.05, 9.7], [1.75, -0.05, 9.7]] };
 }
 function buildB52() {
   const root = new THREE.Group(), b = grp(root);

@@ -75,7 +75,7 @@ const CHARS = {
 const PRI_CHOICE = { sov: ['ak74', 'aks74u', 'akm', 'rpk', 'pkm', 'svd'], muj: ['m16', 'car15', 'fal', 'm60', 'bur'] };
 const SEC_CHOICE = ['rpg', 'stinger', 'mines', 'none'];
 const CAMO_CHOICE = { sov: ['afganka', 'butan', 'kzs', 'sand', 'gorka', 'grassg', 'snow'], muj: ['peran', 'brown', 'dark', 'patu', 'sand', 'trophy', 'grassg', 'snow'] };
-const VEH_CHOICE = { sov: ['foot', 't62', 'bmp', 'btr', 'uaz', 'mi24', 'mi8', 'grad', 'podnos', 'su25', 'mig21', 'mig25', 'mig15', 'tu22', 'an12', 'il76'], muj: ['foot', 'm60', 'm113', 'tech', 'jeep', 'mlrs', 'm29', 'ah1', 'uh1', 'f4', 'f86', 'f14', 'b52', 'c130', 'c141'] };
+const VEH_CHOICE = { sov: ['foot', 't62', 'bmp', 'btr', 'uaz', 'mi24', 'mi8', 'grad', 'podnos', 'su25', 'mig21', 'mig23', 'mig25', 'mig15', 'tu22', 'an12', 'il76'], muj: ['foot', 'm60', 'm113', 'tech', 'jeep', 'mlrs', 'm29', 'ah1', 'uh1', 'f4', 'f86', 'f14', 'b52', 'c130', 'c141'] };
 const VEH_CD = 45;   // seconds before the player gets the same machine again after losing it
 
 // ---- armament of aircraft, chosen on the loadout screen ----
@@ -100,6 +100,11 @@ const ARMS = {
     A_('Шесть пулемётов M3, AIM-9 ×2', 'Шість кулеметів M3, AIM-9 ×2', { id: 'cap', a: 2 }),
     A_('НУРС HVAR ×16', 'НКРС HVAR ×16', { id: 'nurs', r: 16 }),
     A_('Бомбы M64 ×2, НУРС ×8', 'Бомби M64 ×2, НКРС ×8', { id: 'bomb', b: 2, r: 8 }),
+  ],
+  mig23: [
+    A_('Р-23 ×2, Р-60 ×2 — истребитель', 'Р-23 ×2, Р-60 ×2 — винищувач', { id: 'cap', a: 4 }),
+    A_('НУРС С-8 ×40', 'НКРС С-8 ×40', { id: 'strike', r: 40, rk: 's8' }),
+    A_('ФАБ-500 ×2, Р-60 ×2', 'ФАБ-500 ×2, Р-60 ×2', { id: 'bomb', b: 2, bk: 'fab500', a: 2 }),
   ],
   mig25: [
     A_('Р-40 ×4 — перехватчик', 'Р-40 ×4 — перехоплювач', { id: 'cap', a: 4 }),

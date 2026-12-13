@@ -104,6 +104,7 @@ function playerKey(code) {
         if (PL.fiber) { PL.fiber.player = true; HUD.msg(tr('fiberGo')); }
       } else HUD.msg(tr('fiberNone'));
     }
+    if (code === 'KeyY' && PL.veh.m.wings) { PL.wingMode = ((PL.wingMode || 0) + 1) % 3; HUD.msg(tr('wing' + PL.wingMode)); SND.click(); }
     if (code === 'KeyF' && isAir(PL.veh) && PL.flares > 0 && PL.flareCd <= 0) { PL.flares--; PL.flareCd = 2; PL.veh.flareT = 3; SND.whoosh(PL.veh.pos); }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
     if (k >= 0 && isAir(PL.veh) && airHas(PL.veh, AIRW[k])) { PL.sel = AIRW[k]; SND.click(); }
@@ -565,11 +566,12 @@ function flyPlane(u, dt) {
   const aimY = PL.fl ? PL.fl.y : PL.camYaw, aimP = PL.fl ? PL.fl.p : PL.camPitch;
   const heavy = !!u.S.high || !!u.S.transport, wep = KEY.ShiftLeft || KEY.ShiftRight;
   u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, 0.25, 1);
-  const top = u.S.mach ? (110 + u.thr * 200) * (wep ? 1.38 : 1) : (heavy ? 60 + u.thr * 190 : 80 + u.thr * 160) * (wep ? 1.18 : 1);   // the interceptors pass Mach 1 on afterburner
+  const swK = u.m.wings ? u.sweep || 0 : -1;
+  const top = (swK < 0 ? 1 : lerp(0.86, 1.06, swK)) * (u.S.mach ? (110 + u.thr * 200) * (wep ? 1.38 : 1) : (heavy ? 60 + u.thr * 190 : 80 + u.thr * 160) * (wep ? 1.18 : 1));   // the interceptors pass Mach 1 on afterburner; swept wings are faster
   u.speed = lerp(u.speed || 150, top, Math.min(1, dt * 0.4));
   const dir = V3(0, 0, -1).applyEuler(new THREE.Euler(aimP + 0.08, aimY, 0, 'YXZ'));
   const wy = Math.atan2(-dir.x, -dir.z), wp = Math.asin(clamp(dir.y, -1, 1));
-  const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, tr = heavy ? 0.35 : 0.85;
+  const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, tr = (heavy ? 0.35 : 0.85) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK));   // spread wings turn harder
   const roll = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0);
   u.yaw += clamp(ey, -tr * dt, tr * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -tr * 0.85 * dt, tr * 0.85 * dt); u.pitch = clamp(u.pitch, -1.3, 1.3);
   u.roll = lerp(u.roll, clamp(-ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));

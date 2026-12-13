@@ -570,6 +570,7 @@ function updateSonic(dt) {
   for (const u of UNITS) {
     if (u.cls !== 'plane' || !u.root) continue;
     const v = u.alive ? (u.player ? u.speed : u.vel.length() || u.speed) : 0, M = v / SOUND_V;
+    if (u.m.wings && u.alive) updateSweep(u, M, dt);
     const cone = u.alive && M > 0.93 && M < 1.12;
     if (cone && !u.vcone) u.vcone = vaporCone(u);
     if (u.vcone) { u.vcone.visible = cone; if (cone) { u.vcone.material.opacity = 0.42 * (1 - Math.abs(M - 1.02) / 0.1) * (0.75 + Math.random() * 0.25); u.vcone.scale.setScalar(0.9 + Math.random() * 0.15); } }
@@ -589,4 +590,12 @@ function updateSonic(dt) {
     } else u.inCone = false;
     u.supersonic = u.alive && M > 1;
   }
+}
+
+function updateSweep(u, M, dt) {
+  const mode = u.player && PL.veh === u ? PL.wingMode || 0 : 0;   // 0 automatic, 1 spread, 2 swept
+  const want = mode === 1 ? 0 : mode === 2 ? 1 : clamp((M - 0.5) / 0.4, 0, 1);
+  if (u.sweep === undefined) u.sweep = want;
+  u.sweep += clamp(want - u.sweep, -dt * 0.4, dt * 0.4);
+  for (const w of u.m.wings) w.g.rotation.y = -w.s * u.sweep * 0.84;
 }
