@@ -47,7 +47,8 @@ function applyCfg() {
   GAME.lang = CFG.lang; SENS.v = 0.0022 * CFG.sens;
   const g = { low: [0.7, false, 1024], mid: [1, true, 1024], high: [Math.min(devicePixelRatio, 1.5), true, 4096] }[CFG.gfx] || [1, true, 1024];
   RES.base = g[0]; RES.k = 1; renderer.setPixelRatio(g[0]); renderer.setSize(innerWidth, innerHeight);
-  if (renderer.shadowMap.enabled !== g[1]) { renderer.shadowMap.enabled = g[1]; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
+  const st = CFG.gfx === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
+  if (renderer.shadowMap.enabled !== g[1] || renderer.shadowMap.type !== st) { renderer.shadowMap.enabled = g[1]; renderer.shadowMap.type = st; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
   if (sun.shadow.mapSize.x !== g[2]) { sun.shadow.mapSize.set(g[2], g[2]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
   postSetup(); if (MAP && GRASS.gfx !== CFG.gfx) { GRASS.gfx = CFG.gfx; initGrass(); }
   Object.assign(DIFF, { easy: { acc: 0.6, dmg: 0.5 }, norm: { acc: 1, dmg: 1 }, hard: { acc: 1.3, dmg: 1.5 } }[CFG.diff]);
@@ -138,7 +139,9 @@ function drawCompass() {
   x.fillStyle = '#d9a441'; x.fillRect(W / 2 - 1, 18, 2, 8);
   const deg = ((-h * 180 / Math.PI) % 360 + 360) % 360; x.fillText(deg.toFixed(0) + '°', W / 2, 38);
 }
+let mapT = 0;
 function drawMap() {
+  if (!KEY.KeyM && (mapT = (mapT || 0) + 1) % 4) return;
   const big = KEY.KeyM, c = big ? $('bigmap') : $('map'), x = c.getContext('2d'), S = c.width, R = S / 2, scale = big ? S / (WORLD.play * 2.1) : PL.veh && isAir(PL.veh) ? 0.08 : 0.3;   // px per metre
   $('bigmap').style.display = big ? 'block' : 'none';
   const P0 = PL.veh ? PL.veh.pos : PL.body.pos, P = big ? V3(0, 0, 0) : P0, h = big ? 0 : heading(), span = big ? WORLD.play * 1.1 : 900;

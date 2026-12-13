@@ -7,7 +7,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
 const angLerp = (a, b, t) => a + wrapA(b - a) * t;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const $ = id => document.getElementById(id);
+const $ = (C => id => C[id] || (C[id] = document.getElementById(id)))({});   // elements are looked up once
 const _v1 = V3(), _v2 = V3(), _v3 = V3(), _q1 = new THREE.Quaternion(), _m1 = new THREE.Matrix4();
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
@@ -27,7 +27,7 @@ function fbm(x, y, oct = 5) { let s = 0, a = 1, f = 1, n = 0; for (let i = 0; i 
 function ridged(x, y, oct = 5) { let s = 0, a = 1, f = 1, n = 0; for (let i = 0; i < oct; i++) { s += (1 - Math.abs(noise2(x * f, y * f) * 1.6)) * a; n += a; a *= 0.5; f *= 2.1; } return s / n; }
 
 // ======================= RENDERER / SCENE =======================
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', stencil: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputEncoding = THREE.sRGBEncoding;
