@@ -1,0 +1,361 @@
+'use strict';
+// ======================= MULTIPLAYER =======================
+// Peer to peer over WebRTC (PeerJS): no game server of our own, so it works from a static page.
+// The host runs the whole battle: AI, points, reserves. A guest runs only his own soldier and machines, sends where
+// they are and what they fire, and gets back every unit's place ten times a second.
+// Hits: every player counts the hits on his own soldier and machines from the shots he sees; hits on the AI are
+// counted by the host, a guest reports his.
+const NET = { peer: null, conns: [], host: null, code: '', side: 'sov', ready: false, myId: '',
+  map: new Map(), av: new Map(), byId: new Map(), ev: [], rel: [], direct: [], newP: [], nid: 0, rp: new Map(),
+  metaQ: [], evT: 0, snapT: 0, stT: 0, gT: 0, cleanT: 0, snap: null };
+const PEER_PREFIX = 'afgan79-';
+const CALS = Object.keys(CAL), PTYPES = Object.keys(PSPEC), KINDS = ['blast', 'bullet', 'hmg', 'heat', 'ap', 'mine'];
+const netLive = () => MP.on && NET.ready && MISSION && GAME.state !== 'menu' && GAME.state !== 'wait' && (MP.client ? !!NET.host : NET.conns.length > 0);
+const r2 = x => Math.round(x * 100) / 100;
+
+function loadPeerJS() {
+  if (window.Peer) return Promise.resolve();
+  return new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'; s.onload = ok; s.onerror = () => no(new Error('peerjs')); document.head.appendChild(s); });
+}
+function netStatus(h) { $('nStat').innerHTML = h; }
+function netCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+function netReset() {
+  try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
+  NET.peer = null; NET.conns = []; NET.host = null; NET.ready = false; MP.on = MP.host = MP.client = false;
+  NET.map.clear(); NET.av.clear(); NET.rp.clear(); NET.ev.length = NET.rel.length = NET.direct.length = NET.newP.length = 0;
+}
+
+// ---- the host ----
+async function netHost(retry = 0) {
+  netReset(); netStatus(tr('netLoading'));
+  try { await loadPeerJS(); } catch (e) { netStatus(tr('netErr') + ' PeerJS'); return; }
+  NET.code = netCode();
+  const peer = NET.peer = new Peer(PEER_PREFIX + NET.code);
+  peer.on('open', () => {
+    MP.on = MP.host = true; MP.client = false;
+    netStatus(tr('netCode') + ' <b class="code">' + NET.code + '</b><br>' + tr('netHostHint')); $('nSides').style.display = 'flex';
+  });
+  peer.on('connection', c => {
+    c.on('open', () => { NET.conns.push(c); c.known = new Set(); });
+    c.on('data', d => netHostData(c, d));
+    c.on('close', () => netDrop(c)); c.on('error', () => netDrop(c));
+  });
+  peer.on('error', e => { if (e.type === 'unavailable-id' && retry < 3) netHost(retry + 1); else netStatus(tr('netErr') + ' ' + (e.type || e)); });
+}
+function netWelcome(c) { c.known = new Set(); try { c.send({ k: 'w', b: MISSION.def.id }); } catch (e) {} }
+function netDrop(c) {
+  const i = NET.conns.indexOf(c); if (i < 0) return; NET.conns.splice(i, 1);
+  for (const [key, a] of [...NET.av]) if (a.owner === c.peer) { netFreeAvatar(a); NET.av.delete(key); }
+  if (GAME.state === 'play') HUD.radio(tr('netLeft'));
+}
+function netFreeAvatar(a) {
+  if (a.alive) { removeUnit(a); return; }
+  delete a.remote; a.ai = a.kind === 'man' ? { mode: 'hold', t: 0, cool: 1, burst: 0, react: 0, rpgT: 0 } : { t: 0 };   // the body or the wreck stays and fades like any other
+}
+function netHostData(c, d) {
+  if (d.k === 'hi') { c.side = d.side === 'muj' ? 'muj' : 'sov'; if (NET.ready && MISSION) netWelcome(c); if (GAME.state === 'play') HUD.radio(tr('netJoined')); }
+  else if (d.k === 'st') netGuestState(c, d.u);
+  else if (d.k === 'e') netEvents(d.e, c);
+}
+// a guest's soldier and machines on the host: puppets that follow what the guest sends
+function netGuestState(c, list) {
+  if (!NET.ready || !MISSION) return;
+  const seen = new Set(); let man = null, veh = null;
+  for (const r of list) {
+    const key = c.peer + ':' + r[0]; seen.add(key);
+    let a = NET.av.get(key);
+    if (a && !a.remote) { NET.av.delete(key); a = null; }
+    if (!a) {
+      if (r[1]) a = addMan(r[3], r[4], r[6], r[2], {}, { camo: r[15] });
+      else { if (!VSPEC[r[2]]) continue; a = addVeh(r[2], r[3], r[4], r[6], r[7], { alt: 0 }); }
+      a.remote = true; a.owner = c.peer; a.lid = r[0]; a.ai = null; NET.av.set(key, a);
+    }
+    netSetState(a, r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12]);
+    a.rvis = r[14]; a.crew = !!(r[12] & 256);
+    if (!(r[12] & 1) && a.alive) { if (a.kind === 'veh') for (const u of UNITS) if (u.inVeh === a) u.inVeh = null; kill(a, null, 'bullet'); }
+    if (a.kind === 'man') man = a; else if (a.crew && a.alive) veh = a;
+  }
+  if (man) man.inVeh = man.net && (man.net.fl & 16) && veh ? veh : null;
+  for (const [key, a] of [...NET.av]) if (a.owner === c.peer && !seen.has(key)) { netFreeAvatar(a); NET.av.delete(key); }
+}
+const netAvatarOf = c => { let m = null, v = null; for (const a of NET.av.values()) if (a.owner === c.peer && a.alive) { if (a.kind === 'man') m = a; else if (a.crew) v = a; } return m && m.inVeh ? m.inVeh : m || v; };
+
+// ---- the guest ----
+async function netJoin(side) {
+  const code = $('nCode').value.trim().toUpperCase(); if (!code) { netStatus(tr('netNoCode')); return; }
+  netReset(); NET.side = side; netStatus(tr('netConnecting'));
+  try { await loadPeerJS(); } catch (e) { netStatus(tr('netErr') + ' PeerJS'); return; }
+  const peer = NET.peer = new Peer();
+  peer.on('open', id => {
+    NET.myId = id;
+    const c = peer.connect(PEER_PREFIX + code, { reliable: true });
+    c.on('open', () => { NET.host = c; MP.on = MP.client = true; MP.host = false; c.send({ k: 'hi', side }); netStatus(tr('netWait')); });
+    c.on('data', d => netGuestData(d));
+    c.on('close', netLost); c.on('error', netLost);
+  });
+  peer.on('error', e => netStatus(tr('netErr') + ' ' + (e.type === 'peer-unavailable' ? tr('netNoGame') : e.type || e)));
+}
+function netLost() {
+  if (!MP.client) return;
+  netReset(); if (GAME.state !== 'menu') { mainMenu(); } show('mNet'); netStatus(tr('netLost'));
+}
+function netGuestData(d) {
+  if (d.k === 'w') {   // the host started a battle: choose the loadout and go
+    NET.ready = false; NET.metaQ.length = 0; GAME.side = NET.side; GAME.mission = BATTLES.find(b => b.id === d.b) || BATTLES[0];
+    if (document.pointerLockElement) document.exitPointerLock();
+    clearWorld(); MISSION = null; GAME.state = 'wait'; openLoadout(false);
+  } else if (d.k === 's') { for (const m of d.n) NET.metaQ.push(m); NET.snap = d; }   // the unit descriptions come once: keep every one
+  else if (d.k === 'e') netEvents(d.e, null);
+}
+
+// ---- mission start ----
+const _startMission = startMission;
+startMission = function (def, side, L) {
+  NET.ready = false; NET.map.clear(); NET.av.clear(); NET.rp.clear(); NET.snap = null;
+  _startMission(def, side, L);
+  if (!MP.on) return;
+  NET.ready = true;
+  if (MP.host) for (const c of NET.conns) if (c.side) netWelcome(c);
+};
+
+// ---- one unit's state: place, angles, two extra values, flags ----
+// flags: 1 alive, 2 crouch, 4 prone, 8 visible, 16 in a vehicle, 32 falling, 64 parachute, 128 aiming, 256 crewed
+function netSetState(u, x, y, z, yaw, pitch, roll, a, b, fl) {
+  const N = u.net || (u.net = { p: V3(), v: V3(), t: 0 }), now = performance.now() / 1000;
+  if (N.t) { const dt = Math.max(0.04, now - N.t); N.v.set((x - N.p.x) / dt, (y - N.p.y) / dt, (z - N.p.z) / dt); }
+  N.t = now; N.p.set(x, y, z); N.yaw = yaw; N.pitch = pitch; N.roll = roll; N.a = a; N.b = b; N.fl = fl;
+  if (!N.init) { N.init = true; u.pos.set(x, y, z); u.yaw = yaw; u.pitch = pitch; u.roll = roll; }
+  u.crouch = !!(fl & 2); u.prone = !!(fl & 4); u.vel.copy(N.v); u.speed = Math.hypot(N.v.x, N.v.z);
+}
+const _np = V3();
+function netPose(u, dt) {
+  const N = u.net; if (!N || !N.init) return;
+  const k = Math.min(1, dt * 12), lag = Math.min(0.25, performance.now() / 1000 - N.t);
+  _np.copy(N.p).addScaledVector(N.v, u.alive ? lag : 0);
+  if (u.pos.distanceToSquared(_np) > (isAir(u) ? 6400 : 400)) u.pos.copy(_np); else u.pos.lerp(_np, k);
+  u.yaw = angLerp(u.yaw, N.yaw, k); u.pitch = lerp(u.pitch, N.pitch, k); u.roll = lerp(u.roll || 0, N.roll, k);
+  if (u.kind === 'man') {
+    u.root.position.copy(u.pos); u.root.rotation.y = u.yaw; u.root.visible = !!(N.fl & 8) || !u.alive && !u.inVeh;
+    if (!u.remote) u.inVeh = N.fl & 16 ? 1 : null;
+    if (u.root.visible && camera.position.distanceToSquared(u.pos) < 260 * 260) animSoldier(u.m, dt, u.alive ? N.a : 0, u.crouch || u.prone, u.pitch, !!(N.fl & 128), !u.alive);
+    return;
+  }
+  u.root.position.copy(u.pos); u.root.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ');
+  if (u.m.turret && u.alive) u.m.turret.rotation.y = angLerp(u.m.turret.rotation.y, N.a, k);
+  if (u.m.gun && u.alive) u.m.gun.rotation.x = lerp(u.m.gun.rotation.x, N.b, k);
+  if (u.m.props) for (const p of u.m.props) p.rotation.z += dt * (u.alive ? 30 : 0);
+  if (u.m.rotor && (u.alive || u.falling)) { u.m.rotor.rotation.y += dt * 26; if (u.m.tail) u.m.tail.rotation.x += dt * 45; u.m.disc.material.opacity = 0.18; }
+  if (u.alive && u.cls !== 'static') engineSound(u, isAir(u) ? 0.8 : clamp(u.speed / (u.S.maxV || 15), 0.1, 1));
+}
+
+// ---- what goes over the wire about units ----
+function netFlags(u) {
+  let f = 0;
+  if (u.alive) f |= 1; if (u.crouch) f |= 2; if (u.prone) f |= 4;
+  const vis = u.isPlayer ? !u.inVeh && !(PL.ride) : u.root.visible; if (vis) f |= 8;
+  if (u.inVeh) f |= 16; if (u.falling) f |= 32; if (u.chute || u.isPlayer && PL.chute) f |= 64;
+  if (u.kind === 'man' && (u.isPlayer ? PL.zoom || PL.lastShot < 1 : u.ai && u.ai.target) || u.remote && u.net && u.net.fl & 128) f |= 128;
+  if (u.kind === 'veh' && (u.crew || u.player)) f |= 256;
+  return f;
+}
+function netRowOf(u) {
+  const man = u.kind === 'man';
+  const yaw = u.isPlayer ? PL.yaw : u.yaw, pitch = u.isPlayer ? PL.pitch : u.pitch || 0;
+  const a = man ? (u.isPlayer ? Math.hypot(u.vel.x, u.vel.z) : u.remote && u.net ? u.net.a : u.spd || 0) : u.m.turret ? u.m.turret.rotation.y : 0;
+  const b = man ? 0 : u.m.gun ? u.m.gun.rotation.x : 0;
+  return [u.pos.x, u.pos.y, u.pos.z, yaw, man ? pitch : u.pitch || 0, u.roll || 0, a, b, netFlags(u)];
+}
+const netMetaOf = u => ({ i: u.id, m: u.kind === 'man' ? 1 : 0, t: u.kind === 'man' ? u.weapon : u.type, s: u.side, o: u.owner || '', l: u.lid || 0, p: u.isPlayer || u.player || u.remote ? 1 : 0 });
+function netSnapshot() {
+  const M = MISSION, f = new Float32Array(UNITS.length * 10); let n = 0;
+  for (const u of UNITS) { if (u.gone || !u.root) continue; f[n++] = u.id; for (const v of netRowOf(u)) f[n++] = v; }
+  const pts = M.pts.map(p => [p.owner === 'sov' ? 1 : p.owner === 'muj' ? 2 : 0, r2(p.cap), p.contested ? 1 : 0]);
+  const buf = f.slice(0, n).buffer;
+  for (const c of NET.conns) {
+    if (!c.open || !c.side) continue;
+    const metas = []; for (const u of UNITS) if (!u.gone && u.root && !c.known.has(u.id)) { c.known.add(u.id); metas.push(netMetaOf(u)); }
+    try { c.send({ k: 's', tk: [M.tickets.sov, M.tickets.muj], pt: pts, n: metas, f: buf }); } catch (e) {}
+  }
+}
+// the guest: put the host's units where the host says they are
+function netApply(s) {
+  const M = MISSION; if (!M) return;
+  M.tickets.sov = s.tk[0]; M.tickets.muj = s.tk[1];
+  s.pt.forEach((q, i) => {
+    const p = M.pts[i]; if (!p) return;
+    const o = q[0] === 1 ? 'sov' : q[0] === 2 ? 'muj' : null; p.cap = q[1]; p.contested = !!q[2];
+    if (o !== p.owner) { const old = p.owner; p.owner = o; updateFlags(); if (o === PL.side) HUD.radio(tr('ptTaken').replace('%', p.name)); else if (old === PL.side) HUD.radio(tr('ptLost').replace('%', p.name)); }
+  });
+  for (const m of NET.metaQ.splice(0)) {
+    if (NET.map.has(m.i)) continue;
+    if (m.o && m.o === NET.myId) { const own = UNITS.find(u => u.id === m.l && (u.isPlayer || u.own)); if (own) { own.hid = m.i; NET.map.set(m.i, own); } continue; }
+    let u;
+    if (m.m) u = addMan(m.s, 0, 0, m.t, {});
+    else { if (!VSPEC[m.t]) continue; u = addVeh(m.t, m.s, 0, 0, 0, { alt: 0 }); }
+    u.mirror = true; u.hid = m.i; u.rplayer = !!m.p; NET.map.set(m.i, u);
+  }
+  const f = new Float32Array(s.f), seen = new Set();
+  for (let i = 0; i + 9 < f.length; i += 10) {
+    const id = f[i]; seen.add(id);
+    const u = NET.map.get(id); if (!u || !u.mirror) continue;
+    netSetState(u, f[i + 1], f[i + 2], f[i + 3], f[i + 4], f[i + 5], f[i + 6], f[i + 7], f[i + 8], f[i + 9]);
+    if (!(f[i + 9] & 1) && u.alive) kill(u, null, 'bullet');
+  }
+  for (const [id, u] of [...NET.map]) if (!seen.has(id)) { if (u.mirror) { if (u.chute && u.chute.g) scene.remove(u.chute.g); removeUnit(u); } NET.map.delete(id); }
+}
+// the guest's own soldier and machines, for the host
+function netOwnState() {
+  const list = [];
+  for (const u of UNITS) {
+    if (!(u === PL.body || u.own) || u.gone) continue;
+    const r = netRowOf(u);
+    list.push([u.id, u.kind === 'man' ? 1 : 0, u.kind === 'man' ? u.weapon : u.type, u.side, r2(r[0]), r2(r[1]), r2(r[2]), r2(r[3]), r2(r[4]), r2(r[5]), r2(r[6]), r2(r[7]), r[8], 1, u === PL.body ? PL.vis ?? 1 : 1, u === PL.body ? PL.camo : 0]);
+  }
+  try { NET.host.send({ k: 'st', u: list }); } catch (e) {}
+}
+
+// ---- events: shots, rockets, blasts, hits ----
+const netSid = u => !u ? 0 : MP.host ? u.id || 0 : (u === PL.body || u.own) ? u.id : 0;
+const netUnit = id => !id ? null : MP.host ? NET.byId.get(id) || UNITS.find(u => u.id === id) || null : NET.map.get(id) || null;
+const netFrom = (sid, c) => !sid ? null : c ? NET.av.get(c.peer + ':' + sid) || null : NET.map.get(sid) || null;
+const HEAVY = { hmg: 1, kpvt: 1, yakb: 1, gsh30: 1, gsh23: 1, zu: 1, pkm: 1 };
+function netEvents(list, c) {
+  if (!NET.ready || !MISSION) return;
+  MP.replay = true;
+  try { for (const e of list) netEvent(e, c); } catch (err) { console.warn(err); } finally { MP.replay = false; }
+}
+function netEvent(e, c) {
+  const t = e[0];
+  if (t === 'b') {
+    const sh = netFrom(e[1], c), o = V3(e[2], e[3], e[4]), d = V3(e[5], e[6], e[7]), cal = CALS[e[8]] || 'ak';
+    fireBullet(o, d, cal, sh, 0); muzzleFx(o, d); SND.shot(o, HEAVY[cal] ? 'mg' : 'ak');
+    if (c) NET.rel.push([c, ['b', sh ? sh.id : 0, e[2], e[3], e[4], e[5], e[6], e[7], e[8]]]);
+  } else if (t === 'p') {
+    const sh = netFrom(e[1], c), type = PTYPES[e[2]]; if (!type) return;
+    const tg = e[9] ? netUnit(e[9]) : null;
+    const p = launch(type, V3(e[3], e[4], e[5]), V3(e[6], e[7], e[8]), sh, tg); p.rep = true;
+    const S = p.S;
+    if (S.guided === 'los' || S.guided === 'fpv' || S.guided === 'heat' && !tg) p.S = Object.assign({}, S, { guided: null });
+    if (type === 'fiber') fiberStart(p, p.pos);
+    if (type === 'shell115' || type === 'he73') { muzzleFx(p.pos, p.vel.clone().normalize(), true); SND.shot(p.pos, 'big'); }
+    NET.rp.set((c ? c.peer : 'h') + ':' + e[10], p);
+    if (c) { p.nid = ++NET.nid; NET.rel.push([c, ['p', sh ? sh.id : 0, e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], p.nid]]); }
+  } else if (t === 'g') {
+    const p = NET.rp.get((c ? c.peer : 'h') + ':' + e[1]); if (!p || !PROJ.includes(p)) return;
+    p.pos.set(e[2], e[3], e[4]); p.vel.set(e[5], e[6], e[7]);
+    if (c && p.nid) NET.rel.push([c, ['g', p.nid, e[2], e[3], e[4], e[5], e[6], e[7]]]);
+  } else if (t === 'x') {
+    const from = netFrom(e[1], c);
+    blast(V3(e[2], e[3], e[4]), e[5], e[6], e[7], from, KINDS[e[8]] || 'blast');
+    if (c) NET.rel.push([c, ['x', from ? from.id : 0, e[2], e[3], e[4], e[5], e[6], e[7], e[8]]]);
+  } else if (t === 'd' && c) {   // a guest hit one of the host's units
+    const u = netUnit(e[1]); if (!u || !u.alive || u.isPlayer || u.player || u.remote) return;
+    MP.applying = true; try { damage(u, e[2], KINDS[e[3]] || 'bullet', netAvatarOf(c), e[4] ? 'head' : 'body'); } finally { MP.applying = false; }
+  } else if (t === 'k' && c) {   // a guest's soldier or machine was killed on his screen
+    const a = NET.av.get(c.peer + ':' + e[1]); if (!a || !a.alive) return;
+    if (a.kind === 'veh') for (const u of UNITS) if (u.inVeh === a) u.inVeh = null;
+    kill(a, netUnit(e[2]), KINDS[e[3]] || 'bullet');
+  } else if (t === 'c' && c) {   // a guest called for support: the host sends the aircraft or the shells
+    const fn = [callAirstrike, callBombers, callMortars, callRockets][e[1]]; if (fn) fn(V3(e[2], e[3], e[4]), e[5] === 'muj' ? 'muj' : 'sov');
+  } else if (t === 'kf' && !c) { HUD.kill({ kind: e[1] ? 'veh' : 'man', side: e[2], type: e[3] }); GAME.kills = (GAME.kills || 0) + 1; }
+}
+
+// ---- hooks into the game ----
+const _fireBullet = fireBullet;
+fireBullet = function (o, dir, cal, shooter, spread = 0) {
+  let d = dir;
+  if (netLive() && !MP.replay) {
+    d = dir.clone(); if (spread) { d.x += rand(-1, 1) * spread; d.y += rand(-1, 1) * spread; d.z += rand(-1, 1) * spread; } d.normalize(); spread = 0;
+    if (MP.host || netSid(shooter)) NET.ev.push(['b', netSid(shooter), r2(o.x), r2(o.y), r2(o.z), d.x, d.y, d.z, CALS.indexOf(cal)]);
+  }
+  MP.q++; try { return _fireBullet(o, d, cal, shooter, spread); } finally { MP.q--; }
+};
+const _launch = launch;
+launch = function (type, o, v, owner, target = null) {
+  const p = _launch(type, o, v, owner, target);
+  if (netLive() && !MP.replay && (MP.host || netSid(owner))) { p.nid = ++NET.nid; p.o0 = o.clone(); p.v0 = v.clone(); NET.newP.push(p); }
+  return p;
+};
+const _blast = blast;
+blast = function (p, size, radius, dmg, from, kind = 'blast') {
+  if (netLive() && !MP.replay && MP.q === 0 && (MP.host || netSid(from))) NET.ev.push(['x', netSid(from), r2(p.x), r2(p.y), r2(p.z), size, radius, dmg, KINDS.indexOf(kind)]);
+  return _blast(p, size, radius, dmg, from, kind);
+};
+const _updateProjectiles = updateProjectiles;
+updateProjectiles = function (dt) { MP.q++; try { _updateProjectiles(dt); } finally { MP.q--; } };
+const _damage = damage;
+damage = function (u, amount, kind, from, part = 'body', dir = null) {
+  if (!MP.on || !NET.ready || MP.applying) return _damage(u, amount, kind, from, part, dir);
+  if (MP.host) {
+    if (u.remote) return;   // a guest's own soldier or machine: the guest counts those hits
+    if (from && from.remote && !(u.isPlayer || u.player)) return;   // the guest reports his hits on the AI himself
+    return _damage(u, amount, kind, from, part, dir);
+  }
+  if (u.isPlayer || u.own || !u.mirror) return _damage(u, amount, kind, from, part, dir);
+  if (!u.rplayer && u.alive && from && (from === PL.body || from.own || from.player)) NET.ev.push(['d', u.hid, r2(amount), KINDS.indexOf(kind), part === 'head' ? 1 : 0]);
+};
+const _kill = kill;
+kill = function (u, from, kind) {
+  const was = u.alive;
+  MP.q++; try { _kill(u, from, kind); } finally { MP.q--; }
+  if (!was || !netLive()) return;
+  if (MP.client && (u === PL.body || u.own)) NET.ev.push(['k', u.id, from && from.hid ? from.hid : 0, KINDS.indexOf(kind)]);
+  if (MP.host && from && from.remote && from.owner !== u.owner) {
+    const c = NET.conns.find(q => q.peer === from.owner);
+    if (c) NET.direct.push([c, ['kf', u.kind === 'man' ? 0 : 1, u.side, u.type || '']]);
+  }
+};
+// a guest's calls for support go to the host, who has the aircraft
+for (const [name, idx] of [['callAirstrike', 0], ['callBombers', 1], ['callMortars', 2], ['callRockets', 3]]) {
+  const orig = window[name];
+  window[name] = function (p, side, ...rest) {
+    if (MP.client && netLive()) { NET.ev.push(['c', idx, r2(p.x), r2(p.y), r2(p.z), side]); return; }
+    return orig(p, side, ...rest);
+  };
+}
+
+// ---- every frame ----
+function netTick(dt) {
+  if (!netLive()) return;
+  if (MP.client && NET.snap) { const s = NET.snap; NET.snap = null; netApply(s); }
+  if (MP.host && (NET.byIdT = (NET.byIdT || 0) - dt) <= 0) { NET.byIdT = 0.2; NET.byId = new Map(UNITS.map(u => [u.id, u])); }
+  // new rockets, shells and bombs; the course of guided ones
+  for (const p of NET.newP) {
+    if (!p.nid) continue;
+    const tg = p.target ? (MP.host ? p.target.id : p.target.hid || 0) : 0;
+    NET.ev.push(['p', netSid(p.owner), PTYPES.indexOf(p.type), r2(p.o0.x), r2(p.o0.y), r2(p.o0.z), r2(p.v0.x), r2(p.v0.y), r2(p.v0.z), tg, p.nid]);
+  }
+  NET.newP.length = 0;
+  if ((NET.gT -= dt) <= 0) {
+    NET.gT = 0.1;
+    for (const p of PROJ) if (p.nid && !p.rep && p.S.guided) NET.ev.push(['g', p.nid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z), r2(p.vel.x), r2(p.vel.y), r2(p.vel.z)]);
+  }
+  if ((NET.cleanT -= dt) <= 0) { NET.cleanT = 3; for (const [k, p] of [...NET.rp]) if (!PROJ.includes(p)) NET.rp.delete(k); }
+  // send
+  if ((NET.evT -= dt) <= 0) {
+    NET.evT = 0.05;
+    if (MP.host) {
+      for (const c of NET.conns) {
+        if (!c.open || !c.side) continue;
+        const e = NET.ev.concat(NET.rel.filter(r => r[0] !== c).map(r => r[1]), NET.direct.filter(r => r[0] === c).map(r => r[1]));
+        if (e.length) try { c.send({ k: 'e', e }); } catch (err) {}
+      }
+    } else if (NET.ev.length) { try { NET.host.send({ k: 'e', e: NET.ev.slice() }); } catch (err) {} }
+    NET.ev.length = NET.rel.length = NET.direct.length = 0;
+  }
+  if (MP.host && (NET.snapT -= dt) <= 0) { NET.snapT = 0.1; netSnapshot(); }
+  if (MP.client && (NET.stT -= dt) <= 0) { NET.stT = 0.066; netOwnState(); }
+}
+
+// ---- the menu ----
+function netMenu() { show('mNet'); if (!MP.on) { netStatus(''); $('nSides').style.display = 'none'; } }
+(function netBind() {
+  $('bNet').onclick = netMenu;
+  $('nHost').onclick = () => netHost();
+  $('nJoinSov').onclick = () => netJoin('sov');
+  $('nJoinMuj').onclick = () => netJoin('muj');
+  $('nSov').onclick = () => missionMenu('sov');
+  $('nMuj').onclick = () => missionMenu('muj');
+  $('nCode').addEventListener('keydown', e => e.stopPropagation());
+  i18n();
+})();

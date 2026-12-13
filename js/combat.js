@@ -3,6 +3,8 @@
 // Every soldier, vehicle, gun and aircraft is a unit: side, health, armour class, a model, and AI or the player.
 const UNITS = [];
 let UID = 1;
+// multiplayer state (js/mp.js): q > 0 while blasts come from shots that the other side replays itself
+const MP = { on: false, host: false, client: false, q: 0, replay: false, applying: false };
 const VSPEC = {
   // cls, armour (0 soft .. 3 tank), hp, crew seat height, gun
   t62: { cls: 'tank', arm: 3, hp: 900, build: buildT62, gun: 'shell115', mg: true, maxV: 12, acc: 3.2, turn: 0.55, tr: 0.8 },
@@ -324,7 +326,7 @@ function explode(p, at, hit) {
     for (let i = 0; i < 6; i++) { const q = V3(at.x + rand(-40, 40), 0, at.z + rand(-40, 40)); q.y = heightAt(q.x, q.z); if (typeof addFire === 'function') addFire(scene, q, 3, 40); }
     if (camera.position.distanceTo(at) < 2500) CAM.shake = Math.max(CAM.shake, 1.6);
   }
-  if (S.cluster) for (let i = 0; i < S.cluster; i++) { const a = rand(0, 6.28), d = rand(4, 34), q = V3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d); q.y = heightAt(q.x, q.z); setTimeout(() => { explosionFx(q, 1.4); blast(q, 1.6, 9, 260, p.owner, 'blast'); }, rand(80, 900)); }
+  if (S.cluster) for (let i = 0; i < S.cluster; i++) { const a = rand(0, 6.28), d = rand(4, 34), q = V3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d); q.y = heightAt(q.x, q.z); setTimeout(() => { explosionFx(q, 1.4); MP.q++; try { blast(q, 1.6, 9, 260, p.owner, 'blast'); } finally { MP.q--; } }, rand(80, 900)); }
   if (S.fire && typeof addFire === 'function') for (let i = 0; i < 5; i++) { const q = V3(at.x + rand(-12, 12), 0, at.z + rand(-12, 12)); q.y = heightAt(q.x, q.z); addFire(scene, q, 2, 25); }
 }
 

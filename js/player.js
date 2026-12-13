@@ -135,7 +135,7 @@ function callBomb() {
 function nearestUse() {
   const p = PL.body.pos; let best = null, bd = 1e9;
   for (const u of UNITS) {
-    if (u.kind !== 'veh' || !u.alive || isAir(u) && u.cls === 'plane' || u.type === 'depot') continue;
+    if (u.kind !== 'veh' || !u.alive || isAir(u) && u.cls === 'plane' || u.type === 'depot' || u.mirror || u.remote) continue;
     if (u.side !== PL.side && u.crew) continue;
     const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
     if (d < 2.5 && d < bd && Math.abs(u.pos.y + u.m.cy - p.y) < 6) { bd = d; best = { kind: 'veh', u }; }

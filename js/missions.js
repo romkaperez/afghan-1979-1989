@@ -323,7 +323,7 @@ function startMission(def, side, L) {
   M.tickets = Object.assign({}, def.tickets);
   M.pts = MAP.points.map((id, i) => { const P = PLACES[id]; const o = def.own[i]; return { id, name: LETTERS[i], x: P.x, z: P.z, r: placeR(P), P, owner: o, cap: o === 'sov' ? 1 : o === 'muj' ? -1 : 0, contested: false }; });
   M.slots = { sov: [], muj: [] }; M.waveT = { sov: 0, muj: 1.5 }; M.raidT = { sov: rand(70, 100), muj: rand(90, 130) }; M.bombCd = 0; M.bleedT = 5; M.capT = 0; M.aiT = 0;
-  for (const s of ['sov', 'muj']) {
+  if (!MP.client) for (const s of ['sov', 'muj']) {
     const F = def.force[s];
     F.veh.forEach((type, i) => M.slots[s].push({ type, kind: 'veh', u: null, t: i * 5 }));
     F.air.forEach((type, i) => M.slots[s].push({ type, kind: 'air', u: null, t: 25 + i * 20 }));
@@ -444,6 +444,10 @@ function updateMission(dt) {
   M.t += dt; updateLZ(dt);
   // the player: a few seconds after death the loadout screen comes back for the next life
   if (PL.body && !PL.body.alive && GAME.state === 'play') { M.respawnT += dt; if (M.respawnT > 3.5) { M.respawnT = 0; openRespawn(); } }
+  if (MP.client) {   // a guest: the host runs the battle, the reserves come over the network
+    if (M.tickets.sov <= 0 || M.tickets.muj <= 0) { if (M.tickets[PL.side] > 0) { HUD.radio(tr('enemyBroken')); M.win(); } else M.fail(tr('weBroken')); }
+    return;
+  }
   // capture
   if ((M.capT -= dt) <= 0) {
     M.capT = 0.5;
@@ -496,7 +500,7 @@ function updateMission(dt) {
   if ((M.aiT -= dt) <= 0) {
     M.aiT = 1;
     for (const u of UNITS) {
-      if (!u.alive || u.isPlayer || u.player || !u.ai || u.cls === 'static' || u.side === 'none' || u.type === 'depot') continue;
+      if (!u.alive || u.isPlayer || u.player || u.remote || !u.ai || u.cls === 'static' || u.side === 'none' || u.type === 'depot') continue;
       if (u.passenger) continue;
       const A = u.ai;
       // armour drops its troops near the point, or when it is hit hard or stuck
@@ -513,6 +517,7 @@ function updateMission(dt) {
 }
 onKill = (u, from) => {
   const M = MISSION; if (!M) return;
+  if (MP.client) { if (u.playerVeh) M.vcd[u.type] = M.t + VEH_CD; return; }
   if (from && (from.isPlayer || from.player) && u.side !== PL.side) { HUD.kill(u); GAME.kills = (GAME.kills || 0) + 1; }
   if (u.side === 'sov' || u.side === 'muj') M.tickets[u.side] -= u.kind === 'man' ? 1 : isAir(u) ? 5 : u.cls === 'static' ? 1 : 3;
   if (u.playerVeh) M.vcd[u.type] = M.t + VEH_CD;
@@ -523,7 +528,7 @@ function spawnPlayerBattle(L) {
   const M = MISSION, side = M.side, base = MAP.bases[side], eb = MAP.bases[other(side)];
   const dx = base.x - eb.x, dz = base.z - eb.z, D = Math.hypot(dx, dz), bx = dx / D, bz = dz / D, yaw = Math.atan2(bx, bz);
   M.respawnT = 0;
-  if (L.role === 'ride' && VSPEC[L.veh] && VSPEC[L.veh].seats) {   // riding as a trooper: the AI drives, the player watches, then jumps
+  if (L.role === 'ride' && VSPEC[L.veh] && VSPEC[L.veh].seats && !MP.client) {   // riding as a trooper: the AI drives, the player watches, then jumps
     const sl = { kind: VSPEC[L.veh].cls === 'heli' || VSPEC[L.veh].cls === 'plane' ? 'air' : 'ground', type: L.veh }; spawnSlot(side, sl); const u = sl.u;
     if (!u.cargo) loadTroops(u, Math.min(u.S.seats - 1, u.S.transport ? 12 : 6));
     spawnPlayer(side, u.pos.x, u.pos.z, u.yaw, L); startRide(u); return;
@@ -534,8 +539,8 @@ function spawnPlayerBattle(L) {
     else if (S.cls === 'heli') { const x = base.x - bx * 60, z = base.z - bz * 60; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: 25 }); u.vel.set(0, 0, 0); }
     else { const z = base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }
     const arm = applyArm(u, L.arm && L.arm[L.veh]);
-    if (u.S.seats && !(arm && arm.empty)) loadTroops(u, Math.min(u.S.seats, 8));
-    u.playerVeh = true; enterVeh(u); PL.camYaw = yaw; PL.camPitch = S.cls === 'plane' ? -0.1 : PL.camPitch;
+    if (u.S.seats && !(arm && arm.empty) && !MP.client) loadTroops(u, Math.min(u.S.seats, 8));
+    u.playerVeh = true; u.own = true; enterVeh(u); PL.camYaw = yaw; PL.camPitch = S.cls === 'plane' ? -0.1 : PL.camPitch;
   } else {
     const sp = frontSpawn(side), q = freeSpot(sp.x, sp.z, sp.r);
     let tgt = M.pts.find(p => p.owner !== side) || M.pts[0];

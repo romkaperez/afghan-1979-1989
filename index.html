@@ -106,6 +106,7 @@ input[type=range]{width:300px}
     <button id="bSov"><b data-t="sideSov"></b><small data-t="sideSovT"></small></button>
     <button id="bMuj"><b data-t="sideMuj"></b><small data-t="sideMujT"></small></button>
   </div>
+  <button id="bNet" data-t="net"></button>
   <button id="bSet" data-t="settings"></button>
   <div class="credits" data-t="credits"></div>
 </div>
@@ -124,6 +125,13 @@ input[type=range]{width:300px}
   <button id="pResume" data-t="resume"></button><button id="pLoad" data-t="loadout"></button><button id="pRestart" data-t="restart"></button><button id="pSet" data-t="settings"></button><button id="pMenu" data-t="toMenu"></button></div>
 <div class="screen" id="mEnd"><div id="eTitle"></div><div id="eWhy"></div><div id="eStats"></div>
   <button id="eRetry" data-t="restart"></button><button id="eMenu" data-t="missions"></button></div>
+<div class="screen" id="mNet"><h2 data-t="net"></h2>
+  <button id="nHost" data-t="netHost"></button>
+  <div class="row" id="nSides" style="display:none"><button id="nSov" data-t="sideSov"></button><button id="nMuj" data-t="sideMuj"></button></div>
+  <div data-t="netOr" style="margin-top:14px;opacity:.8"></div>
+  <div class="row"><input id="nCode" maxlength="5" autocomplete="off" spellcheck="false" placeholder="КОД" style="width:8em;font:600 22px monospace;text-align:center;letter-spacing:4px;text-transform:uppercase;padding:8px;background:#1d1b17;color:#f0e6cc;border:1px solid #8a7a55"><button id="nJoinSov" data-t="netJoinSov"></button><button id="nJoinMuj" data-t="netJoinMuj"></button></div>
+  <div id="nStat" style="min-height:3em;margin:12px 0;text-align:center;line-height:1.5"></div>
+  <button class="back" data-t="back"></button></div>
 <div class="screen" id="mSet"><h2 data-t="settings"></h2>
   <div class="opt"><label><span data-t="vol"></span>: <b id="sVolV"></b></label><input type="range" id="sVol" min="0" max="1" step="0.05"></div>
   <div class="opt"><label><span data-t="sens"></span>: <b id="sSensV"></b></label><input type="range" id="sSens" min="0.3" max="2.5" step="0.05"></div>
@@ -148,4 +156,5 @@ input[type=range]{width:300px}
 <script src="js/player.js"></script>
 <script src="js/missions.js"></script>
 <script src="js/main.js"></script>
+<script src="js/mp.js"></script>
 </body></html>

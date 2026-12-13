@@ -7,7 +7,7 @@ function findTarget(u, range, filter) {
   for (const t of UNITS) {
     if (!t.alive || !enemyOf(u, t) || t.inVeh || (t.kind === 'veh' && !t.crew && !t.player)) continue;
     if (filter && !filter(t)) continue;
-    const R = t.isPlayer || t.player ? range * (PL.vis ?? 1) : range;   // camouflage, cover and stance hide the player
+    const R = t.isPlayer || t.player ? range * (PL.vis ?? 1) : t.remote && t.rvis != null ? range * t.rvis : range;   // camouflage, cover and stance hide the player
     const d2 = eye.distanceToSquared(t.pos);
     if (t.isPlayer) {   // noticing the player takes time: the closer and plainer he is, the sooner
       if (d2 > R * R || !losClear(eye, unitCenter(t, _v3))) { u.seeP = (u.seeP || 0) * 0.6; continue; }
@@ -497,6 +497,7 @@ function updateUnits(dt) {
     const u = UNITS[i];
     if (u.gone) { removeUnit(u); continue; }
     if (u.isPlayer) continue;
+    if (u.mirror || u.remote) { netPose(u, dt); continue; }   // another player's unit, or the host's unit on a guest's screen
     if (u.kind === 'man') { updateMan(u, dt); if (u.m.body) u.m.body.visible = (PL && PL.zoom) || camera.position.distanceToSquared(u.pos) < 650 * 650; } else updateVeh(u, dt);
     // dead soldiers fade out after a while so the battlefield does not fill up
     if (u.kind === 'man' && !u.alive && u.deadT > 90) removeUnit(u);
