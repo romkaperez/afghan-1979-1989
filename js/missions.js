@@ -553,7 +553,7 @@ function spawnPlayerBattle(L) {
     else { const z = base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }
     const arm = applyArm(u, L.arm && L.arm[L.veh]);
     if (u.S.seats && !(arm && arm.empty) && !MP.client) loadTroops(u, Math.min(u.S.seats, 8));
-    u.playerVeh = true; u.own = true; enterVeh(u); PL.camYaw = yaw; PL.camPitch = S.cls === 'plane' ? -0.1 : PL.camPitch;
+    u.playerVeh = true; u.own = true; PL.ownVeh = u; enterVeh(u); PL.camYaw = yaw; PL.camPitch = S.cls === 'plane' ? -0.1 : PL.camPitch;
   } else {
     const sp = frontSpawn(side), q = freeSpot(sp.x, sp.z, sp.r);
     let tgt = M.pts.find(p => p.owner !== side) || M.pts[0];
