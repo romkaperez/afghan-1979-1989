@@ -104,7 +104,7 @@ function playerKey(code) {
         if (PL.fiber) { PL.fiber.player = true; HUD.msg(tr('fiberGo')); }
       } else HUD.msg(tr('fiberNone'));
     }
-    if (code === 'KeyM' && PL.veh.S.arty) { PL.artyMap = !PL.artyMap; if (PL.artyMap && !PL.mapCur) PL.mapCur = { x: 320, y: 320 }; SND.click(); }
+    if (code === 'KeyM' && (PL.veh.S.arty || bomberOK(PL.veh))) { PL.artyMap = !PL.artyMap; if (PL.artyMap && !PL.mapCur) PL.mapCur = { x: 320, y: 320 }; SND.click(); }
     if (code === 'KeyY' && PL.veh.m.wings) { PL.wingMode = ((PL.wingMode || 0) + 1) % 3; HUD.msg(tr('wing' + PL.wingMode)); SND.click(); }
     if (code === 'KeyF' && isAir(PL.veh) && PL.flares > 0 && PL.flareCd <= 0) { PL.flares--; PL.flareCd = 2; PL.veh.flareT = 3; SND.whoosh(PL.veh.pos); }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
@@ -462,7 +462,8 @@ function updateInVeh(dt) {
   const plane = u.cls === 'plane';
   const fb = PL.fiber && PROJ.includes(PL.fiber) ? PL.fiber : null; if (!fb) PL.fiber = null;
   if (PL.artyVeh !== u) { PL.artyVeh = u; PL.artyTgt = null; PL.artyMap = false; }
-  if (PL.artyMap && (!u.S.arty || fb)) PL.artyMap = false;
+  if (PL.artyMap && (!(u.S.arty || bomberOK(u)) || fb)) PL.artyMap = false;
+  if (PL.bombTgt && !bomberOK(u)) PL.bombTgt = null;
   if (PL.artyMap) { PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0; }
   if (fb) { PL.fbYaw -= MOUSE.dx * SENS.v * 0.6; PL.fbPitch = clamp(PL.fbPitch - MOUSE.dy * SENS.v * 0.6, -1.3, 0.6); if (MOUSE.l && fb.t > 0.6) fb.t = 1e3; }
   else { PL.camYaw -= MOUSE.dx * SENS.v; PL.camPitch = clamp(PL.camPitch - MOUSE.dy * SENS.v, plane ? -1.45 : -1.2, plane ? 1.45 : 0.8); }
@@ -522,10 +523,37 @@ function updateInVeh(dt) {
   }
   PL.body.pos.copy(u.pos);
 }
+// bombers: the map sight. M opens the map, a click marks the target, the bombs fall by themselves over it
+const bomberOK = u => u && u.cls === 'plane' && u.ammoB > 0;
+function bombImpact(u, out = V3()) {
+  const v = _v1.copy(u.vel); out.copy(u.pos);
+  for (let i = 0; i < 300; i++) { v.y -= 9.8 * 0.1; out.addScaledVector(v, 0.1); if (out.y < heightAt(out.x, out.z)) break; }
+  out.y = heightAt(out.x, out.z); return out;
+}
+function bombMap(u) {   // true while the map holds the mouse
+  if (PL.artyMap) {
+    const click = MOUSE.l && !PL.artyHeld; PL.artyHeld = MOUSE.l;
+    if (click) { const sc = 640 / (WORLD.play * 2.1), x = (PL.mapCur.x - 320) / sc, z = (PL.mapCur.y - 320) / sc; PL.bombTgt = V3(x, heightAt(x, z), z); PL.artyMap = false; PL.gunHold = true; HUD.msg(tr('bombTgtSet')); SND.click(); }
+    if (MOUSE.r && !PL.artyRHeld) { PL.bombTgt = null; HUD.msg(tr('bombTgtOff')); } PL.artyRHeld = MOUSE.r;
+    return true;
+  }
+  if (PL.gunHold && !MOUSE.l) PL.gunHold = false;
+  PL.bombInfo = null;
+  if (PL.bombTgt && u.cls === 'plane') {
+    if (u.ammoB <= 0) { PL.bombTgt = null; return false; }
+    const imp = PL.bombImp = bombImpact(u, PL.bombImp || V3()), hv = Math.hypot(u.vel.x, u.vel.z) || 1, fx = u.vel.x / hv, fz = u.vel.z / hv;
+    const rx = PL.bombTgt.x - imp.x, rz = PL.bombTgt.z - imp.z, along = rx * fx + rz * fz, lat = Math.abs(rx * fz - rz * fx);
+    PL.bombInfo = { d: Math.hypot(PL.bombTgt.x - u.pos.x, PL.bombTgt.z - u.pos.z), along, lat, ok: lat < 120 };
+    const span = clamp(u.S.bombs > 2 ? hv * 0.25 * Math.min(u.ammoB, 12) : 60, 60, 700);
+    if (lat < 120 && along < span / 2 && along > -span / 2) { if (!PL.bombDrop) HUD.msg(tr('bombAway')); PL.bombDrop = true; airFire(u, 'bomb'); } else PL.bombDrop = false;
+  }
+  return false;
+}
 // the weapons an aircraft carries right now, in the order of keys 1-4
 const AIRW = ['rocket', 'bomb', 'agm', 'aam'];
 const airHas = (u, w) => w === 'rocket' ? u.ammoR > 0 : w === 'bomb' ? u.ammoB > 0 : w === 'agm' ? u.ammoG > 0 : u.ammoA > 0;
 function airWeapons(u, dt) {
+  if (bombMap(u)) return;
   const ap = vehAimPoint();
   if (!airHas(u, PL.sel || 'rocket')) PL.sel = AIRW.find(w => airHas(u, w)) || 'rocket';
   const fire = w => {
@@ -534,7 +562,7 @@ function airWeapons(u, dt) {
     else if (w === 'agm' && PL.agmCd <= 0 && u.ammoG > 0) { PL.agmCd = 1.2; airFire(u, 'agm', ap); }
     else if (w === 'aam' && PL.lockU && PL.lockT > 1 && PL.aamCd <= 0) { airFire(u, 'aam', null, PL.lockU); PL.aamCd = 1.5; PL.lockT = 0; }
   };
-  if (MOUSE.l && u.S.gun) airFire(u, 'gun', u.cls === 'plane' ? null : ap);
+  if (MOUSE.l && u.S.gun && !PL.gunHold) airFire(u, 'gun', u.cls === 'plane' ? null : ap);
   if (MOUSE.r) fire(PL.sel);
   if (KEY.KeyR) fire('rocket');
   if (KEY.Space && u.cls === 'plane') fire('bomb');
@@ -597,7 +625,7 @@ function flyPlane(u, dt) {
 // and where the bombs will fall
 function vehMarks() {
   const u = PL.veh, put = (id, p) => { const el = $(id); const s = p && toScreen(p); if (!s || s.off) { el.style.display = 'none'; return; } el.style.display = 'block'; el.style.left = s.x + 'px'; el.style.top = s.y + 'px'; };
-  if (!u || !u.alive) { for (const id of ['nose', 'lead', 'bsight', 'gunret']) $(id).style.display = 'none'; return; }
+  if (!u || !u.alive) { for (const id of ['nose', 'lead', 'bsight', 'gunret', 'btgt']) $(id).style.display = 'none'; return; }
   const air = isAir(u);
   put('nose', air ? V3().copy(u.pos).addScaledVector(V3(0, 0, -1).applyEuler(u.root.rotation), 600) : null);
   // lead: where to aim the guns at the nearest enemy aircraft in front
@@ -616,6 +644,8 @@ function vehMarks() {
     p.y = heightAt(p.x, p.z); bp = p;
   }
   put('bsight', bp);
+  put('btgt', air && PL.bombTgt ? PL.bombTgt : null);
+  if (PL.bombInfo) $('btgtT').textContent = (PL.bombInfo.d / 1000).toFixed(1) + ' км' + (PL.bombInfo.ok ? '' : ' · ' + tr('bombTurn'));
   put('gunret', !air && u.m.muz && u.cls !== 'static' ? muzzleWorld(u, V3()).addScaledVector(muzzleDir(u, V3()), 400) : null);
 }
 // ======================= PER FRAME =======================
