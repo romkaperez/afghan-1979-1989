@@ -567,13 +567,15 @@ function flyPlane(u, dt) {
   const heavy = !!u.S.high || !!u.S.transport, wep = KEY.ShiftLeft || KEY.ShiftRight;
   u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, 0.25, 1);
   const swK = u.m.wings ? u.sweep || 0 : -1;
-  const top = (swK < 0 ? 1 : lerp(0.86, 1.06, swK)) * (u.S.mach ? (110 + u.thr * 200) * (wep ? 1.38 : 1) : (heavy ? 60 + u.thr * 190 : 80 + u.thr * 160) * (wep ? 1.18 : 1));   // the interceptors pass Mach 1 on afterburner; swept wings are faster
+  // the real top speed of the type (S.vmax) on full throttle and afterburner; without the afterburner a jet fighter
+  // gets about 55% of it, a subsonic aircraft 90%; with the wings spread a swing-wing jet cannot reach it
+  const top = (swK < 0 ? 1 : lerp(0.8, 1, swK)) * (u.S.vmax || u.S.maxV) * (0.32 + 0.68 * u.thr) * (wep ? 1 : u.S.mach ? 0.55 : 0.9);
   u.speed = lerp(u.speed || 150, top, Math.min(1, dt * 0.4));
   const dir = V3(0, 0, -1).applyEuler(new THREE.Euler(aimP + 0.08, aimY, 0, 'YXZ'));
   const wy = Math.atan2(-dir.x, -dir.z), wp = Math.asin(clamp(dir.y, -1, 1));
-  const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, tr = (heavy ? 0.35 : 0.85) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK));   // spread wings turn harder
+  const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, trn = (u.S.ptr || (heavy ? 0.35 : 0.85)) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK));   // spread wings turn harder
   const roll = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0);
-  u.yaw += clamp(ey, -tr * dt, tr * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -tr * 0.85 * dt, tr * 0.85 * dt); u.pitch = clamp(u.pitch, -1.3, 1.3);
+  u.yaw += clamp(ey, -trn * dt, trn * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -trn * 0.85 * dt, trn * 0.85 * dt); u.pitch = clamp(u.pitch, -1.3, 1.3);
   u.roll = lerp(u.roll, clamp(-ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.pos.addScaledVector(u.vel, dt);

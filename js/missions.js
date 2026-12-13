@@ -548,7 +548,7 @@ function spawnPlayerBattle(L) {
   }
   if (L.veh && L.veh !== 'foot' && vehReady(L.veh)) {
     const S = VSPEC[L.veh]; let u;
-    if (S.cls === 'plane') { const x = base.x + bx * 500, z = base.z + bz * 500, hi = !!S.high; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: hi ? 1000 : 380 }); u.speed = hi ? 200 : 170; u.thr = 0.7; }
+    if (S.cls === 'plane') { const x = base.x + bx * 500, z = base.z + bz * 500, hi = !!S.high; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: hi ? 1000 : 380 }); u.speed = S.maxV * 0.6; u.thr = 0.7; }
     else if (S.cls === 'heli') { const x = base.x - bx * 60, z = base.z - bz * 60; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: 25 }); u.vel.set(0, 0, 0); }
     else { const z = base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }
     const arm = applyArm(u, L.arm && L.arm[L.veh]);
