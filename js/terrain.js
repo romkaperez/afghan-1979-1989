@@ -567,7 +567,6 @@ function buildMap(id) {
   MAP.bases = {};
   { const b = bases.sov; buildPost({ id: 'base_sov', x: b.x, z: b.z, r: 36 }, true); MAP.bases.sov = PLACES.base_sov; }
   { const b = bases.muj; buildCamp({ x: b.x, z: b.z }, 'base_muj'); MAP.bases.muj = PLACES.base_muj; }
-  buildCatapults(bases);
   // poplars along the river, and orchards in the green zone
   for (let z = -1700; z < 1700; z += 14 + srand() * 20) if (srand() < (def.dry ? 0.08 : 0.55)) TREES.push([riverX(z) + (srand() < 0.5 ? -1 : 1) * (9 + srand() * 6), z, 0]);
   if (def.orchards) {

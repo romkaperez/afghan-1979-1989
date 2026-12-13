@@ -65,6 +65,7 @@ function playerKey(code) {
   if (GAME.state !== 'play' || !PL.body || !PL.body.alive) return;
   if (PL.ride) { rideKey(code); return; }
   if (code === 'KeyE') { if (PL.veh) exitVeh(); else useNearest(); }
+  if (code === 'KeyJ' && PL.veh && isAir(PL.veh)) eject();
   if (PL.veh) {
     if (code === 'KeyV') PL.cam = PL.cam === 'tp' ? 'fp' : 'tp';
     if (code === 'KeyG' && !isAir(PL.veh) && PL.veh.S.fiber) {
@@ -167,6 +168,21 @@ function exitVeh() {
   if (u.voice) setVoice(u.voice, u.pos, 0.6, 0);
 }
 
+// the ejection seat: the pilot is shot up out of the cockpit, the canopy opens, the abandoned aircraft goes down
+function eject() {
+  const u = PL.veh; if (!u || !isAir(u) || !u.alive) return;
+  if (u.pos.y - heightAt(u.pos.x, u.pos.z) < 4) { exitVeh(); return; }
+  u.player = false; u.crew = false;
+  PL.veh = null; PL.body.inVeh = null; VIEW.root.visible = true; PL.fiber = null; $('fpv').style.display = 'none'; $('hud').classList.remove('fpv'); POST.mat.uniforms.mono.value = 0;
+  const up = V3(0, 1, 0).applyEuler(u.root.rotation);
+  PL.body.pos.copy(u.pos).addScaledVector(up, 3); PL.body.vel.set(u.vel.x * 0.25, 0, u.vel.z * 0.25);
+  PL.vy = 16 + up.y * 6; PL.onGround = false; PL.proneT = false; PL.chute = { t: 0, open: false, g: null };
+  PL.yaw = PL.camYaw; PL.pitch = 0;
+  SND.shot(PL.body.pos, 'big');
+  for (let i = 0; i < 14; i++) SMOKE.add(u.pos.x + rand(-1, 1), u.pos.y + rand(0, 3), u.pos.z + rand(-1, 1), rand(-2, 2), rand(-4, 2), rand(-2, 2), rand(1, 2.5), 0.8, 3, 0x9a948a, 0xd6d0c4, 0.7, 0, 1.4, -0.1);
+  kill(u, null, 'blast');   // nobody flies it now
+  HUD.msg(tr('ejected'));
+}
 // ======================= RIDING AS A TROOPER =======================
 // the AI drives; you sit in the troop compartment with the guys. E opens the rear doors, E again and you jump
 const RIDE_T = 30;
@@ -507,11 +523,6 @@ function flyHeli(u, dt) {
   airWeapons(u, dt);
 }
 function flyPlane(u, dt) {
-  if (u.cat) {   // on the catapult: J fires it, the mouse looks around
-    if (KEY.KeyJ && !u.cat.go) catGo(u);
-    if (catStep(u, dt)) { placeVeh(u, dt); engineSound(u, 1); return; }
-    PL.camPitch = Math.max(PL.camPitch, 0.18); PL.camYaw = u.yaw;
-  }
   // War Thunder style mouse aim: the aircraft flies itself towards where the camera looks; C holds the aim for a free look
   if (KEY.KeyC) { if (!PL.fl) PL.fl = { y: PL.camYaw, p: PL.camPitch }; }
   else if (PL.fl) { PL.camYaw = PL.fl.y; PL.camPitch = PL.fl.p; PL.fl = null; }
@@ -525,7 +536,6 @@ function flyPlane(u, dt) {
   const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, tr = heavy ? 0.35 : 0.85;
   const roll = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0);
   u.yaw += clamp(ey, -tr * dt, tr * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -tr * 0.85 * dt, tr * 0.85 * dt); u.pitch = clamp(u.pitch, -1.3, 1.3);
-  if (u.climbT > 0) { u.climbT -= dt; u.pitch = Math.max(u.pitch, 0.15); }   // just off the catapult: climb away first
   u.roll = lerp(u.roll, clamp(-ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.pos.addScaledVector(u.vel, dt);
