@@ -68,8 +68,9 @@ input[type=range]{width:300px}
 #pts .tk{padding:3px 10px;background:rgba(20,17,12,.55)}#pts .tk.own{color:#9fc8ef}#pts .tk.en{color:#f0a090}
 @keyframes blink{from{opacity:1}to{opacity:.35}}
 #scope{position:absolute;inset:0;display:none;background:radial-gradient(circle at center,transparent 0,transparent 33vh,#000 33.3vh)}
-#scope:before{content:'';position:absolute;left:50%;top:17vh;width:2px;height:66vh;margin-left:-1px;background:rgba(0,0,0,.85)}
-#scope:after{content:'';position:absolute;top:50%;left:calc(50% - 33vh);width:66vh;height:2px;margin-top:-1px;background:rgba(0,0,0,.85)}
+#scope svg{position:absolute;left:calc(50% - 33vh);top:17vh;width:66vh;height:66vh}
+#rdot{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#ff2a1a;box-shadow:0 0 6px 2px rgba(255,40,20,.7);display:none}
+#vox{position:absolute;left:24px;bottom:96px;font:600 15px sans-serif;color:#e8f0c8;text-shadow:0 1px 3px #000;display:none}
 #nose,#lead,#bsight,#gunret{position:absolute;display:none;transform:translate(-50%,-50%);pointer-events:none}
 #nose{width:26px;height:26px;border:2px solid rgba(240,235,215,.9);border-radius:50%}#nose:after{content:'';position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;background:#fff;border-radius:50%}
 #lead{width:16px;height:16px;border:2px solid #ff6a4a;transform:translate(-50%,-50%) rotate(45deg)}
@@ -96,7 +97,7 @@ input[type=range]{width:300px}
   <div id="radio"></div><div id="obj"></div><div id="feed"></div>
   <div id="cine"><div id="cineTxt"></div></div><div id="sub"></div><div id="warn"></div><div id="fpv"><div class="x"></div><div id="fpvT"></div></div><div id="prompt"></div><div id="msg"></div><div id="prog"><div id="progBar"></div></div>
   <canvas id="map" width="190" height="190"></canvas><canvas id="bigmap" width="640" height="640"></canvas>
-  <div id="pts"></div><div id="scope"></div><div id="nose"></div><div id="lead"></div><div id="bsight"></div><div id="gunret"></div>
+  <div id="pts"></div><div id="scope"></div><div id="rdot"></div><div id="vox"></div><div id="nose"></div><div id="lead"></div><div id="bsight"></div><div id="gunret"></div>
   <div id="hp"><span data-t="hp"></span><div id="hpBox"><div id="hpBar"></div></div></div>
   <div id="weap"></div>
 </div>
@@ -117,7 +118,7 @@ input[type=range]{width:300px}
   <div class="lcols">
     <div><label data-t="char"></label><div id="lChar" class="grid"></div></div>
     <div><label data-t="camo"></label><div id="lCamo" class="grid"></div><div id="lCamoInfo"></div></div>
-    <div><label data-t="wPri"></label><div id="lPri" class="grid"></div><label data-t="wSec"></label><div id="lSec" class="grid"></div></div>
+    <div><label data-t="wPri"></label><div id="lPri" class="grid"></div><label data-t="wSec"></label><div id="lSec" class="grid"></div><label data-t="sightL"></label><div id="lSight" class="grid"></div></div>
     <div><label data-t="vehSel"></label><div id="lVeh" class="grid"></div><label id="lRoleL" data-t="seat"></label><div id="lRole" class="grid"></div><label id="lArmL" data-t="arms"></label><div id="lArm" class="grid"></div></div>
   </div>
   <div class="row"><button id="lGo"></button><button id="lMenu"></button></div></div>

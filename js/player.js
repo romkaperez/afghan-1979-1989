@@ -18,6 +18,18 @@ const WSPEC = {
   m60: { side: 'muj', name: 'M60', cal: 'pkm', rate: 0.1, mag: 100, res: 300, hip: 0.045, aim: 0.006, kick: 0.013, fov: 48, rel: 5.5, auto: 1, view: 'm60', spd: 0.88, ai: 'pkm' },
   bur: { side: 'muj', name: '«Бур» (Ли-Энфилд)', cal: 'bur', rate: 1.1, mag: 10, res: 60, hip: 0.03, aim: 0.0008, kick: 0.06, fov: 36, rel: 3.5, auto: 0, view: 'bur', ai: 'bur' },
 };
+// sights for the rifle: fov when aiming (0 = the rifle's own), spread when aiming, a reticle
+const SIGHTS = {
+  iron: { fov: 0, k: 1, name: { sov: ['Штатный', 'Штатний'], muj: ['Штатный', 'Штатний'] } },
+  red: { fov: 46, k: 0.8, dot: 1, name: { sov: ['Коллиматор', 'Коліматор'], muj: ['Коллиматор Aimpoint', 'Коліматор Aimpoint'] } },
+  x4: { fov: 17, k: 0.5, scope: 'chev', name: { sov: ['ПСО-1 (4×)', 'ПСО-1 (4×)'], muj: ['Оптика 4×', 'Оптика 4×'] } },
+  x8: { fov: 8.5, k: 0.33, scope: 'cross', name: { sov: ['ПОС 8× (снайперский)', 'ПОС 8× (снайперський)'], muj: ['Leupold 8× (снайперский)', 'Leupold 8× (снайперський)'] } },
+};
+const sightName = (id, side) => SIGHTS[id].name[side][GAME.lang === 'uk' ? 1 : 0];
+const RETICLE = {
+  cross: '<svg viewBox="-100 -100 200 200"><g stroke="#000" fill="none"><path d="M-100 0H-8M8 0H100M0 -100V-8M0 8V100" stroke-width="0.8"/><path d="M-100 0H-55M55 0H100M0 55V100M0 -100V-55" stroke-width="4"/><circle r="0.9" fill="#c00" stroke="none"/></g></svg>',
+  chev: '<svg viewBox="-100 -100 200 200"><g stroke="#111" fill="none" stroke-width="1.1"><path d="M-5 7L0 0L5 7"/><path d="M-3.5 19L0 14L3.5 19M-3.5 29L0 24L3.5 29" stroke-width="0.9"/><path d="M-62 0H-14M14 0H62"/><path d="M-50 -3V3M-40 -3V3M-30 -3V3M-20 -3V3M20 -3V3M30 -3V3M40 -3V3M50 -3V3" stroke-width="0.8"/><path d="M-58 52Q-40 40 -14 46" stroke-width="0.9"/></g></svg>',
+};
 const priSpec = () => WSPEC[(PL.weapons.pri && PL.weapons.pri.id) || 'ak74'];
 // the name of whatever is in a weapon slot
 function wName(slot) {
@@ -33,8 +45,24 @@ function setupViewModels(side) {
   VIEW.pri = buildViewGun(side, priSpec().view, PL.camo ? camoMat(PL.camo) : null); VIEW.rpg = side === 'muj' ? buildViewCG() : buildViewRPG(); VIEW.stinger = buildViewStinger();
   VIEW.mine = new THREE.Group(); const mn = buildMine(side === 'muj' ? 'm15' : 'tm62'); mn.scale.setScalar(1.4); mn.rotation.x = 0.5; VIEW.mine.add(mn);
   VIEW.wire = new THREE.Group(); { const st = part(VIEW.wire, CYL(0.015, 0.02, 0.45, 5), smat(0x6b4a2c), 0, 0, 0); const g = new THREE.SphereGeometry(0.05, 8, 6); g.scale(1, 1.3, 1); part(VIEW.wire, g, smat(0x3f4a2e), 0, 0.25, 0); }
+  addSightModel(VIEW.pri.g, PL.sight);
   for (const k of ['pri', 'rpg', 'stinger']) { VIEW[k].g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } }); VIEW.root.add(VIEW[k].g); }
   VIEW.root.add(VIEW.mine, VIEW.wire);
+}
+// the sight on top of the rifle in your hands
+function addSightModel(g, id) {
+  const blk = smat(0x1b1c1e), m = new THREE.Group(); m.name = 'sight';
+  if (id === 'red') {   // an open ring you look through, the red dot is drawn on the screen
+    part(m, BOX(0.03, 0.012, 0.05), blk, 0, 0.055, -0.02);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.0035, 6, 20), blk); ring.position.set(0, 0.08, -0.03); m.add(ring);
+  } else if (id === 'x4' || id === 'x8') {
+    const L = id === 'x8' ? 0.3 : 0.2, r = id === 'x8' ? 0.024 : 0.02;
+    part(m, BOX(0.025, 0.03, 0.06), blk, 0, 0.055, -0.02);
+    part(m, CYL(r, r, L, 12), blk, 0, 0.083, -0.03, Math.PI / 2);
+    part(m, CYL(r * 1.35, r, 0.05, 12), blk, 0, 0.083, -0.03 - L / 2, Math.PI / 2);
+    part(m, CYL(r * 1.2, r, 0.04, 12), blk, 0, 0.083, -0.03 + L / 2, Math.PI / 2);
+  }
+  g.add(m);
 }
 // the weapons each side carries; a mission may add or remove some
 // the loadout chosen before the battle: a character, camouflage, a rifle and a second weapon
@@ -44,7 +72,7 @@ function giveLoadout(L) {
   if (L.sec === 'rpg') PL.weapons.rpg = { mag: 1, res: L.char === 'at' ? 5 : 3 };
   if (L.sec === 'stinger') PL.weapons.stinger = { mag: 1, res: 2 };
   if (L.sec === 'mines') { PL.weapons.tm62 = { mag: 3, res: 0 }; PL.weapons.wire = { mag: 3, res: 0 }; }
-  PL.w = 'pri';
+  PL.w = 'pri'; PL.sight = SIGHTS[L.sight] ? L.sight : 'iron';
 }
 const WSLOT = ['pri', 'rpg', 'stinger', 'tm62', 'wire'];
 function spawnPlayer(side, x, z, yaw, L = null) {
@@ -64,7 +92,7 @@ function spawnPlayer(side, x, z, yaw, L = null) {
 function playerKey(code) {
   if (GAME.state !== 'play' || !PL.body || !PL.body.alive) return;
   if (PL.ride) { rideKey(code); return; }
-  if (code === 'KeyE') { if (PL.veh) exitVeh(); else useNearest(); }
+  if (code === 'KeyE') { if (PL.veh) exitVeh(); else if (nearestUse()) useNearest(); else PL.eLean = true; }   // E with nothing to use: lean right
   if (code === 'KeyJ' && PL.veh && isAir(PL.veh)) eject();
   if (PL.veh) {
     if (code === 'KeyV') PL.cam = PL.cam === 'tp' ? 'fp' : 'tp';
@@ -289,7 +317,8 @@ function updateRide(dt) {
 // ======================= ON FOOT =======================
 function updateOnFoot(dt, seat = null) {
   const B = PL.body;
-  PL.yaw -= MOUSE.dx * SENS.v * (PL.zoom ? 0.55 : 1); PL.pitch = clamp(PL.pitch - MOUSE.dy * SENS.v * (PL.zoom ? 0.55 : 1), -1.45, 1.45);
+  const zs = PL.zoom ? Math.min(0.55, camera.fov / 70) : 1;   // finer with a stronger sight
+  PL.yaw -= MOUSE.dx * SENS.v * zs; PL.pitch = clamp(PL.pitch - MOUSE.dy * SENS.v * zs, -1.45, 1.45);
   if ((KEY.ShiftLeft || KEY.ShiftRight || KEY.Space) && PL.proneT) PL.proneT = false;   // running or jumping gets you up
   const prone = PL.proneT, crouch = KEY.ControlLeft || KEY.ControlRight || PL.crouchT || prone || !!seat;
   const ix = (KEY.KeyD ? 1 : 0) - (KEY.KeyA ? 1 : 0), iz = (KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0);
@@ -334,8 +363,8 @@ function updateOnFoot(dt, seat = null) {
   if (PL.bandT > 0) { PL.bandT -= dt; if (PL.bandT <= 0) { PL.bandage--; B.hp = Math.min(B.maxHp || 100, B.hp + 45); HUD.msg(tr('bandaged')); } }
   PL.zoom = MOUSE.r && PL.reloadT <= 0 && !sprint && PL.bandT <= 0 && (PL.w === 'pri' || PL.w === 'rpg' || PL.w === 'stinger');
   const W = PL.weapons[PL.w], busy = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint || PL.useT > 0;
-  const SP = priSpec(), isPri = PL.w === 'pri';
-  const baseSpread = isPri ? (PL.zoom ? SP.aim : SP.hip) : PL.zoom ? 0.0035 : 0.022, mvSpread = moving * (isPri && SP.scope && PL.zoom ? 0.02 : 0.006) + (PL.onGround ? 0 : 0.05);
+  const SP = priSpec(), isPri = PL.w === 'pri', SG = SIGHTS[PL.sight] || SIGHTS.iron, scopeOn = SG.scope || PL.sight === 'iron' && SP.scope;
+  const baseSpread = isPri ? (PL.zoom ? SP.aim * SG.k : SP.hip) : PL.zoom ? 0.0035 : 0.022, mvSpread = moving * (isPri && scopeOn && PL.zoom ? 0.02 : 0.006) + (PL.onGround ? 0 : 0.05);
   // how far away the enemy notices you: camouflage that fits the ground, crouching, standing still; a shot gives you away
   PL.lastShot = (PL.lastShot || 9) + dt;
   { let v = 1 - 0.6 * camoMatch(PL.camo, MAP.biome); if (PL.ghillie) v *= PL.grassSuit ? 0.6 : 0.75; if (prone) v *= 0.45; else if (crouch) v *= 0.65; if (sprint) v *= 1.25; if (moving < 0.3) v *= 0.8;
@@ -355,7 +384,7 @@ function updateOnFoot(dt, seat = null) {
   }
   PL.lHeld = MOUSE.l;
   // a sniper's scope breathes a little
-  if (isPri && SP.scope && PL.zoom) { PL.yaw += Math.sin(GAME.t * 1.3) * 0.00012; PL.pitch += Math.cos(GAME.t * 1.7) * 0.0001; }
+  if (isPri && scopeOn && PL.zoom) { const b = PL.sight === 'x8' ? 1.8 : 1; PL.yaw += Math.sin(GAME.t * 1.3) * 0.00012 * b; PL.pitch += Math.cos(GAME.t * 1.7) * 0.0001 * b; }
   if (PL.w === 'rpg' && MOUSE.l && !busy && PL.fireT <= 0) {
     if (W.mag > 0) {
       W.mag--; PL.fireT = 0.6; PL.lastShot = 0;
@@ -396,12 +425,19 @@ function updateOnFoot(dt, seat = null) {
   }
   // the camera
   const bobY = Math.sin(PL.bob * 2) * 0.035 * Math.min(1, moving / 3), bobX = Math.cos(PL.bob) * 0.025 * Math.min(1, moving / 3);
-  if (seat) camera.position.copy(seat); else camera.position.set(B.pos.x + rx * bobX, B.pos.y + PL.eyeH + bobY, B.pos.z + rz * bobX);
-  camera.rotation.set(PL.pitch, PL.yaw, 0);
-  const fov = PL.zoom ? (isPri ? SP.fov : 40) : 72; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 12)); camera.updateProjectionMatrix(); }
+  // leaning round a corner (Q left, E right): the head moves sideways and tilts, a wall stops it
+  if (!KEY.KeyE) PL.eLean = false;
+  const leanW = seat || sprint || prone || PL.ride ? 0 : (KEY.KeyQ ? -1 : 0) + (KEY.KeyE && PL.eLean ? 1 : 0);
+  let leanMax = 0.42; if (leanW) { const eye = V3(B.pos.x, B.pos.y + PL.eyeH, B.pos.z), side = V3(rx * leanW, 0, rz * leanW), w = rayBld(eye, side, 0.7); if (w) leanMax = Math.max(0, w.t - 0.25); }
+  PL.lean = lerp(PL.lean || 0, leanW * leanMax, Math.min(1, dt * 9)); PL.leanRoll = -PL.lean * 0.42;
+  if (seat) camera.position.copy(seat); else camera.position.set(B.pos.x + rx * (bobX + PL.lean), B.pos.y + PL.eyeH + bobY - Math.abs(PL.lean) * 0.12, B.pos.z + rz * (bobX + PL.lean));
+  camera.rotation.set(PL.pitch, PL.yaw, PL.leanRoll);
+  const fov = PL.zoom ? (isPri ? SG.fov || SP.fov : 40) : 72; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 12)); camera.updateProjectionMatrix(); }
   // the weapon in the hands: sway, recoil, aiming down the sight, lowered while sprinting or reloading
   PL.recoil = Math.max(0, PL.recoil - dt * 9);
-  const scoped = isPri && SP.scope && PL.zoom && camera.fov < 30; $('scope').style.display = scoped ? 'block' : 'none';
+  const scoped = isPri && scopeOn && PL.zoom && camera.fov < 30; $('scope').style.display = scoped ? 'block' : 'none';
+  if (scoped) { const rk = SG.scope || 'chev'; if ($('scope').dataset.k !== rk) { $('scope').dataset.k = rk; $('scope').innerHTML = RETICLE[rk]; } }
+  $('rdot').style.display = isPri && SG.dot && PL.zoom && camera.fov < 56 && PL.reloadT <= 0 ? 'block' : 'none';
   for (const k of ['pri', 'rpg', 'stinger']) VIEW[k].g.visible = PL.w === k && !scoped;
   VIEW.mine.visible = PL.w === 'tm62'; VIEW.wire.visible = PL.w === 'wire';
   const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : VIEW.wire);
@@ -425,7 +461,7 @@ function updateInVeh(dt) {
   const fb = PL.fiber && PROJ.includes(PL.fiber) ? PL.fiber : null; if (!fb) PL.fiber = null;
   if (fb) { PL.fbYaw -= MOUSE.dx * SENS.v * 0.6; PL.fbPitch = clamp(PL.fbPitch - MOUSE.dy * SENS.v * 0.6, -1.3, 0.6); if (MOUSE.l && fb.t > 0.6) fb.t = 1e3; }
   else { PL.camYaw -= MOUSE.dx * SENS.v; PL.camPitch = clamp(PL.camPitch - MOUSE.dy * SENS.v, plane ? -1.45 : -1.2, plane ? 1.45 : 0.8); }
-  PL.vis = 1; $('scope').style.display = 'none';
+  PL.vis = 1; $('scope').style.display = 'none'; $('rdot').style.display = 'none';
   PL.flareCd -= dt; PL.aamCd = (PL.aamCd || 0) - dt; PL.agmCd = (PL.agmCd || 0) - dt;
   if (u.cls === 'heli') flyHeli(u, dt);
   else if (plane) flyPlane(u, dt);
@@ -579,7 +615,7 @@ function updatePlayer(dt) {
   if (!PL.body.alive) { if (PL.ride || PL.chute) ridePurge(); camera.position.y = lerp(camera.position.y, PL.body.pos.y + 0.3, Math.min(1, dt * 3)); camera.rotation.z = lerp(camera.rotation.z, 1.2, dt * 2); return; }
   if (PL.ride) updateRide(dt); else if (PL.veh) updateInVeh(dt); else updateOnFoot(dt);
   // shake
-  if (CAM.shake > 0) { const s = CAM.shake * 0.04; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.rotation.z = rand(-s, s) * 0.5; CAM.shake = Math.max(0, CAM.shake - dt * 2.5); } else camera.rotation.z = 0;
+  if (CAM.shake > 0) { const s = CAM.shake * 0.04; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.rotation.z = rand(-s, s) * 0.5; CAM.shake = Math.max(0, CAM.shake - dt * 2.5); } else camera.rotation.z = PL.veh || PL.ride ? 0 : PL.leanRoll || 0;
   PL.hurtT = Math.max(0, PL.hurtT - dt);
   MOUSE.dx = MOUSE.dy = 0;
 }

@@ -20,6 +20,7 @@ function loadPeerJS() {
 function netStatus(h) { $('nStat').innerHTML = h; }
 function netCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
 function netReset() {
+  voiceStop();
   try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
   NET.peer = null; NET.conns = []; NET.host = null; NET.ready = false; MP.on = MP.host = MP.client = false;
   NET.map.clear(); NET.av.clear(); NET.rp.clear(); NET.ev.length = NET.rel.length = NET.direct.length = NET.newP.length = 0;
@@ -31,6 +32,7 @@ async function netHost(retry = 0) {
   try { await loadPeerJS(); } catch (e) { netStatus(tr('netErr') + ' PeerJS'); return; }
   NET.code = netCode();
   const peer = NET.peer = new Peer(PEER_PREFIX + NET.code);
+  peer.on('call', voiceAnswer);
   peer.on('open', () => {
     MP.on = MP.host = true; MP.client = false;
     netStatus(tr('netCode') + ' <b class="code">' + NET.code + '</b><br>' + tr('netHostHint')); $('nSides').style.display = 'flex';
@@ -42,9 +44,10 @@ async function netHost(retry = 0) {
   });
   peer.on('error', e => { if (e.type === 'unavailable-id' && retry < 3) netHost(retry + 1); else netStatus(tr('netErr') + ' ' + (e.type || e)); });
 }
+function netPeers() { const ids = [NET.peer.id, ...NET.conns.filter(c => c.open).map(c => c.peer)]; for (const c of NET.conns) if (c.open) try { c.send({ k: 'peers', ids }); } catch (e) {} }
 function netWelcome(c) { c.known = new Set(); try { c.send({ k: 'w', b: MISSION.def.id }); } catch (e) {} }
 function netDrop(c) {
-  const i = NET.conns.indexOf(c); if (i < 0) return; NET.conns.splice(i, 1);
+  const i = NET.conns.indexOf(c); if (i < 0) return; NET.conns.splice(i, 1); netPeers(); voiceDrop(c.peer);
   for (const [key, a] of [...NET.av]) if (a.owner === c.peer) { netFreeAvatar(a); NET.av.delete(key); }
   if (GAME.state === 'play') HUD.radio(tr('netLeft'));
 }
@@ -53,7 +56,8 @@ function netFreeAvatar(a) {
   delete a.remote; a.ai = a.kind === 'man' ? { mode: 'hold', t: 0, cool: 1, burst: 0, react: 0, rpgT: 0 } : { t: 0 };   // the body or the wreck stays and fades like any other
 }
 function netHostData(c, d) {
-  if (d.k === 'hi') { c.side = d.side === 'muj' ? 'muj' : 'sov'; if (NET.ready && MISSION) netWelcome(c); if (GAME.state === 'play') HUD.radio(tr('netJoined')); }
+  if (d.k === 'hi') { c.side = d.side === 'muj' ? 'muj' : 'sov'; if (NET.ready && MISSION) netWelcome(c); if (GAME.state === 'play') HUD.radio(tr('netJoined')); netPeers(); voiceCallAll(); }
+  else if (d.k === 'ptt') { voicePtt(d); for (const o of NET.conns) if (o !== c && o.open) try { o.send(d); } catch (e) {} }
   else if (d.k === 'st') netGuestState(c, d.u);
   else if (d.k === 'e') netEvents(d.e, c);
 }
@@ -86,6 +90,7 @@ async function netJoin(side) {
   netReset(); NET.side = side; netStatus(tr('netConnecting'));
   try { await loadPeerJS(); } catch (e) { netStatus(tr('netErr') + ' PeerJS'); return; }
   const peer = NET.peer = new Peer();
+  peer.on('call', voiceAnswer);
   peer.on('open', id => {
     NET.myId = id;
     const c = peer.connect(PEER_PREFIX + code, { reliable: true });
@@ -106,6 +111,8 @@ function netGuestData(d) {
     clearWorld(); MISSION = null; GAME.state = 'wait'; openLoadout(false);
   } else if (d.k === 's') { for (const m of d.n) NET.metaQ.push(m); NET.snap = d; }   // the unit descriptions come once: keep every one
   else if (d.k === 'e') netEvents(d.e, null);
+  else if (d.k === 'peers') { NET.peerIds = d.ids; voiceCallAll(); }
+  else if (d.k === 'ptt') voicePtt(d);
 }
 
 // ---- mission start ----
@@ -114,7 +121,7 @@ startMission = function (def, side, L) {
   NET.ready = false; NET.map.clear(); NET.av.clear(); NET.rp.clear(); NET.snap = null;
   _startMission(def, side, L);
   if (!MP.on) return;
-  NET.ready = true;
+  NET.ready = true; voiceMic();   // ask for the microphone now, not in the middle of a fight
   if (MP.host) for (const c of NET.conns) if (c.side) netWelcome(c);
 };
 
@@ -316,6 +323,7 @@ for (const [name, idx] of [['callAirstrike', 0], ['callBombers', 1], ['callMorta
 
 // ---- every frame ----
 function netTick(dt) {
+  voiceTick(dt);
   if (!netLive()) return;
   if (MP.client && NET.snap) { const s = NET.snap; NET.snap = null; netApply(s); }
   if (MP.host && (NET.byIdT = (NET.byIdT || 0) - dt) <= 0) { NET.byIdT = 0.2; NET.byId = new Map(UNITS.map(u => [u.id, u])); }
@@ -345,6 +353,79 @@ function netTick(dt) {
   }
   if (MP.host && (NET.snapT -= dt) <= 0) { NET.snapT = 0.1; netSnapshot(); }
   if (MP.client && (NET.stT -= dt) <= 0) { NET.stT = 0.066; netOwnState(); }
+}
+
+// ======================= VOICE: A FIELD RADIO =======================
+// Hold K to talk. Every player calls every other one with his microphone; the voice that comes in goes through
+// a narrow band, a little distortion and a hiss, with a squelch click at the start and the end. Only your own side hears you.
+const VOICE = { stream: null, asking: false, talk: false, calls: new Map(), rx: new Map(), sides: new Map(), noise: null };
+const voicePeers = () => MP.host ? NET.conns.filter(c => c.open).map(c => c.peer) : (NET.peerIds || []).filter(id => id && id !== NET.myId);
+async function voiceMic() {
+  if (VOICE.stream || VOICE.asking) return; VOICE.asking = true;
+  try {
+    VOICE.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    for (const t of VOICE.stream.getAudioTracks()) t.enabled = VOICE.talk;
+  } catch (e) { HUD.msg(tr('micNo')); }
+  VOICE.asking = false; voiceCallAll();
+}
+function voiceCallAll() {
+  if (!VOICE.stream || !NET.peer || !MP.on) return;
+  for (const id of voicePeers()) {
+    if (VOICE.calls.has(id)) continue;
+    const call = NET.peer.call(id, VOICE.stream); if (!call) continue;
+    VOICE.calls.set(id, call); const off = () => { if (VOICE.calls.get(id) === call) VOICE.calls.delete(id); };
+    call.on('close', off); call.on('error', off);
+  }
+}
+function voiceDrop(id) { const c = VOICE.calls.get(id); if (c) { try { c.close(); } catch (e) {} VOICE.calls.delete(id); } voiceRxEnd(id); }
+function voiceStop() {
+  for (const id of [...VOICE.calls.keys()]) voiceDrop(id);
+  for (const id of [...VOICE.rx.keys()]) voiceRxEnd(id);
+  if (VOICE.stream) for (const t of VOICE.stream.getTracks()) t.stop();
+  VOICE.stream = null; VOICE.talk = false; const v = $('vox'); if (v) v.style.display = 'none';
+}
+// a call from another player: listen only, our own voice goes out on our own call to him
+function voiceAnswer(call) { call.answer(); call.on('stream', s => voiceRx(call.peer, s)); call.on('close', () => voiceRxEnd(call.peer)); }
+function voiceRx(id, stream) {
+  if (!AU.ctx) initAudio();
+  const C = AU.ctx; voiceRxEnd(id);
+  const el = new Audio(); el.srcObject = stream; el.muted = true; el.play().catch(() => {});   // Chrome plays a remote stream through Web Audio only while an element holds it
+  const src = C.createMediaStreamSource(stream);
+  const hp = C.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 480;
+  const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2700;
+  const pk = C.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1600; pk.Q.value = 1.1; pk.gain.value = 9;
+  const ws = C.createWaveShaper(), curve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; curve[i] = Math.tanh(x * 6) * 0.8; } ws.curve = curve;
+  const comp = C.createDynamicsCompressor(); comp.threshold.value = -28; comp.ratio.value = 8;
+  const gate = C.createGain(); gate.gain.value = 0;
+  src.connect(hp); hp.connect(lp); lp.connect(pk); pk.connect(ws); ws.connect(comp); comp.connect(gate); gate.connect(AU.out || C.destination);
+  // the hiss of the band under the voice
+  if (!VOICE.noise) { const b = C.createBuffer(1, C.sampleRate * 2, C.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; VOICE.noise = b; }
+  const ns = C.createBufferSource(); ns.buffer = VOICE.noise; ns.loop = true;
+  const nb = C.createBiquadFilter(); nb.type = 'bandpass'; nb.frequency.value = 2300; nb.Q.value = 0.7;
+  const ng = C.createGain(); ng.gain.value = 0.05; ns.connect(nb); nb.connect(ng); ng.connect(gate); ns.start();
+  VOICE.rx.set(id, { el, src, gate, ns, on: false });
+}
+function voiceRxEnd(id) { const r = VOICE.rx.get(id); if (!r) return; try { r.ns.stop(); r.gate.disconnect(); r.src.disconnect(); } catch (e) {} r.el.srcObject = null; VOICE.rx.delete(id); }
+function squelch(open) { if (!AU.ctx) return; const t = anow(); burst(AU.out, t, 'bandpass', open ? 2600 : 1900, 0.9, open ? 0.07 : 0.16, 0.22); SND.beep(open ? 1250 : 900, 0.03); }
+// someone pressed or let go of the talk button
+function voicePtt(d) {
+  VOICE.sides.set(d.id, d.side);
+  const ally = d.side === PL.side, r = VOICE.rx.get(d.id);
+  if (r) { r.on = d.on && ally; r.gate.gain.setTargetAtTime(r.on ? 1.6 : 0, anow(), 0.02); }
+  if (ally && GAME.state === 'play') squelch(d.on);
+}
+function voiceTick() {
+  const want = !!KEY.KeyK && MP.on && GAME.state === 'play' && !!PL.body;
+  if (want !== VOICE.talk) {
+    VOICE.talk = want;
+    if (want && !VOICE.stream) voiceMic();
+    if (VOICE.stream) for (const t of VOICE.stream.getAudioTracks()) t.enabled = want;
+    const msg = { k: 'ptt', id: NET.peer ? NET.peer.id : '', on: want, side: PL.side };
+    if (MP.host) { for (const c of NET.conns) if (c.open) try { c.send(msg); } catch (e) {} } else if (NET.host) try { NET.host.send(msg); } catch (e) {}
+    squelch(want);
+  }
+  const anyIn = [...VOICE.rx.values()].some(r => r.on), v = $('vox');
+  if (v) { const t = VOICE.talk ? tr('voxMe') : anyIn ? tr('voxAlly') : ''; v.textContent = t; v.style.display = t ? 'block' : 'none'; }
 }
 
 // ---- the menu ----
