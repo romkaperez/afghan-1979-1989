@@ -408,7 +408,8 @@ function frame(now) {
   const netRun = MP.on && GAME.state === 'pause';
   if (GAME.state === 'play' || GAME.state === 'end' || netRun) {
     GAME.t += dt;
-    updatePlayer(dt); updateUnits(dt); updateProjectiles(dt); updateFx(dt); updateSonic(dt);
+    try { updatePlayer(dt); } catch (e) { console.error(e); }   // one bad frame of the player must not stop the battle
+    updateUnits(dt); updateProjectiles(dt); updateFx(dt); updateSonic(dt);
     if (GAME.state === 'play' || netRun) updateMission(dt);
     if (GAME.state === 'play') HUD.update(dt);
   } else if (GAME.state === 'respawn') {
