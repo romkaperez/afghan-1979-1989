@@ -104,7 +104,8 @@ function playerKey(code) {
         if (PL.fiber) { PL.fiber.player = true; HUD.msg(tr('fiberGo')); }
       } else HUD.msg(tr('fiberNone'));
     }
-    if (code === 'KeyM' && PL.veh.S.arty) { PL.artyMap = !PL.artyMap; if (PL.artyMap && !PL.mapCur) PL.mapCur = { x: 320, y: 320 }; SND.click(); }
+    if (code === 'KeyM' && PL.veh.S.arty) { PL.artyMap = !PL.artyMap; PL.callMap = null; if (PL.artyMap && !PL.mapCur) PL.mapCur = { x: 320, y: 320 }; SND.click(); }
+    if (code === 'KeyN' || code === 'KeyB') { const m = code === 'KeyN' ? 'bomb' : 'air'; PL.callMap = PL.callMap === m ? null : m; PL.artyMap = false; if (!PL.mapCur) PL.mapCur = { x: 320, y: 320 }; if (PL.callMap) { const s = 640 / (WORLD.play * 2.1); PL.mapCur = { x: clamp(320 + PL.veh.pos.x * s, 0, 640), y: clamp(320 + PL.veh.pos.z * s, 0, 640) }; } SND.click(); }
     if (code === 'KeyY' && PL.veh.m.wings) { PL.wingMode = ((PL.wingMode || 0) + 1) % 3; HUD.msg(tr('wing' + PL.wingMode)); SND.click(); }
     if (code === 'KeyF' && isAir(PL.veh) && PL.flares > 0 && PL.flareCd <= 0) { PL.flares--; PL.flareCd = 2; PL.veh.flareT = 3; SND.whoosh(PL.veh.pos); }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
@@ -136,12 +137,13 @@ function throwGrenade() {
   launch('grenade', V3().copy(camera.position).addScaledVector(d, 0.5), d.multiplyScalar(17), PL.body);
   HUD.msg(tr('grenadeOut'));
 }
-function callAir() {
+function callAir(mp) {
   if (!PL.airOK) { HUD.msg(tr('noAir')); return; }
   if (PL.airT > 0) { HUD.msg(tr('airWait') + Math.ceil(PL.airT) + ' с'); return; }
-  const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 1800, PL.body);
+  let p = mp;
+  if (!p) { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 1800, PL.body);
   if (!r) { HUD.msg(tr('airNoPoint')); return; }
-  const p = V3().copy(camera.position).addScaledVector(d, r.t);
+  p = V3().copy(camera.position).addScaledVector(d, r.t); }
   const muj = PL.char && PL.char.fastSupport, fast = muj;
   PL.airT = (muj ? 70 : 100) * (fast ? 0.5 : 1); HUD.msg(tr(muj ? 'mortCalled' : PL.side === 'muj' ? 'airCalledM' : 'airCalled'));
   // a red smoke marks the point for the pilots
@@ -150,12 +152,13 @@ function callAir() {
   setTimeout(() => { if (GAME.state === 'play' || GAME.state === 'pause') { callAirstrike(p, PL.side); HUD.radio(tr(PL.side === 'muj' ? 'airInM' : 'airIn')); } }, 4000);
 }
 // heavy bombers: one carpet strike per mission, 30 seconds to get away from the point
-function callBomb() {
+function callBomb(mp) {
   if (MISSION && MISSION.bombCd > MISSION.t) { HUD.msg(tr('airWait') + Math.ceil(MISSION.bombCd - MISSION.t) + ' с'); return; }
-  const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 2500, PL.body);
+  let p = mp;
+  if (!p) { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 2500, PL.body);
   if (!r) { HUD.msg(tr('airNoPoint')); return; }
-  const p = V3().copy(camera.position).addScaledVector(d, r.t);
-  if (p.distanceTo(PL.body.pos) < 150) { HUD.msg(tr('bombClose')); return; }
+  p = V3().copy(camera.position).addScaledVector(d, r.t); }
+  if (p.distanceTo(PL.veh ? PL.veh.pos : PL.body.pos) < 150) { HUD.msg(tr('bombClose')); return; }
   const muj = PL.char && PL.char.fastSupport, fast = muj;
   if (MISSION) MISSION.bombCd = MISSION.t + (muj ? 120 : 150) * (fast ? 0.5 : 1); HUD.radio(tr(muj ? 'rocketsCalled' : PL.side === 'muj' ? 'bombCalledM' : 'bombCalled'));
   PL.smoke = { p, t: 40 };
@@ -461,8 +464,15 @@ function updateInVeh(dt) {
   }
   const plane = u.cls === 'plane';
   const fb = PL.fiber && PROJ.includes(PL.fiber) ? PL.fiber : null; if (!fb) PL.fiber = null;
-  if (PL.artyVeh !== u) { PL.artyVeh = u; PL.artyTgt = null; PL.artyMap = false; }
+  if (PL.artyVeh !== u) { PL.artyVeh = u; PL.artyTgt = null; PL.artyMap = false; PL.callMap = null; }
   if (PL.artyMap && (!u.S.arty || fb)) PL.artyMap = false;
+  if (PL.callMap && fb) PL.callMap = null;
+  if (PL.callMap) {
+    PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0;
+    if (MOUSE.l) { const sc = 640 / (WORLD.play * 2.1), x = (PL.mapCur.x - 320) / sc, z = (PL.mapCur.y - 320) / sc, p = V3(x, heightAt(x, z), z), m = PL.callMap; PL.callMap = null; if (m === 'bomb') callBomb(p); else callAir(p); }
+    if (MOUSE.r) PL.callMap = null;
+    MOUSE.l = MOUSE.r = false;
+  }
   if (PL.artyMap) { PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0; }
   if (fb) { PL.fbYaw -= MOUSE.dx * SENS.v * 0.6; PL.fbPitch = clamp(PL.fbPitch - MOUSE.dy * SENS.v * 0.6, -1.3, 0.6); if (MOUSE.l && fb.t > 0.6) fb.t = 1e3; }
   else { PL.camYaw -= MOUSE.dx * SENS.v; PL.camPitch = clamp(PL.camPitch - MOUSE.dy * SENS.v, plane ? -1.45 : -1.2, plane ? 1.45 : 0.8); }
