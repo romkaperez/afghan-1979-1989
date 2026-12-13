@@ -218,6 +218,28 @@ function avoidHeading(u, want, d, dt) {
   }
   return want + A.avO;
 }
+function artyAI(u, dt) {
+  const A = u.ai, S = u.S.arty; if (!u.crew) return;
+  if ((A.at = (A.at || rand(3, 8)) - dt) > 0) return; A.at = rand(1.5, 3);
+  if (u.reload > 0 || u.salvo > 0) return;
+  // a target that our own soldiers have in sight: an enemy on the ground near one of ours
+  const cands = UNITS.filter(t => t.alive && enemyOf(u, t) && !isAir(t) && !t.inVeh && !(t.kind === 'veh' && !t.crew && !t.player));
+  let best = null, bs = -1;
+  for (const t of cands) {
+    const d = Math.hypot(t.pos.x - u.pos.x, t.pos.z - u.pos.z); if (d < 200 || d > S.range) continue;
+    let spotted = false, crowd = 0;
+    for (const f of UNITS) if (f.alive && f.side === u.side && !isAir(f) && f.pos.distanceToSquared(t.pos) < 450 * 450) { spotted = true; break; }
+    if (!spotted) continue;
+    for (const o of cands) if (o.pos.distanceToSquared(t.pos) < 40 * 40) crowd += o.kind === 'veh' ? 3 : 1;
+    if (crowd > bs) { bs = crowd; best = t; }
+  }
+  if (!best) return;
+  const d = Math.hypot(best.pos.x - u.pos.x, best.pos.z - u.pos.z);
+  const tgt = V3(best.pos.x + rand(-1, 1) * S.spread * 0.5, 0, best.pos.z + rand(-1, 1) * S.spread * 0.5);
+  if (u.m.turret) u.m.turret.rotation.y = wrapA(Math.atan2(-(tgt.x - u.pos.x), -(tgt.z - u.pos.z)) - u.yaw);
+  if (u.m.gun) u.m.gun.rotation.x = artyElev(u, d);
+  if (artyFire(u, tgt)) u.reload *= rand(1, 1.5) / DIFF.acc;
+}
 function updateVeh(u, dt) {
   u.reload -= dt; u.mgT -= dt; u.flareT = Math.max(0, (u.flareT || 0) - dt);
   if (u.popT !== undefined && u.popT < 4) {   // a tank's turret thrown off by its own ammunition
@@ -226,7 +248,9 @@ function updateVeh(u, dt) {
   }
   if (isAir(u)) { updateAir(u, dt); return; }
   if (!u.alive) return;
+  if (u.S.arty) artyStep(u, dt);
   if (u.player) return;   // the player's vehicle is driven in player.js
+  if (u.S.arty) { artyAI(u, dt); if (u.cls !== 'static') { driveVeh(u, 0, 0, dt); engineSound(u, 0.1); } return; }
   if (u.cls !== 'static') {
     const A = u.ai;
     if (A.path && A.go) {

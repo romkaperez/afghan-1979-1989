@@ -34,6 +34,10 @@ const VSPEC = {
   jeep: { cls: 'car', arm: 0, hp: 100, build: buildJeep, maxV: 24, acc: 6, turn: 0.95 },
   m2: { cls: 'static', arm: 0, hp: 160, build: buildM2, gun: 'hmg', tr: 2.5 },
   vulcan: { cls: 'static', arm: 0, hp: 240, build: buildVulcan, gun: 'zu', tr: 2.4, aa: true },
+  grad: { cls: 'truck', arm: 0, hp: 220, build: buildGrad, gun: 'arty', arty: { p: 'r122', n: 40, rate: 0.13, reload: 40, range: 3600, spread: 40, tof: 260 }, maxV: 15, acc: 3, turn: 0.5, tr: 0.8 },
+  mlrs: { cls: 'ifv', arm: 1, hp: 420, build: buildMLRS, gun: 'arty', arty: { p: 'r227', n: 12, rate: 0.45, reload: 45, range: 4000, spread: 30, tof: 300 }, maxV: 14, acc: 3.5, turn: 0.6, tr: 0.7 },
+  podnos: { cls: 'static', arm: 0, hp: 90, build: () => buildMortar(false), gun: 'arty', arty: { p: 'mortar', n: 1, rate: 0, reload: 2.6, range: 2000, spread: 12, high: 1 }, tr: 1.5 },
+  m29: { cls: 'static', arm: 0, hp: 90, build: () => buildMortar(true), gun: 'arty', arty: { p: 'mortar', n: 1, rate: 0, reload: 2.6, range: 2000, spread: 12, high: 1 }, tr: 1.5 },
   depot: { cls: 'static', arm: 2, hp: 400, build: buildDepot, boom: 8 },
 };
 function addMan(side, x, z, weapon = 'ak', ai = {}, look = undefined) {
@@ -204,6 +208,8 @@ const PSPEC = {
   agm: { v: 340, g: 0, size: 3, r: 7, dmg: 1200, kind: 'heat', life: 12, trail: 1, guided: 'los' },
   s8: { v: 560, g: 3, size: 2.2, r: 8, dmg: 420, kind: 'blast', life: 4, trail: 1, spread: 0.01 },
   s24: { v: 450, g: 3, size: 3.5, r: 14, dmg: 950, kind: 'blast', life: 6, trail: 1, spread: 0.008, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.12, 1.4, smat(0x55574e), 0, 0, 0, 8); return g; } },
+  r122: { v: 0, g: 9.8, size: 3.2, r: 13, dmg: 620, kind: 'blast', life: 30, trail: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.06, 1.6, smat(0x4b5233), 0, 0, 0, 8); return g; } },
+  r227: { v: 0, g: 9.8, size: 4.5, r: 20, dmg: 1100, kind: 'blast', life: 40, trail: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.12, 2.6, smat(0x5a5f3e), 0, 0, 0, 8); return g; } },
   mortar: { v: 0, g: 9.8, size: 2.6, r: 11, dmg: 520, kind: 'blast', life: 20, trail: 0, bombish: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.06, 0.5, smat(0x3d4232), 0, 0, 0, 8); return g; } },
   r107: { v: 230, g: 2, size: 3, r: 13, dmg: 650, kind: 'blast', life: 12, trail: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.07, 0.85, smat(0x4a4a40), 0, 0, 0, 8); return g; } },
   fab9000: { v: 0, g: 9.8, size: 14, r: 150, dmg: 7000, kind: 'blast', life: 40, trail: 0, bombish: 1, mega: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(3.8); return g; } },
@@ -253,6 +259,25 @@ function fireFiber(u, steer, aimAt) {
   for (let i = 0; i < 10; i++) SMOKE.add(o.x - dir.x * 1.5, o.y, o.z - dir.z * 1.5, -dir.x * 5 + rand(-1, 1), rand(0, 1), -dir.z * 5 + rand(-1, 1), rand(1.5, 3), 0.6, 3, 0xc9c2b5, 0xd6d0c4, 0.7, 0, 1.4, -0.1);
   return p;
 }
+// artillery: a lobbed shot that comes down on a point; rockets fly flat and fast, the mortar bomb climbs high
+function artyFire(u, T) {
+  const A = u.S.arty; if (!A || u.reload > 0 || u.salvo > 0) return false;
+  const d = Math.hypot(T.x - u.pos.x, T.z - u.pos.z); if (d > A.range) return false;
+  u.salvo = A.n; u.salvoT = 0; u.artyShots = (u.artyShots || 0) + 1; u.salvoAt = T.clone(); u.reload = A.reload; return true;
+}
+function artyStep(u, dt) {
+  if (!(u.salvo > 0) || !u.alive) return;
+  if ((u.salvoT -= dt) > 0) return;
+  const A = u.S.arty, S = PSPEC[A.p]; u.salvoT = A.rate; u.salvo--;
+  const T = u.salvoAt, tx = T.x + rand(-1, 1) * A.spread, tz = T.z + rand(-1, 1) * A.spread, ty = heightAt(tx, tz);
+  const o = muzzleWorld(u), d = Math.hypot(tx - o.x, tz - o.z), t = A.high ? 7 + d / 260 : 1.5 + d / (A.tof || 260);
+  const v = V3((tx - o.x) / t, (ty - o.y) / t + 0.5 * S.g * t, (tz - o.z) / t);
+  const p = launch(A.p, o, v, u); if (A.p === 'mortar') p.armT = 1;
+  muzzleFx(o, v.clone().normalize(), true); SND.shot(o, 'big');
+  for (let i = 0; i < 4; i++) SMOKE.add(o.x, o.y, o.z, rand(-2, 2), rand(0, 2), rand(-2, 2), rand(2, 4), 0.5, 4, 0xc9c2b5, 0xd6d0c4, 0.7, 0, 1.6, -0.05);
+}
+// the angle the tubes rise to for a shot at distance d
+const artyElev = (u, d) => u.S.arty.high ? 1.0 : clamp(0.15 + d / 6000, 0.15, 0.8);
 function updateProjectiles(dt) {
   updateFibers(dt);
   for (let i = PROJ.length - 1; i >= 0; i--) {
@@ -267,7 +292,7 @@ function updateProjectiles(dt) {
     if (p.type === 'rocket' || p.type === 'stinger' || p.type === 'aam') p.vel.multiplyScalar(1 + dt * 0.3 * (p.t < 1.5 ? 1 : 0));
     p.vel.y -= S.g * dt;
     const step = p.vel.length() * dt; _v1.copy(p.vel).normalize();
-    let hit = step > 0 ? castRay(p.pos, _v1, step, p.t < 0.3 || S.bombish ? p.owner && (p.owner.inVeh || p.owner) : null) : null;
+    let hit = step > 0 ? castRay(p.pos, _v1, step, p.t < 0.3 || S.bombish || (p.armT && p.t < p.armT) ? p.owner && (p.owner.inVeh || p.owner) : null) : null;
     // a proximity fuse for the Stinger
     if (!hit && S.bombish && p.pos.y + p.vel.y * dt <= heightAt(p.pos.x, p.pos.z)) hit = { t: Math.max(0, (p.pos.y - heightAt(p.pos.x, p.pos.z)) / Math.max(1, -p.vel.y)) * p.vel.length(), type: 'ground' };
     if (S.guided === 'heat' && p.target && p.target.alive && unitCenter(p.target, _v2).distanceTo(p.pos) < 6) hit = { t: 0, type: 'unit', u: p.target };

@@ -935,3 +935,57 @@ function buildSweptJet(west) {
   return { root, muz: mark(b, 'muzzle', 0, -0.4, -4.6), half: V3(5.2, 1, 5.4), cy: 0, eye: V3(0, 1.05, west ? -2.6 : -2.1) };
 }
 const buildMiG15 = () => buildSweptJet(false), buildF86 = () => buildSweptJet(true);
+
+// ======================= ARTILLERY =======================
+// BM-21 "Grad" (the Katyusha of this war): a Ural truck with forty tubes that rise over the cab
+function buildGrad() {
+  const root = new THREE.Group(), b = grp(root), G = M.green, D = M.greenD;
+  part(b, BOX(2.0, 0.3, 7.0), M.black, 0, 0.95, 0.2);
+  part(b, BOX(2.0, 0.9, 1.4), G, 0, 1.6, -2.95);   // bonnet
+  part(b, BOX(2.4, 1.3, 1.6), G, 0, 2.1, -1.65);   // cab
+  part(b, BOX(2.1, 0.6, 0.05), M.glass, 0, 2.35, -2.46, -0.12);
+  part(b, BOX(2.3, 0.2, 0.15), M.steel, 0, 0.95, -3.7);
+  part(b, BOX(2.4, 0.4, 4.2), D, 0, 1.3, 1.6);   // the launcher bed
+  part(b, BOX(0.25, 0.2, 0.08), M.light, -0.75, 1.6, -3.66); part(b, BOX(0.25, 0.2, 0.08), M.light, 0.75, 1.6, -3.66);
+  wheels(b, [[-1.0, 0.6, -2.6], [1.0, 0.6, -2.6], [-1.0, 0.6, 1.0], [1.0, 0.6, 1.0], [-1.0, 0.6, 2.5], [1.0, 0.6, 2.5]], 0.6, 0.45);
+  bake(b);
+  const turret = grp(root, 0, 1.6, 2.2);
+  part(turret, CYL(0.7, 0.8, 0.3, 14), D, 0, 0.1, 0); bake(turret);
+  const gun = grp(turret, 0, 0.6, 0);
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) tubeZ(gun, 0.07, 3.0, G, -0.9 + c * 0.2, r * 0.17, -1.0, 8);
+  part(gun, BOX(2.2, 0.08, 0.3), D, 0, -0.12, 0.2); part(gun, BOX(2.2, 0.08, 0.3), D, 0, -0.12, -2.0);
+  bake(gun);
+  return { root, turret, gun, muz: mark(gun, 'muzzle', 0, 0.25, -2.6), half: V3(1.25, 1.6, 3.7), cy: 1.6, eye: V3(-0.5, 2.9, -1.6) };
+}
+// M270 MLRS: a tracked carrier with a box of twelve rockets
+function buildMLRS() {
+  const root = new THREE.Group(), hull = grp(root), O = M.wolive, D = M.black;
+  part(hull, BOX(2.9, 1.0, 6.8), O, 0, 1.0, 0);
+  part(hull, BOX(2.8, 1.2, 1.8), O, 0, 2.0, -2.4);   // armoured cab
+  part(hull, BOX(2.4, 0.5, 0.05), M.glass, 0, 2.2, -3.31);
+  for (const s of [-1, 1]) {
+    const x = s * 1.35;
+    part(hull, BOX(0.45, 0.06, 6.6), M.track, x, 0.85, 0); part(hull, BOX(0.45, 0.06, 6.0), M.track, x, 0.04, 0);
+    for (let i = 0; i < 6; i++) { tubeX(hull, 0.33, 0.45, M.wgrey, x, 0.38, -2.6 + i * 1.05, 16); tubeX(hull, 0.12, 0.5, D, x, 0.38, -2.6 + i * 1.05, 8); }
+  }
+  bake(hull);
+  const turret = grp(root, 0, 1.55, 1.2);
+  part(turret, BOX(2.4, 0.3, 2.4), O, 0, 0.15, 0); bake(turret);
+  const gun = grp(turret, 0, 0.5, 0.9);
+  part(gun, BOX(2.5, 1.0, 4.4), O, 0, 0.45, -1.3);
+  for (const s of [-1, 1]) for (let r = 0; r < 2; r++) for (let c = 0; c < 3; c++) part(gun, CYL(0.17, 0.17, 0.05, 10), D, s * 0.6 + (c - 1) * 0.36, 0.25 + r * 0.42, -3.52, Math.PI / 2);
+  bake(gun);
+  return { root, turret, gun, muz: mark(gun, 'muzzle', 0, 0.45, -3.6), half: V3(1.5, 1.6, 3.4), cy: 1.3, eye: V3(-0.6, 3.0, -2.4) };
+}
+// a light mortar: base plate, bipod, the tube; a few boxes of bombs beside it
+function buildMortar(west) {
+  const root = new THREE.Group(), b = grp(root), C = west ? M.wolive : M.green;
+  part(b, CYL(0.32, 0.36, 0.06, 12), M.steel, 0, 0.03, 0.35);
+  for (let i = 0; i < 3; i++) part(b, BOX(0.45, 0.3, 0.3), C, 0.8, 0.15 + i * 0.001, -0.2 + i * 0.35);
+  bake(b);
+  const turret = grp(root, 0, 0.1, 0.35); const gun = grp(turret);
+  tubeZ(gun, 0.05, 1.25, C, 0, 0, -0.62, 10); tubeZ(gun, 0.06, 0.1, M.steel, 0, 0, -1.22, 10);
+  bake(gun);
+  const bip = grp(turret, 0, 0, -0.55); for (const s of [-1, 1]) part(bip, CYL(0.015, 0.015, 0.75, 5), M.steel, s * 0.22, 0.32, 0, 0, 0, s * 0.35); bake(bip);
+  return { root, turret, gun, muz: mark(gun, 'muzzle', 0, 0, -1.3), half: V3(0.6, 0.6, 0.7), cy: 0.5, eye: V3(0, 1.6, 1.4) };
+}

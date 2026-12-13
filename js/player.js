@@ -445,7 +445,16 @@ function updateInVeh(dt) {
     followSun(fb.pos);
   }
   // ground vehicles: the turret follows the camera; LMB the main gun, Space the machine gun
-  if (!isAir(u) && u.S.gun && !fb) {
+  if (u.S.arty && !fb) {
+    const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, u.S.arty.range + 400, u), ap = camera.position.clone().addScaledVector(d, r ? r.t : u.S.arty.range + 400);
+    const dist = Math.hypot(ap.x - u.pos.x, ap.z - u.pos.z);
+    if (u.m.turret) u.m.turret.rotation.y = angLerp(u.m.turret.rotation.y, wrapA(Math.atan2(-(ap.x - u.pos.x), -(ap.z - u.pos.z)) - u.yaw), Math.min(1, dt * 3));
+    if (u.m.gun) u.m.gun.rotation.x = lerp(u.m.gun.rotation.x, artyElev(u, dist), Math.min(1, dt * 3));
+    PL.artyInfo = { dist, ok: r && dist <= u.S.arty.range };
+    const click = MOUSE.l && !PL.artyHeld; PL.artyHeld = MOUSE.l;
+    if (click) { if (!r || dist > u.S.arty.range) HUD.msg(tr('artyFar')); else if (u.reload > 0 || u.salvo > 0) HUD.msg(tr('reloading')); else { artyFire(u, ap); HUD.msg(tr('artyGo')); } }
+  } else PL.artyInfo = null;
+  if (!isAir(u) && u.S.gun && !fb && !u.S.arty) {
     const ap = vehAimPoint(); aimTurret(u, ap, dt);
     if (MOUSE.l) { if (vehFire(u) && (u.S.gun === 'shell115' || u.S.gun === 'he73')) HUD.msg(tr('reloading')); }
     if (KEY.Space && u.S.mg) vehFire(u, 'mg');
