@@ -1116,6 +1116,115 @@ function gauges(par, list, r = 0.045) {
   const mat = new THREE.MeshBasicMaterial({ map: gaugeTex() }), geo = new THREE.CircleGeometry(r, 24);
   for (const [x, y] of list) { const g = new THREE.Mesh(geo, mat); g.position.set(x, y, 0.032); par.add(g); }
 }
+// a crew seat behind the eye at (x, z): pan, leaning back, headrest; the ejection seat has its yellow handle and side rails
+function cockSeat(g, x, z, west, eject) {
+  const seatM = smat(west ? 0x2e3134 : 0x3b4a3e, 0.9), cushion = smat(west ? 0x4a3b2c : 0x5a5040, 0.95);
+  const seat = grp(g, x, 0, z); seat.rotation.x = -0.18;
+  part(seat, BOX(0.52, 0.95, 0.1), seatM, 0, -0.38, 0.02);
+  part(seat, BOX(0.44, 0.7, 0.06), cushion, 0, -0.42, -0.05);
+  part(seat, BOX(0.38, 0.28, 0.16), seatM, 0, 0.2, 0.03);                     // the headrest
+  part(seat, BOX(0.3, 0.2, 0.04), cushion, 0, 0.18, -0.06);
+  if (eject) {
+    for (const s of [-1, 1]) part(seat, BOX(0.05, 1.15, 0.14), seatM, s * 0.28, -0.3, 0.02);   // the seat rails
+    part(seat, BOX(0.22, 0.05, 0.05), smat(0xd8b21e, 0.6), 0, 0.37, -0.02);   // the face-blind handle on top
+    for (const s of [-1, 1]) part(seat, BOX(0.03, 0.05, 0.05), smat(0x1c1d1e), s * 0.09, 0.37, -0.02);
+  } else for (const s of [-1, 1]) part(g, BOX(0.06, 0.06, 0.4), seatM, x + s * 0.3, -0.62, z - 0.2);   // armrests
+  part(g, BOX(0.52, 0.1, 0.48), seatM, x, -0.82, z - 0.22);                   // the seat pan
+  return seat;
+}
+// cyclic between the knees, collective at the left hand, pedals: the helicopter pilot's controls at (x, z of the seat)
+function heliControls(g, x, z, dark) {
+  barTo(g, [x, -1.0, z - 0.55], [x, -0.58, z - 0.6], 0.03, dark); part(g, BOX(0.05, 0.12, 0.05), dark, x, -0.53, z - 0.6);
+  barTo(g, [x - 0.36, -0.8, z - 0.1], [x - 0.33, -0.62, z - 0.55], 0.03, dark); part(g, BOX(0.07, 0.06, 0.1), dark, x - 0.33, -0.6, z - 0.58);
+  for (const s of [-1, 1]) part(g, BOX(0.1, 0.03, 0.2), dark, x + s * 0.15, -0.98, z - 1.05);
+}
+// a window frame: bars joining the points in turn
+const frameBars = (g, pts, r, m, closed) => { for (let i = 0; i < pts.length - (closed ? 0 : 1); i++) barTo(g, pts[i], pts[(i + 1) % pts.length], r, m); };
+const paneGlass = (g, w, h, x, y, z, ry = 0, rx = 0) => {
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xcfe0e8, transparent: true, opacity: 0.06, depthWrite: false, side: THREE.DoubleSide }));
+  p.position.set(x, y, z); p.rotation.set(rx, ry, 0, 'YXZ'); g.add(p); return p;
+};
+// the gunship pilot's narrow seat under flat armoured panes (Mi-24, AH-1)
+function buildGunshipCockpit(west) {
+  const g = new THREE.Group();
+  const panelM = smat(west ? 0x2b2e30 : 0x3f6a68, 0.8), dark = smat(0x1c1d1e, 0.85), frame = smat(west ? 0x4f5a44 : 0x5f6a4e, 0.6), tub = smat(west ? 0x3a3d3f : 0x4f6f6c, 0.85), skin = smat(west ? 0x4f5a44 : 0x6b7458, 0.7);
+  const panel = grp(g, 0, -0.4, -0.72); panel.rotation.x = -0.35;
+  part(panel, BOX(0.72, 0.3, 0.06), panelM, 0, 0, 0);
+  gauges(panel, [[-0.25, 0.06], [-0.12, 0.06], [0.12, 0.06], [0.25, 0.06], [-0.25, -0.07], [0, -0.04], [0.25, -0.07]]);
+  part(g, BOX(0.76, 0.06, 0.26), dark, 0, -0.22, -0.72);                      // the glare shield
+  part(g, BOX(0.18, 0.12, 0.08), dark, 0, -0.14, -0.66);                      // the gun sight
+  part(g, BOX(0.84, 0.04, 1.8), tub, 0, -1.05, -0.2);                         // the floor
+  for (const s of [-1, 1]) {
+    part(g, BOX(0.05, 0.6, 1.6), tub, s * 0.43, -0.58, -0.1);                 // the sides up to the window line
+    part(g, BOX(0.16, 0.1, 0.7), panelM, s * 0.33, -0.55, -0.05);             // side consoles
+    frameBars(g, [[s * 0.4, -0.26, -0.82], [s * 0.3, 0.3, -0.42], [s * 0.3, 0.34, 0.45], [s * 0.43, -0.28, 0.6]], 0.03, frame);   // the windscreen post, the roof rail, the rear post
+    barTo(g, [s * 0.43, -0.28, -0.82], [s * 0.43, -0.28, 0.6], 0.03, frame);   // the sill
+    barTo(g, [s * 0.36, 0.0, -0.62], [s * 0.37, 0.02, 0.52], 0.02, frame);   // the side pane split
+    paneGlass(g, 1.1, 0.55, s * 0.37, 0.03, -0.0, s * Math.PI / 2);
+  }
+  frameBars(g, [[-0.4, -0.26, -0.82], [0.4, -0.26, -0.82]], 0.03, frame);
+  frameBars(g, [[-0.3, 0.3, -0.42], [0.3, 0.3, -0.42]], 0.035, frame);       // the windscreen top
+  paneGlass(g, 0.7, 0.65, 0, 0.02, -0.62, 0, 0.62);
+  part(g, BOX(0.62, 0.05, 0.9), skin, 0, 0.36, 0.05);                         // the roof over the head
+  cockSeat(g, 0, 0.35, west, false);
+  heliControls(g, 0, 0.35, dark);
+  part(g, BOX(0.9, 1.45, 0.06), dark, 0, -0.32, 0.66);                        // the armoured bulkhead behind
+  part(g, BOX(1.1, 0.7, 2.6), skin, 0, 0.25, 2.0);                            // the engine deck behind the cockpit
+  return g;
+}
+// side-by-side crew stations under a wide glazed nose: helicopters (cyclic and collective) and transports (yokes and throttles)
+// the eye sits in the left seat; the right seat is the co-pilot's
+function buildCrewCockpit(o) {
+  const g = new THREE.Group(), west = o.west, XC = o.w / 2 - 0.55, HW = o.w / 2;
+  const panelM = smat(west ? 0x2b2e30 : 0x3f6a68, 0.8), dark = smat(0x1c1d1e, 0.85), frame = smat(o.frame || 0x5f6a4e, 0.6), tub = smat(west ? 0x3a3d3f : 0x4f6f6c, 0.85), wall = smat(o.wall || 0x8a9088, 0.8);
+  const panel = grp(g, XC, -0.42, -0.85); panel.rotation.x = -0.25;
+  part(panel, BOX(o.w - 0.3, 0.36, 0.06), panelM, 0, 0, 0);
+  const gp = []; for (const sx of [-XC, XC]) for (const [dx, dy] of [[-0.2, 0.08], [-0.07, 0.08], [0.07, 0.08], [0.2, 0.08], [-0.13, -0.07], [0.0, -0.07], [0.13, -0.07]]) gp.push([sx + dx, dy]);   // a set in front of each pilot
+  gauges(panel, gp, 0.04);
+  gauges(panel, [[0, 0.06], [0, -0.08]], 0.045);                              // the middle: engines
+  part(g, BOX(o.w - 0.2, 0.06, 0.3), dark, XC, -0.22, -0.86);                 // the glare shield
+  part(g, BOX(o.w, 0.04, 2.6), tub, XC, -1.05, 0.2);                          // the floor
+  // the pedestal between the seats; a transport has its throttle levers on top
+  part(g, BOX(0.34, 0.4, 0.9), panelM, XC, -0.85, -0.35);
+  if (!o.heli) for (let i = 0; i < 4; i++) { const x = XC - 0.12 + i * 0.08; barTo(g, [x, -0.65, -0.45], [x, -0.48, -0.5], 0.012, dark); part(g, BOX(0.04, 0.03, 0.03), smat(0xa8a8a0, 0.5), x, -0.47, -0.5); }
+  for (const s of [-1, 1]) {
+    const x = XC + s * HW;
+    part(g, BOX(0.06, 0.62, 2.4), wall, x, -0.74, 0.1);                       // the walls up to the window line
+    barTo(g, [x, -0.42, -1.0], [x, -0.42, 1.2], 0.035, frame);                // the window sill
+    barTo(g, [XC + s * (HW - 0.15), -0.3, -1.02], [XC + s * (HW - 0.05), 0.5, -0.6], 0.04, frame);   // the corner posts
+    barTo(g, [x, 0.5, -0.6], [x, 0.52, 1.2], 0.035, frame);                   // the roof rail
+    for (const z of o.posts || [0.15]) barTo(g, [x, -0.42, z], [x, 0.51, z], 0.035, frame);   // the side window posts
+    paneGlass(g, 2.2, 0.9, x, 0.05, 0.1, Math.PI / 2);
+  }
+  // the windscreen: posts across the front, a top bar, (helicopters) chin windows under the panel
+  const nP = o.panes || 2;
+  for (let i = 1; i < nP; i++) { const x = XC - HW + 0.15 + (o.w - 0.3) * i / nP; barTo(g, [x, -0.3, -1.02], [x, 0.5, -0.6], 0.035, frame); }
+  barTo(g, [XC - HW + 0.15, -0.3, -1.02], [XC + HW - 0.15, -0.3, -1.02], 0.03, frame);
+  barTo(g, [XC - HW, 0.5, -0.6], [XC + HW, 0.5, -0.6], 0.04, frame);
+  paneGlass(g, o.w - 0.3, 0.85, XC, 0.1, -0.81, 0, 0.48);
+  part(g, BOX(o.w, 0.05, 1.8), wall, XC, 0.53, 0.3);                           // the roof
+  part(g, BOX(0.55, 0.08, 0.9), panelM, XC, 0.47, -0.1);                      // the overhead switch panel
+  gauges({ add: m => { m.position.set(XC + m.position.x, 0.425, -0.1 - m.position.y); m.rotation.x = Math.PI / 2; g.add(m); } }, [[-0.15, 0.2], [0, 0.2], [0.15, 0.2], [-0.15, -0.2], [0.15, -0.2]], 0.03);   // dials on the overhead panel, facing down
+  for (const x of [0, XC * 2]) {
+    cockSeat(g, x, 0.3, west, false);
+    if (o.heli) heliControls(g, x, 0.3, dark);
+    else {   // the yoke on its column
+      barTo(g, [x, -1.0, -0.78], [x, -0.5, -0.62], 0.035, dark);
+      const y = grp(g, x, -0.48, -0.6); y.rotation.x = -0.3;
+      part(y, BOX(0.34, 0.04, 0.04), dark, 0, 0, 0); for (const s of [-1, 1]) part(y, BOX(0.04, 0.12, 0.05), dark, s * 0.17, 0.05, 0);
+      for (const s of [-1, 1]) part(g, BOX(0.1, 0.03, 0.22), dark, x + s * 0.15, -0.98, -0.95);   // the rudder pedals
+    }
+  }
+  // the bulkhead behind with a doorway into the cabin or the cargo hold
+  const bz = o.back || 1.2;
+  for (const s of [-1, 1]) part(g, BOX(HW - 0.4, 1.6, 0.06), wall, XC + s * (HW + 0.4) / 2, -0.25, bz);
+  part(g, BOX(0.8, 0.35, 0.06), wall, XC, 0.37, bz);
+  if (o.engineer) { part(g, BOX(0.06, 0.6, 0.8), panelM, XC + HW - 0.05, -0.1, bz - 0.5); gauges({ add: m => { m.position.set(XC + HW - 0.09, -0.05 + m.position.y, bz - 0.5 + m.position.x); m.rotation.y = -Math.PI / 2; g.add(m); } }, [[-0.2, 0.1], [0, 0.1], [0.2, 0.1], [-0.2, -0.1], [0, -0.1], [0.2, -0.1]], 0.035); }   // the flight engineer's panel
+  const hold = smat(0x2a2c28, 0.95);                                          // through the door: the dim hold
+  part(g, BOX(0.06, 1.6, 2.5), hold, XC - 0.42, -0.25, bz + 1.25); part(g, BOX(0.06, 1.6, 2.5), hold, XC + 0.42, -0.25, bz + 1.25);
+  part(g, BOX(0.9, 0.06, 2.5), hold, XC, 0.55, bz + 1.25); part(g, BOX(0.9, 1.6, 0.06), smat(0x161714, 1), XC, -0.25, bz + 2.5);
+  return g;
+}
 function buildJetCockpit(west) {
   const g = new THREE.Group();
   const panelM = smat(west ? 0x2b2e30 : 0x3f6a68, 0.8), dark = smat(0x1c1d1e, 0.85), frame = smat(west ? 0x55585a : 0x6b7470, 0.6), tub = smat(west ? 0x3a3d3f : 0x4f6f6c, 0.85);
@@ -1142,6 +1251,18 @@ function buildJetCockpit(west) {
   const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
   hud.position.set(0, -0.02, -0.6); g.add(hud);
   part(g, BOX(0.12, 0.08, 0.1), dark, 0, -0.14, -0.62);                     // the HUD projector
+  // behind the pilot: the ejection seat, the bulkhead, the rear of the canopy and the spine of the fuselage
+  const skinM = smat(west ? 0x7d858b : 0x9aa39c, 0.55);
+  cockSeat(g, 0, 0.3, west, true);
+  part(g, BOX(0.98, 1.15, 0.06), dark, 0, -0.42, 0.62);                       // the bulkhead behind the seat
+  for (const s of [-1, 1]) {
+    part(g, BOX(0.05, 0.45, 0.8), tub, s * 0.47, -0.4, 0.75);                 // the sills run on back
+    barTo(g, [s * 0.26, 0.28, 0.1], [s * 0.2, 0.12, 0.85], 0.03, frame);      // the canopy rails down to the spine
+    part(g, BOX(0.24, 0.07, 2.6), skinM, s * 0.33, -0.2, 2.0);                // the fuselage top beside the spine
+  }
+  barTo(g, [-0.2, 0.12, 0.85], [0.2, 0.12, 0.85], 0.03, frame);              // the rear canopy arch
+  part(g, BOX(0.44, 0.3, 2.6), skinM, 0, -0.02, 2.05);                        // the spine running back to the tail
+  part(g, BOX(0.42, 0.04, 2.6), smat(west ? 0x6a7176 : 0x88918a, 0.55), 0, 0.14, 2.05);
   return g;
 }
 function buildUAZCabin() {
@@ -1176,3 +1297,11 @@ function buildUAZCabin() {
 const COCKPITS = { uaz: () => buildUAZCabin() };
 for (const t of ['su25', 'mig21', 'mig15', 'mig23', 'mig25', 'tu22']) COCKPITS[t] = () => buildJetCockpit(false);
 for (const t of ['f4', 'f14', 'f86', 'b52']) COCKPITS[t] = () => buildJetCockpit(true);
+COCKPITS.mi24 = () => buildGunshipCockpit(false);
+COCKPITS.ah1 = () => buildGunshipCockpit(true);
+COCKPITS.mi8 = () => buildCrewCockpit({ heli: true, w: 2.3, panes: 2, posts: [-0.2, 0.55], frame: 0x5f6a4e, wall: 0x7c8470, back: 1.1 });
+COCKPITS.uh1 = () => buildCrewCockpit({ heli: true, west: true, w: 2.2, panes: 2, posts: [0.2], frame: 0x4f5a44, wall: 0x5f6650, back: 1.0 });
+COCKPITS.an12 = () => buildCrewCockpit({ w: 2.4, panes: 3, posts: [-0.3, 0.4], frame: 0x8a908a, wall: 0x7e8c86, back: 1.4, engineer: true });
+COCKPITS.il76 = () => buildCrewCockpit({ w: 2.6, panes: 3, posts: [-0.3, 0.4], frame: 0x8a908a, wall: 0x7e8c86, back: 1.5, engineer: true });
+COCKPITS.c130 = () => buildCrewCockpit({ west: true, w: 2.6, panes: 4, posts: [-0.25, 0.4], frame: 0x55585a, wall: 0x6e7476, back: 1.5, engineer: true });
+COCKPITS.c141 = () => buildCrewCockpit({ west: true, w: 2.7, panes: 3, posts: [-0.25, 0.4], frame: 0x55585a, wall: 0x6e7476, back: 1.5, engineer: true });
