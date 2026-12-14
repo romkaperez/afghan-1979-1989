@@ -3,7 +3,7 @@
 // A mission is a combined-arms battle on its own map: infantry against infantry, armour, helicopters, attack aircraft
 // and fighters on both sides, anti-aircraft guns against the aircraft. Both sides fight for capture points;
 // every loss costs a side tickets, and holding fewer points bleeds them too. The side that runs out loses.
-const Lx = o => typeof o === 'string' ? o : o[GAME.lang] || o.ru;
+const Lx = o => typeof o === 'string' ? enText(o) : GAME.lang === 'en' ? EN[o.ru] ?? o.ru : o[GAME.lang] || o.ru;
 const roadAt = z => V3(roadX(z), heightAt(roadX(z), z), z);
 const other = s => s === 'sov' ? 'muj' : 'sov';
 // a firing position up the slope beside the road: `rise` metres above it, on side s (+1 east, -1 west)

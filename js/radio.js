@@ -15,6 +15,7 @@ function blip(freq, vol) {
 }
 // o: shout (big, fast, no radio click), pitch (the speaker's voice), vol
 RADIO.say = function (text, o = {}) {
+  text = enText(text);
   if (!text) return;
   text = String(text).replace(/<[^>]+>/g, '').replace(/📻/g, '').trim(); if (!text) return;
   const m = { text, shout: !!o.shout, pitch: o.pitch || (o.shout ? 330 : rand(150, 260)), vol: o.vol ?? (o.shout ? 0.05 : 0.03), i: 0, t: 0, hold: 0 };

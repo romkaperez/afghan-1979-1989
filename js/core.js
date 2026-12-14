@@ -215,4 +215,4 @@ function setVoice(v, pos, vol, rate) {
 function killVoice(v) { if (!v) return; try { v.g.gain.setTargetAtTime(0, anow(), 0.1); v.oscs.forEach(o => o.stop(anow() + 0.5)); } catch (e) {} }
 
 // ======================= GAME STATE =======================
-const GAME = { state: 'menu', side: 'sov', mission: null, t: 0, lang: 'ru' };
+const GAME = { state: 'menu', side: 'sov', mission: null, t: 0, lang: 'en' };

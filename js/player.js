@@ -25,7 +25,7 @@ const SIGHTS = {
   x4: { fov: 17, k: 0.5, scope: 'chev', name: { sov: ['ПСО-1 (4×)', 'ПСО-1 (4×)'], muj: ['Оптика 4×', 'Оптика 4×'] } },
   x8: { fov: 8.5, k: 0.33, scope: 'cross', name: { sov: ['ПОС 8× (снайперский)', 'ПОС 8× (снайперський)'], muj: ['Leupold 8× (снайперский)', 'Leupold 8× (снайперський)'] } },
 };
-const sightName = (id, side) => SIGHTS[id].name[side][GAME.lang === 'uk' ? 1 : 0];
+const sightName = (id, side) => GAME.lang === 'en' ? enText(SIGHTS[id].name[side][0]) : SIGHTS[id].name[side][GAME.lang === 'uk' ? 1 : 0];
 const RETICLE = {
   cross: '<svg viewBox="-100 -100 200 200"><g stroke="#000" fill="none"><path d="M-100 0H-8M8 0H100M0 -100V-8M0 8V100" stroke-width="0.8"/><path d="M-100 0H-55M55 0H100M0 55V100M0 -100V-55" stroke-width="4"/><circle r="0.9" fill="#c00" stroke="none"/></g></svg>',
   chev: '<svg viewBox="-100 -100 200 200"><g stroke="#111" fill="none" stroke-width="1.1"><path d="M-5 7L0 0L5 7"/><path d="M-3.5 19L0 14L3.5 19M-3.5 29L0 24L3.5 29" stroke-width="0.9"/><path d="M-62 0H-14M14 0H62"/><path d="M-50 -3V3M-40 -3V3M-30 -3V3M-20 -3V3M20 -3V3M30 -3V3M40 -3V3M50 -3V3" stroke-width="0.8"/><path d="M-58 52Q-40 40 -14 46" stroke-width="0.9"/></g></svg>',
@@ -33,7 +33,7 @@ const RETICLE = {
 const priSpec = () => WSPEC[(PL.weapons.pri && PL.weapons.pri.id) || 'ak74'];
 // the name of whatever is in a weapon slot
 function wName(slot) {
-  if (slot === 'pri') return priSpec().name;
+  if (slot === 'pri') return enText(priSpec().name);
   if (slot === 'stinger') return PL.side === 'sov' ? '«Стрела-2М»' : tr('w_stinger');
   if (PL.side === 'muj' && (slot === 'rpg' || slot === 'tm62')) return tr('w_' + slot + 'M');
   return tr('w_' + slot);
@@ -139,7 +139,7 @@ function throwGrenade() {
 }
 function callAir(mp) {
   if (!PL.airOK) { HUD.msg(tr('noAir')); return; }
-  if (PL.airT > 0) { HUD.msg(tr('airWait') + Math.ceil(PL.airT) + ' с'); return; }
+  if (PL.airT > 0) { HUD.msg(tr('airWait') + Math.ceil(PL.airT) + ' ' + tr('u_s')); return; }
   let p = mp;
   if (!p) { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 1800, PL.body);
   if (!r) { HUD.msg(tr('airNoPoint')); return; }
@@ -153,7 +153,7 @@ function callAir(mp) {
 }
 // heavy bombers: one carpet strike per mission, 30 seconds to get away from the point
 function callBomb(mp) {
-  if (MISSION && MISSION.bombCd > MISSION.t) { HUD.msg(tr('airWait') + Math.ceil(MISSION.bombCd - MISSION.t) + ' с'); return; }
+  if (MISSION && MISSION.bombCd > MISSION.t) { HUD.msg(tr('airWait') + Math.ceil(MISSION.bombCd - MISSION.t) + ' ' + tr('u_s')); return; }
   let p = mp;
   if (!p) { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 2500, PL.body);
   if (!r) { HUD.msg(tr('airNoPoint')); return; }
