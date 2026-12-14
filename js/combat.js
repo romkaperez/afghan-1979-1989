@@ -68,7 +68,7 @@ function placeVeh(u, dt) {
   const hf = heightAt(u.pos.x + fx * h.z * 0.8, u.pos.z + fz * h.z * 0.8), hb = heightAt(u.pos.x - fx * h.z * 0.8, u.pos.z - fz * h.z * 0.8);
   const hr = heightAt(u.pos.x + rx * h.x * 0.8, u.pos.z + rz * h.x * 0.8), hl = heightAt(u.pos.x - rx * h.x * 0.8, u.pos.z - rz * h.x * 0.8);
   const tp = Math.atan2(hf - hb, h.z * 1.6), tr = Math.atan2(hr - hl, h.x * 1.6), k = dt ? Math.min(1, dt * 8) : 1;
-  u.pitch = lerp(u.pitch, tp, k); u.roll = lerp(u.roll, -tr, k);
+  u.pitch = lerp(u.pitch, tp, k); u.roll = lerp(u.roll, tr, k);   // the higher side lifts its side of the hull
   u.pos.y = Math.max((hf + hb + hr + hl) / 4, heightAt(u.pos.x, u.pos.z));
   r.position.copy(u.pos); r.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ');
 }

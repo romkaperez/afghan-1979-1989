@@ -28,7 +28,7 @@ function walkTo(u, tx, tz, speed, dt) {
   const ox = u.pos.x, oz = u.pos.z;
   let vx = dx / d, vz = dz / d;
   if (u.ai.side) { const s = u.ai.side; vx = vx * 0.3 - dz / d * s; vz = vz * 0.3 + dx / d * s; u.ai.sideT -= dt; if (u.ai.sideT <= 0) u.ai.side = 0; }
-  const sl = 1 - normalAt(u.pos.x + vx, u.pos.z + vz, _v1).y; const k = sl > 0.45 ? 0.5 : 1;
+  const sl = 1 - normalAt(u.pos.x + vx, u.pos.z + vz, _v1).y; const k = (sl > 0.45 ? 0.5 : 1) * (swimDepthAt(u.pos.x, u.pos.z) > SWIM_DEPTH ? 0.45 : 1);   // swimming is slow
   u.pos.x += vx * speed * k * dt; u.pos.z += vz * speed * k * dt;
   collideCircle(u.pos, 0.35); inWorld(u.pos); u.pos.y = heightAt(u.pos.x, u.pos.z);
   const moved = Math.hypot(u.pos.x - ox, u.pos.z - oz);
@@ -135,8 +135,10 @@ function updateMan(u, dt) {
     else u.spd = 0;
   }
   u.vel.set(-Math.sin(u.moveYaw || 0) * u.spd, 0, -Math.cos(u.moveYaw || 0) * u.spd);
-  u.root.position.copy(u.pos); u.root.rotation.y = u.yaw;
-  if (camera.position.distanceToSquared(u.pos) < 260 * 260) animSoldier(u.m, dt, u.spd, u.crouch, u.pitch, aim, false);
+  u.root.position.copy(u.pos); u.root.rotation.y = u.spd > 0.3 && u.swim ? u.moveYaw || u.yaw : u.yaw;
+  const ws = waterAt(u.pos.x, u.pos.z); u.swim = ws - u.pos.y > SWIM_DEPTH;
+  if (u.swim) u.root.position.y = ws - 1.2;   // afloat, the head out of the water
+  if (camera.position.distanceToSquared(u.pos) < 260 * 260) animSoldier(u.m, dt, u.spd, u.crouch, u.pitch, aim, false, u.swim);
 }
 
 // ---- ground vehicles ----
@@ -344,7 +346,7 @@ function airMove(u, dt, want, spd, turnK = 1.2) {
   const wy = Math.atan2(-dx, -dz), err = wrapA(wy - u.yaw);
   const tr = (u.cls === 'plane' ? 0.55 : 0.9) * turnK;
   u.yaw += clamp(err, -tr * dt, tr * dt);
-  u.roll = lerp(u.roll, clamp(-err * 1.4, -1.1, 1.1) * (u.cls === 'plane' ? 1 : 0.5), Math.min(1, dt * 2));
+  u.roll = lerp(u.roll, clamp(err * 1.4, -1.1, 1.1) * (u.cls === 'plane' ? 1 : 0.5), Math.min(1, dt * 2));
   u.speed = lerp(u.speed, spd, Math.min(1, dt * 0.6));
   const vy = clamp(dy * 0.8, -u.speed * 0.6, u.speed * 0.5);
   u.vel.set(-Math.sin(u.yaw) * u.speed, vy, -Math.cos(u.yaw) * u.speed);

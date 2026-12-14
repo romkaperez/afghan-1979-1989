@@ -49,6 +49,31 @@ function setupViewModels(side) {
   addSightModel(VIEW.pri.g, PL.sight);
   for (const k of ['pri', 'rpg', 'stinger']) { VIEW[k].g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } }); VIEW.root.add(VIEW[k].g); }
   VIEW.root.add(VIEW.mine, VIEW.wire);
+  // bare forearms for swimming: sleeve and hand, the elbow end trailing back towards the camera
+  VIEW.swim = new THREE.Group(); VIEW.swim.visible = false; VIEW.swim.arms = [];
+  const sleeve = PL.camo ? camoMat(PL.camo) : smat(side === 'sov' ? 0x9c8f66 : 0xb3aa96), skin = smat(side === 'sov' ? 0xd2a080 : 0xb07c5c, 0.7);
+  for (const s of [-1, 1]) {
+    const a = new THREE.Group();
+    part(a, BOX(0.075, 0.07, 0.42), sleeve, 0, 0, 0.24);
+    const hand = part(a, BOX(0.085, 0.025, 0.13), skin, 0, 0, -0.02); hand.name = 'hand';
+    a.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } });
+    a.userData.s = s; VIEW.swim.add(a); VIEW.swim.arms.push(a);
+  }
+  VIEW.root.add(VIEW.swim);
+}
+// a breaststroke seen from the eyes: hands together under the chin, reach forward, sweep out, pull back in
+const SWIM_KEYS = [[0, 0.07, -0.3, -0.36], [0.35, 0.1, -0.2, -0.78], [0.65, 0.46, -0.26, -0.56], [0.85, 0.2, -0.32, -0.38], [1, 0.07, -0.3, -0.36]];   // [phase, x, y, z]
+function poseSwimArms(p, moving) {
+  let i = 0; while (i < SWIM_KEYS.length - 2 && p > SWIM_KEYS[i + 1][0]) i++;
+  const A = SWIM_KEYS[i], Bk = SWIM_KEYS[i + 1], t = clamp((p - A[0]) / (Bk[0] - A[0]), 0, 1), e = t * t * (3 - 2 * t);
+  const amp = 0.55 + 0.45 * Math.min(1, moving / 1.5);   // treading water makes smaller strokes
+  const x = lerp(A[1], Bk[1], e), y = lerp(A[2], Bk[2], e), z = lerp(A[3], Bk[3], e);
+  for (const a of VIEW.swim.arms) {
+    const s = a.userData.s, ox = lerp(0.12, x, amp) * s;
+    a.position.set(ox, y, lerp(-0.4, z, amp));
+    // the forearm points back from the hand to an elbow out at the side; palms turn out on the sweep
+    a.rotation.set(0.3, s * (0.25 + Math.abs(ox) * 0.9), s * (p > 0.35 && p < 0.7 ? 0.5 : 0.1));
+  }
 }
 // the sight on top of the rifle in your hands
 function addSightModel(g, id) {
@@ -86,7 +111,7 @@ function spawnPlayer(side, x, z, yaw, L = null) {
   PL.body = addMan(side, x, z, S.ai || 'ak', {}, { camo: L.camo, hat: C.hat, ghillie: (CAMO[L.camo] && CAMO[L.camo].ghillie) || C.ghillie }); PL.body.isPlayer = true; PL.body.root.visible = false; PL.body.ai = null;
   PL.body.hp = PL.body.maxHp = C.hp || 100; PL.spdK = (C.spd || 1) * (S.spd || 1);
   PL.yaw = yaw; PL.pitch = 0; PL.veh = null; PL.vy = 0; PL.supp = 0; PL.deaf = 0; PL.bandage = 4; PL.grenades = (C.gren ?? 4) + (L.sec === 'none' ? 3 : 0); PL.airT = 30; PL.flares = 8;
-  ridePurge(); PL.bombN = 1; PL.proneT = false; PL.crouchT = false; PL.sel = 'rocket'; PL.airOK = true; PL.lastShot = 9; PL.vis = 1; PL.lockU = null; PL.lockT = 0;
+  ridePurge(); PL.bombN = 1; PL.proneT = false; PL.crouchT = false; PL.swim = false; PL.sel = 'rocket'; PL.airOK = true; PL.lastShot = 9; PL.vis = 1; PL.lockU = null; PL.lockT = 0;
   setupViewModels(side);
 }
 // ---- input that happens once per key press ----
@@ -327,13 +352,15 @@ function updateOnFoot(dt, seat = null) {
   const zs = PL.zoom ? Math.min(0.55, camera.fov / 70) : 1;   // finer with a stronger sight
   PL.yaw -= MOUSE.dx * SENS.v * zs; PL.pitch = clamp(PL.pitch - MOUSE.dy * SENS.v * zs, -1.45, 1.45);
   if ((KEY.ShiftLeft || KEY.ShiftRight || KEY.Space) && PL.proneT) PL.proneT = false;   // running or jumping gets you up
-  const prone = PL.proneT, crouch = KEY.ControlLeft || KEY.ControlRight || PL.crouchT || prone || !!seat;
+  const swimming = !seat && !!PL.swim;   // decided at the end of last frame's movement
+  if (swimming) { PL.proneT = false; PL.crouchT = false; }
+  const prone = PL.proneT, crouch = !swimming && (KEY.ControlLeft || KEY.ControlRight || PL.crouchT || prone || !!seat);
   const ix = (KEY.KeyD ? 1 : 0) - (KEY.KeyA ? 1 : 0), iz = (KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0);
   const sprint = (KEY.ShiftLeft || KEY.ShiftRight) && iz > 0 && !crouch && !PL.zoom;
-  const spd = (prone ? 0.8 : crouch ? 1.6 : sprint ? 5.8 : PL.zoom ? 1.9 : 3.3) * (PL.spdK || 1);
+  const spd = (swimming ? (sprint ? 2.6 : 1.7) : prone ? 0.8 : crouch ? 1.6 : sprint ? 5.8 : PL.zoom ? 1.9 : 3.3) * (PL.spdK || 1);
   const fx = -Math.sin(PL.yaw), fz = -Math.cos(PL.yaw), rx = Math.cos(PL.yaw), rz = -Math.sin(PL.yaw);
   const chute = PL.chute && PL.chute.open;
-  if (seat) { B.vel.set(0, 0, 0); PL.onGround = true; PL.vy = 0; } else {
+  if (seat) { B.vel.set(0, 0, 0); PL.onGround = true; PL.vy = 0; PL.swim = false; } else {
   let mx = fx * iz + rx * ix, mz = fz * iz + rz * ix; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
   const k = Math.min(1, dt * (PL.onGround ? 10 : chute ? 2 : PL.chute ? 0.05 : 1.5)), sp2 = chute ? 5 : spd;
   B.vel.x = lerp(B.vel.x, mx * sp2 * (ix || iz ? 1 : 0), k); B.vel.z = lerp(B.vel.z, mz * sp2 * (ix || iz ? 1 : 0), k);
@@ -345,16 +372,21 @@ function updateOnFoot(dt, seat = null) {
   collideCircle(B.pos, 0.35, crouch ? 1.2 : 1.75);
   for (const u of UNITS) if (u.kind === 'veh' && !isAir(u) && u.alive !== undefined && u.root.visible) { const dx = B.pos.x - u.pos.x, dz = B.pos.z - u.pos.z, r = u.m.half.x + 0.6, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 0.001) { const d = Math.sqrt(d2); B.pos.x = u.pos.x + dx / d * r; B.pos.z = u.pos.z + dz / d * r; } }
   inWorld(B.pos);
-  const gy = heightAt(B.pos.x, B.pos.z);
+  const gy = heightAt(B.pos.x, B.pos.z), ws = waterAt(B.pos.x, B.pos.z);
+  // deep water: afloat with the eyes just over the surface (Space lifts the head a little), no jumping
+  PL.swim = !PL.chute && ws - gy > SWIM_DEPTH && B.pos.y < ws - 0.5;
+  if (PL.swim) { const ty = ws - 1.45 + (KEY.Space ? 0.12 : 0); PL.vy = lerp(PL.vy, (ty - B.pos.y) * 3, Math.min(1, dt * 4)); PL.onGround = false; }
+  else {
   if (PL.onGround && KEY.Space && !crouch) { PL.vy = 4.2; PL.onGround = false; }
   PL.vy -= 9.8 * dt;
+  }
   if (PL.chute) {
     const C = PL.chute; C.t += dt;
     if (!C.open && (C.t > 1.2 || KEY.Space && C.t > 0.3)) { C.open = true; C.g = buildChute(); SND.whoosh(B.pos); }
     if (C.open) { if (PL.vy < -4.5) PL.vy = lerp(PL.vy, -4.5, Math.min(1, dt * 4)); C.g.position.copy(B.pos); C.g.rotation.y = PL.yaw; C.g.scale.setScalar(Math.min(1, C.g.scale.x + dt * 2.2)); }
   }
   B.pos.y += PL.vy * dt;
-  if (B.pos.y <= gy) { if (PL.vy < -11) damage(B, (-PL.vy - 11) * 12, 'blast', null); B.pos.y = gy; PL.vy = 0; PL.onGround = true; }
+  if (B.pos.y <= gy) { if (PL.vy < -11 && !PL.swim) damage(B, (-PL.vy - 11) * 12, 'blast', null); B.pos.y = gy; PL.vy = Math.max(0, PL.vy); PL.onGround = !PL.swim; }
   else if (B.pos.y - gy > 0.3) PL.onGround = false;
   if (PL.chute && PL.onGround) { if (PL.chute.g) scene.remove(PL.chute.g); PL.chute = null; HUD.msg(tr('landed')); }
   }
@@ -368,8 +400,8 @@ function updateOnFoot(dt, seat = null) {
   // weapons
   PL.fireT -= dt; PL.reloadT > 0 && (PL.reloadT -= dt) <= 0 && finishReload(); PL.switchT = Math.max(0, (PL.switchT || 0) - dt); PL.throwT = Math.max(0, (PL.throwT || 0) - dt);
   if (PL.bandT > 0) { PL.bandT -= dt; if (PL.bandT <= 0) { PL.bandage--; B.hp = B.maxHp || 100; HUD.msg(tr('bandaged')); } }
-  PL.zoom = MOUSE.r && PL.reloadT <= 0 && !sprint && PL.bandT <= 0 && (PL.w === 'pri' || PL.w === 'rpg' || PL.w === 'stinger');
-  const W = PL.weapons[PL.w], busy = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint || PL.useT > 0;
+  PL.zoom = MOUSE.r && PL.reloadT <= 0 && !sprint && !swimming && PL.bandT <= 0 && (PL.w === 'pri' || PL.w === 'rpg' || PL.w === 'stinger');
+  const W = PL.weapons[PL.w], busy = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint || swimming || PL.useT > 0;
   const SP = priSpec(), isPri = PL.w === 'pri', SG = SIGHTS[PL.sight] || SIGHTS.iron, scopeOn = SG.scope || PL.sight === 'iron' && SP.scope;
   const baseSpread = isPri ? (PL.zoom ? SP.aim * SG.k : SP.hip) : PL.zoom ? 0.0035 : 0.022, mvSpread = moving * (isPri && scopeOn && PL.zoom ? 0.02 : 0.006) + (PL.onGround ? 0 : 0.05);
   // how far away the enemy notices you: camouflage that fits the ground, crouching, standing still; a shot gives you away
@@ -430,8 +462,15 @@ function updateOnFoot(dt, seat = null) {
     if (!KEY.KeyE || moving > 0.5) { PL.useT = 0; HUD.msg(tr('useStop')); }
     else { PL.useT -= dt; if (PL.useT <= 0) { const w = PL.useWhat; if (w.kind === 'trap') { w.t.armed = false; scene.remove(w.t.mesh); HUD.msg(tr('trapCleared')); MISSION && MISSION.onClear && MISSION.onClear(w.t); } else if (w.done) w.done(); } }
   }
+  // swimming: a breaststroke, the head rises with each pull and sinks into the glide
+  if (swimming) {
+    const prev = PL.swimPh || 0; PL.swimPh = prev + dt * (0.45 + Math.min(1, moving / 2) * 0.5);
+    if (Math.floor(PL.swimPh) !== Math.floor(prev) && AU.ctx) burst(AU.master, anow(), 'bandpass', 900, 0.7, 0.45, moving > 0.5 ? 0.07 : 0.035, 0.08);   // the splash of a stroke
+  }
+  const swP = (PL.swimPh || 0) % 1;
   // the camera
-  const bobY = Math.sin(PL.bob * 2) * 0.035 * Math.min(1, moving / 3), bobX = Math.cos(PL.bob) * 0.025 * Math.min(1, moving / 3);
+  let bobY = Math.sin(PL.bob * 2) * 0.035 * Math.min(1, moving / 3), bobX = Math.cos(PL.bob) * 0.025 * Math.min(1, moving / 3);
+  if (swimming) { bobY = Math.sin(swP * Math.PI * 2 - 0.6) * 0.07 + Math.sin(GAME.t * 1.7) * 0.03; bobX = Math.sin(GAME.t * 1.1) * 0.03; }
   // leaning round a corner (Q left, E right): the head moves sideways and tilts, a wall stops it
   if (!KEY.KeyE) PL.eLean = false;
   const leanW = seat || sprint || prone || PL.ride ? 0 : (KEY.KeyQ ? -1 : 0) + (KEY.KeyE && PL.eLean ? 1 : 0);
@@ -445,8 +484,9 @@ function updateOnFoot(dt, seat = null) {
   const scoped = isPri && scopeOn && PL.zoom && camera.fov < 30; $('scope').style.display = scoped ? 'block' : 'none';
   if (scoped) { const rk = SG.scope || 'chev'; if ($('scope').dataset.k !== rk) { $('scope').dataset.k = rk; $('scope').innerHTML = RETICLE[rk]; } }
   $('rdot').style.display = isPri && SG.dot && PL.zoom && camera.fov < 56 && PL.reloadT <= 0 ? 'block' : 'none';
-  for (const k of ['pri', 'rpg', 'stinger']) VIEW[k].g.visible = PL.w === k && !scoped;
-  VIEW.mine.visible = PL.w === 'tm62'; VIEW.wire.visible = PL.w === 'wire';
+  for (const k of ['pri', 'rpg', 'stinger']) VIEW[k].g.visible = PL.w === k && !scoped && !swimming;
+  VIEW.mine.visible = PL.w === 'tm62' && !swimming; VIEW.wire.visible = PL.w === 'wire' && !swimming;
+  if (VIEW.swim) { VIEW.swim.visible = swimming; if (swimming) poseSwimArms(swP, moving); }
   const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : VIEW.wire);
   const aimP = PL.w === 'pri' ? [0, -0.083, -0.3] : PL.w === 'rpg' ? [0, -0.06, -0.15] : PL.w === 'stinger' ? [-0.05, -0.08, -0.1] : [0.2, -0.25, -0.5];
   const hipP = PL.w === 'pri' ? [0.17, -0.2, -0.42] : PL.w === 'rpg' ? [0.2, -0.17, -0.2] : PL.w === 'stinger' ? [0.2, -0.18, -0.15] : [0.25, -0.3, -0.5];
@@ -606,7 +646,7 @@ function flyPlane(u, dt) {
   const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, trn = (u.S.ptr || (heavy ? 0.35 : 0.85)) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK));   // spread wings turn harder
   const roll = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0);
   u.yaw += clamp(ey, -trn * dt, trn * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -trn * 0.85 * dt, trn * 0.85 * dt); u.pitch = clamp(u.pitch, -1.3, 1.3);
-  u.roll = lerp(u.roll, clamp(-ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));
+  u.roll = lerp(u.roll, clamp(ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.pos.addScaledVector(u.vel, dt);
   if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'blast'); return; }

@@ -144,7 +144,9 @@ function netPose(u, dt) {
   if (u.kind === 'man') {
     u.root.position.copy(u.pos); u.root.rotation.y = u.yaw; u.root.visible = !!(N.fl & 8) || !u.alive && !u.inVeh;
     if (!u.remote) u.inVeh = N.fl & 16 ? 1 : null;
-    if (u.root.visible && camera.position.distanceToSquared(u.pos) < 260 * 260) animSoldier(u.m, dt, u.alive ? N.a : 0, u.crouch || u.prone, u.pitch, !!(N.fl & 128), !u.alive);
+    const ws = waterAt(u.pos.x, u.pos.z), swim = u.alive && ws - heightAt(u.pos.x, u.pos.z) > SWIM_DEPTH;
+    if (swim) u.root.position.y = ws - 1.2;
+    if (u.root.visible && camera.position.distanceToSquared(u.pos) < 260 * 260) animSoldier(u.m, dt, u.alive ? N.a : 0, u.crouch || u.prone, u.pitch, !!(N.fl & 128), !u.alive, swim);
     return;
   }
   u.root.position.copy(u.pos); u.root.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ');

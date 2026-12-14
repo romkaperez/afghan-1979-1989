@@ -478,8 +478,38 @@ function buildSoldier(side, weapon, look = {}) {
   bake(body);
   return { root, body, hip, torso, head, legs, arms, gun, ph: Math.random() * 6 };
 }
+// in deep water: a front crawl when moving, treading water when not; the root stands at the water surface - 1.2
+function swimSoldier(m, dt, spd) {
+  m.swam = true; m.gun.visible = false;
+  const k = m.sw, mv = clamp(spd / 1.4, 0, 1);
+  m.mv = lerp(m.mv || 0, mv, Math.min(1, dt * 3));
+  const M = m.mv, TAU = Math.PI * 2;
+  m.ph += dt * (2.2 + M * 2.6);
+  // lie forward on the water when swimming, upright when treading
+  const tilt = -(0.25 + 1.15 * M) * k, hipH = lerp(0.95, lerp(0.25, 1.1, M), k);
+  m.body.rotation.x = tilt; m.body.position.set(0, hipH - 0.95 * Math.cos(tilt), -0.95 * Math.sin(tilt));
+  m.hip.position.y = 0.95; m.torso.rotation.x = 0;
+  m.arms.forEach((a, i) => {
+    const s = i ? 1 : -1, th = -m.ph + i * Math.PI;   // overhead → pulling under the chest → at the hip → over the back, the arms half a stroke apart
+    const crawlX = th, crawlEl = 0.25 + 0.8 * Math.max(0, Math.sin(th)), crawlZ = s * (0.15 + 0.25 * Math.max(0, Math.sin(th)));
+    const sc = Math.sin(m.ph * 2 + i * Math.PI), treadX = 1.2 + sc * 0.25, treadZ = s * (0.7 + sc * 0.3), treadEl = 0.7;
+    // unwrap the crawl angle next to the treading one so blending never spins the arm the long way round
+    const cx = treadX + ((((crawlX - treadX) % TAU) + TAU + Math.PI) % TAU - Math.PI);
+    a.sh.rotation.set(lerp(treadX, cx, M), 0, lerp(treadZ, crawlZ, M));
+    a.el.rotation.set(lerp(treadEl, crawlEl, M), 0, 0);
+  });
+  m.legs.forEach((l, i) => {
+    const f = Math.sin(m.ph * 3 + i * Math.PI), t = Math.sin(m.ph * 2 + i * Math.PI);
+    l.th.rotation.x = lerp(0.35 + t * 0.45, f * 0.35, M); l.kn.rotation.x = lerp(-0.5 - Math.max(0, t) * 0.6, -0.2 - Math.max(0, f) * 0.3, M);
+  });
+  // the head looks ahead over the water and turns to the side to breathe
+  m.head.rotation.x = lerp(0, 1.0, M) * k; m.head.rotation.y = Math.sin(m.ph) * 0.45 * M;
+}
 // pose a soldier: walk/run cycle, crouch, aiming the weapon along `pitch`, or falling dead
-function animSoldier(m, dt, spd, crouch, pitch, aim, dead) {
+function animSoldier(m, dt, spd, crouch, pitch, aim, dead, swim) {
+  m.sw = lerp(m.sw || 0, swim && !dead ? 1 : 0, Math.min(1, dt * 4));
+  if (m.sw > 0.01) { swimSoldier(m, dt, spd); return; }
+  if (m.swam) { m.swam = false; m.body.rotation.x = 0; m.body.position.set(0, 0, 0); m.head.rotation.y = 0; m.gun.visible = true; m.arms.forEach(a => a.sh.rotation.z = 0); }
   if (dead) {
     m.deadT = (m.deadT || 0) + dt; const k = Math.min(1, m.deadT / 0.6);
     m.body.rotation.x = lerp(0, m.fallDir || -1.45, k * k); m.body.position.y = lerp(0, -0.05, k); m.hip.position.y = lerp(0.95, 0.2, k);

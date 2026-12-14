@@ -121,7 +121,7 @@ function placeXZ(p) { return { x: p.x !== undefined ? p.x : roadX(p.z) + (p.dx |
 // ---- the shape of the ground ----
 function floorH(x, z) {
   const d = Math.abs(x - riverX(z));
-  let h = fbm(x / 260 + 7, z / 260, 4) * 7 + d / MAP.width(z) * 7 - (MAP.dry ? 1.5 : 3) * (1 - smooth(3, MAP.dry ? 30 : 16, d));
+  let h = fbm(x / 260 + 7, z / 260, 4) * 7 + d / MAP.width(z) * 7 - (MAP.dry ? 1.5 : 4) * (1 - smooth(3, MAP.dry ? 30 : 16, d));   // a wet river is deep enough in the middle to swim
   if (MAP.dunes) h += (fbm(x / 140 + 3, z / 90, 3) * 10 + ridged(x / 300, z / 300, 2) * 4) * smooth(20, 80, d);
   return h;
 }
