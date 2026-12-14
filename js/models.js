@@ -194,12 +194,12 @@ function buildUAZ() {
   part(b, BOX(1.75, 0.65, 3.9), M.green, 0, 0.95, 0);
   part(b, BOX(1.6, 0.25, 1.2), M.green, 0, 1.36, -1.3);
   part(b, BOX(1.7, 0.75, 2.3), M.tarp, 0, 1.65, 0.55);
-  part(b, BOX(1.6, 0.5, 0.05), M.glass, 0, 1.6, -0.65, -0.1);
+  const ws = part(b, BOX(1.6, 0.5, 0.05), M.glass, 0, 1.6, -0.65, -0.1); ws.userData.keep = true;
   part(b, BOX(1.4, 0.12, 0.1), M.steel, 0, 0.75, -1.98);
   wheels(b, [[-0.78, 0.42, -1.25], [0.78, 0.42, -1.25], [-0.78, 0.42, 1.25], [0.78, 0.42, 1.25]], 0.42, 0.28);
   tubeX(b, 0.36, 0.25, M.rubber, 0, 1.2, 2.05, 14);   // spare wheel
   bake(b);
-  return { root, half: V3(0.95, 1.0, 2.0), cy: 1.0, eye: V3(-0.4, 1.75, 0.2) };
+  return { root, ws, half: V3(0.95, 1.0, 2.0), cy: 1.0, eye: V3(-0.4, 1.75, 0.2) };
 }
 
 // ======================= AIRCRAFT =======================
@@ -1062,3 +1062,87 @@ function buildMortar(west) {
   const bip = grp(turret, 0, 0, -0.55); for (const s of [-1, 1]) part(bip, CYL(0.015, 0.015, 0.75, 5), M.steel, s * 0.22, 0.32, 0, 0, 0, s * 0.35); bake(bip);
   return { root, turret, gun, muz: mark(gun, 'muzzle', 0, 0, -1.3), half: V3(0.6, 0.6, 0.7), cy: 0.5, eye: V3(0, 1.6, 1.4) };
 }
+
+// ======================= COCKPITS =======================
+// seen in the first-person view: built around the eye point, the camera looks along -Z
+let GAUGE_TEX = null;
+function gaugeTex() {
+  if (GAUGE_TEX) return GAUGE_TEX;
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#0d0f0e'; x.beginPath(); x.arc(64, 64, 62, 0, 7); x.fill();
+  x.strokeStyle = '#9a9a92'; x.lineWidth = 5; x.beginPath(); x.arc(64, 64, 60, 0, 7); x.stroke();
+  x.strokeStyle = '#e8e8dc'; x.lineWidth = 3;
+  for (let i = 0; i <= 10; i++) { const a = Math.PI * 0.75 + i * Math.PI * 0.15, r1 = i % 2 ? 46 : 40; x.beginPath(); x.moveTo(64 + Math.cos(a) * r1, 64 + Math.sin(a) * r1); x.lineTo(64 + Math.cos(a) * 54, 64 + Math.sin(a) * 54); x.stroke(); }
+  x.strokeStyle = '#f2f2e6'; x.lineWidth = 4; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + Math.cos(-0.6) * 44, 64 + Math.sin(-0.6) * 44); x.stroke();
+  x.fillStyle = '#ddd'; x.beginPath(); x.arc(64, 64, 5, 0, 7); x.fill();
+  GAUGE_TEX = new THREE.CanvasTexture(c); return GAUGE_TEX;
+}
+// a bar between two points
+function barTo(par, a, b, t, mat) {
+  const d = V3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), L = d.length(), m = new THREE.Mesh(BOX(t, t, L), mat);
+  m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.lookAt(m.position.clone().add(d)); par.add(m); return m;
+}
+function gauges(par, list, r = 0.045) {
+  const mat = new THREE.MeshBasicMaterial({ map: gaugeTex() }), geo = new THREE.CircleGeometry(r, 24);
+  for (const [x, y] of list) { const g = new THREE.Mesh(geo, mat); g.position.set(x, y, 0.032); par.add(g); }
+}
+function buildJetCockpit(west) {
+  const g = new THREE.Group();
+  const panelM = smat(west ? 0x2b2e30 : 0x3f6a68, 0.8), dark = smat(0x1c1d1e, 0.85), frame = smat(west ? 0x55585a : 0x6b7470, 0.6), tub = smat(west ? 0x3a3d3f : 0x4f6f6c, 0.85);
+  const panel = grp(g, 0, -0.34, -0.78); panel.rotation.x = -0.28;
+  part(panel, BOX(0.86, 0.34, 0.06), panelM, 0, 0, 0);
+  gauges(panel, [[-0.3, 0.08], [-0.19, 0.08], [0.19, 0.08], [0.3, 0.08], [-0.3, -0.06], [-0.19, -0.06], [0.19, -0.06], [0.3, -0.06], [0.0, -0.1]]);
+  part(panel, BOX(0.24, 0.16, 0.02), smat(0x0c1210, 0.4), 0, 0.06, 0.035);   // the radar scope
+  part(g, BOX(0.9, 0.06, 0.3), dark, 0, -0.15, -0.78);                       // the glare shield
+  for (const s of [-1, 1]) {
+    part(g, BOX(0.2, 0.1, 0.8), panelM, s * 0.36, -0.5, -0.25);               // side consoles
+    part(g, BOX(0.05, 0.45, 1.3), tub, s * 0.47, -0.4, -0.3);                 // the cockpit sills
+    part(g, BOX(0.06, 0.05, 0.12), dark, s * 0.36, -0.43, -0.1);              // throttle / switches
+    barTo(g, [s * 0.34, -0.14, -0.86], [s * 0.24, 0.2, -0.46], 0.035, frame); // windscreen posts
+    barTo(g, [s * 0.24, 0.2, -0.46], [s * 0.26, 0.28, 0.1], 0.03, frame);    // canopy rails
+  }
+  barTo(g, [-0.24, 0.2, -0.46], [0.24, 0.2, -0.46], 0.03, frame);            // the windscreen top
+  barTo(g, [-0.26, 0.28, 0.0], [0.26, 0.28, 0.0], 0.03, frame);              // the canopy bow
+  barTo(g, [0, -0.85, -0.35], [0, -0.45, -0.32], 0.035, dark);               // the stick
+  part(g, BOX(0.06, 0.09, 0.05), dark, 0, -0.42, -0.32);
+  // the head-up display: a tilted glass with a green sight
+  const hc = document.createElement('canvas'); hc.width = hc.height = 128; const x = hc.getContext('2d');
+  x.strokeStyle = '#7dff9a'; x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 34, 0, 7); x.stroke(); x.beginPath(); x.moveTo(64, 56); x.lineTo(64, 72); x.moveTo(56, 64); x.lineTo(72, 64);
+  for (let i = -2; i <= 2; i++) if (i) { x.moveTo(20, 64 + i * 22); x.lineTo(40, 64 + i * 22); x.moveTo(88, 64 + i * 22); x.lineTo(108, 64 + i * 22); } x.stroke();
+  const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.17, 0.17), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending }));
+  hud.position.set(0, -0.02, -0.6); g.add(hud);
+  part(g, BOX(0.12, 0.08, 0.1), dark, 0, -0.14, -0.62);                     // the HUD projector
+  return g;
+}
+function buildUAZCabin() {
+  // the eye sits on the driver's seat, 0.4 m left of the middle
+  const g = new THREE.Group(), cx = 0.4;
+  const body = smat(0x4b5a36, 0.75), dark = smat(0x1e1f1c, 0.85), tarp = smat(0x6d6845, 0.95), steel = smat(0x6e6e66, 0.5);
+  part(g, BOX(1.62, 0.26, 0.32), body, cx, -0.52, -0.78);                     // the dashboard
+  part(g, BOX(1.62, 0.05, 0.12), dark, cx, -0.38, -0.86);                     // its padded top
+  gauges({ add: o => { o.position.add(V3(0, -0.5, -0.61)); g.add(o); } }, [[-0.07, 0], [0.07, 0]], 0.042);
+  gauges({ add: o => { o.position.add(V3(cx + 0.1, -0.52, -0.61)); g.add(o); } }, [[0, 0]], 0.03);
+  const wheel = grp(g, 0, -0.42, -0.5); wheel.rotation.x = -1.05;
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.016, 8, 28), dark); wheel.add(rim);
+  for (const a of [0, 2.1, 4.2]) barTo(wheel, [0, 0, 0], [Math.cos(a) * 0.18, Math.sin(a) * 0.18, 0], 0.018, dark);
+  barTo(g, [0, -0.42, -0.5], [0, -0.75, -0.85], 0.04, dark);                  // the column
+  barTo(g, [cx - 0.05, -0.9, -0.3], [cx - 0.12, -0.6, -0.28], 0.025, steel);  // the gear lever
+  for (const s of [-1, 1]) {
+    const x = cx + s * 0.86;
+    barTo(g, [x, -0.38, -0.86], [x, 0.14, -0.84], 0.05, body);                // windscreen pillars
+    part(g, BOX(0.05, 0.62, 1.4), body, x, -0.7, -0.15);                      // the doors
+    part(g, BOX(0.06, 0.42, 1.0), tarp, x, 0.06, 0.75);                       // the tarp sides behind the doors
+  }
+  barTo(g, [cx - 0.86, 0.14, -0.84], [cx + 0.86, 0.14, -0.84], 0.06, body);   // the windscreen frame top
+  barTo(g, [cx - 0.86, -0.36, -0.86], [cx + 0.86, -0.36, -0.86], 0.04, body);
+  part(g, BOX(1.75, 0.04, 2.4), tarp, cx, 0.27, 0.35);                        // the soft top
+  for (const z of [-0.2, 0.6, 1.3]) barTo(g, [cx - 0.85, 0.24, z], [cx + 0.85, 0.24, z], 0.025, steel);   // the hoops
+  part(g, BOX(0.42, 0.05, 0.04), dark, cx, 0.16, -0.76);                      // the mirror arm
+  part(g, BOX(0.2, 0.07, 0.02), smat(0x9aa4a6, 0.2), cx, 0.1, -0.74);         // the mirror
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 0.5), new THREE.MeshBasicMaterial({ color: 0xcfe0e8, transparent: true, opacity: 0.07, depthWrite: false }));
+  glass.position.set(cx, -0.11, -0.85); g.add(glass);
+  return g;
+}
+const COCKPITS = { uaz: () => buildUAZCabin() };
+for (const t of ['su25', 'mig21', 'mig15', 'mig23', 'mig25', 'tu22']) COCKPITS[t] = () => buildJetCockpit(false);
+for (const t of ['f4', 'f14', 'f86', 'b52']) COCKPITS[t] = () => buildJetCockpit(true);

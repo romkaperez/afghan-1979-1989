@@ -27,6 +27,7 @@ const SIGHTS = {
 };
 const sightName = (id, side) => GAME.lang === 'en' ? enText(SIGHTS[id].name[side][0]) : SIGHTS[id].name[side][GAME.lang === 'uk' ? 1 : 0];
 const RETICLE = {
+  tank: '<svg viewBox="-100 -100 200 200"><g stroke="#0a0a0a" fill="none" stroke-width="0.9"><path d="M-4 6L0 0L4 6" stroke-width="1.2"/><path d="M-90 0H-12M12 0H90"/><path d="M0 10V90"/>' + [-60, -40, -20, 20, 40, 60].map(x => `<path d="M${x} -3V3"/>`).join('') + [20, 35, 50, 65].map((y, i) => `<path d="M-3 ${y}H3"/><text x="6" y="${y + 2}" font-size="6" fill="#0a0a0a" stroke="none">${(i + 1) * 4}</text>`).join('') + '<path d="M-70 -50Q-55 -20 -40 -50" stroke-width="0.7"/><path d="M-80 -60H-30" stroke-width="0.5"/></g></svg>',
   cross: '<svg viewBox="-100 -100 200 200"><g stroke="#000" fill="none"><path d="M-100 0H-8M8 0H100M0 -100V-8M0 8V100" stroke-width="0.8"/><path d="M-100 0H-55M55 0H100M0 55V100M0 -100V-55" stroke-width="4"/><circle r="0.9" fill="#c00" stroke="none"/></g></svg>',
   chev: '<svg viewBox="-100 -100 200 200"><g stroke="#111" fill="none" stroke-width="1.1"><path d="M-5 7L0 0L5 7"/><path d="M-3.5 19L0 14L3.5 19M-3.5 29L0 24L3.5 29" stroke-width="0.9"/><path d="M-62 0H-14M14 0H62"/><path d="M-50 -3V3M-40 -3V3M-30 -3V3M-20 -3V3M20 -3V3M30 -3V3M40 -3V3M50 -3V3" stroke-width="0.8"/><path d="M-58 52Q-40 40 -14 46" stroke-width="0.9"/></g></svg>',
 };
@@ -193,6 +194,7 @@ function enterVeh(u) {
 function exitVeh() {
   const u = PL.veh; if (!u) return;
   if (isAir(u) && u.pos.y - heightAt(u.pos.x, u.pos.z) > 4) { HUD.msg(tr('tooHigh')); return; }
+  if (u.m.cock) u.m.cock.visible = false; if (u.m.ws) u.m.ws.visible = true;
   u.player = false; if (u.cls !== 'static') u.crew = false;
   PL.veh = null; PL.body.inVeh = null; VIEW.root.visible = true; PL.fiber = null; $('fpv').style.display = 'none'; $('hud').classList.remove('fpv'); POST.mat.uniforms.mono.value = 0;
   const s = u.m.half.x + 1.2, rx = Math.cos(u.yaw), rz = -Math.sin(u.yaw);
@@ -488,9 +490,11 @@ function updateInVeh(dt) {
   }
   // the camera: behind and above (War Thunder style), through the gunner's sight on the right button, or the V view
   const ground = !isAir(u) && u.cls !== 'static';
+  if (CFG.mode === 'real') PL.cam = 'fp';
   const sight = PL.cam === 'fp' || u.cls === 'static' || ground && MOUSE.r;
   const C = unitCenter(u, V3()), dist = plane ? (u.S.high || u.S.transport ? 55 : 26) : u.cls === 'heli' ? 20 : u.cls === 'static' ? 4 : u.m.half.z * 2 + 6;
   if (sight) {
+    u.root.position.copy(u.pos); u.root.updateMatrixWorld(true);   // this frame's pose, or the eye lags metres behind a fast jet
     const e = unitEye(u, V3()); camera.position.copy(e);
     if (u.cls === 'static') camera.position.set(u.pos.x + Math.sin(PL.camYaw) * 0.9, u.pos.y + 1.7, u.pos.z + Math.cos(PL.camYaw) * 0.9);
     camera.rotation.set(PL.camPitch, PL.camYaw, 0);
@@ -501,6 +505,14 @@ function updateInVeh(dt) {
     camera.rotation.set(PL.camPitch + (plane ? 0 : 0.08), PL.camYaw, 0);
   }
   const fov = sight && (MOUSE.r || ground) ? (MOUSE.r ? 22 : 45) : 70; if (Math.abs(camera.fov - fov) > 0.1) { camera.fov = lerp(camera.fov, fov, Math.min(1, dt * 10)); camera.updateProjectionMatrix(); }
+  // first person: the cockpit or the cab around the eye; RMB in a ground vehicle looks through the gunner's sight
+  const gunSight = ground && MOUSE.r && !!u.m.gun && !u.S.arty && !fb;
+  const cockOn = !!(sight && !gunSight && !fb && COCKPITS[u.type]);
+  if (cockOn && !u.m.cock) { u.m.cock = COCKPITS[u.type](); u.m.cock.position.copy(u.m.eye); u.root.add(u.m.cock); }
+  if (u.m.cock) u.m.cock.visible = cockOn;
+  if (u.m.ws) u.m.ws.visible = !cockOn;
+  if (u.m.gun) u.m.gun.visible = !gunSight;   // the own barrel must not fill the sight
+  if (gunSight) { const sc = $('scope'); sc.style.display = 'block'; if (sc.dataset.k !== 'tank') { sc.dataset.k = 'tank'; sc.innerHTML = RETICLE.tank; } }
   // flying the fibre-optic missile: the picture comes from its nose camera
   $('fpv').style.display = fb ? 'block' : 'none'; $('hud').classList.toggle('fpv', !!fb); POST.mat.uniforms.mono.value = fb ? 1 : 0;
   if (fb) {

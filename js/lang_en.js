@@ -46,7 +46,7 @@ const STR_EN = {
   point: "Point", fight: "contested", holdPts: "Capture and hold the points", vis: "Visibility", aam: "R-60",
   help2: "Q — air-to-air missile (keep the target in the sight), M — map, K — radio (multiplayer, hold)", tickets: "Reserves", noBomb: "No bombers", bombClose: "Too close to us — it must be over 150 m away",
   bombCalled: "«Birch», square marked. Three Tu-22s inbound, carpet in half a minute — everyone take cover!", bombs3: "Tu-22",
-  title: "AFGHAN", u_kmh: "km/h", u_m: "m", u_s: "s", u_km: "km", out: "get out", readyM: "ready", callKeys: " · N/B — bombers/air strike on the map", manpads: "MANPADS"
+  title: "AFGHAN", mode: "Mode", mArc: "arcade", mReal: "realistic (first person only, no kill messages)", u_kmh: "km/h", u_m: "m", u_s: "s", u_km: "km", out: "get out", readyM: "ready", callKeys: " · N/B — bombers/air strike on the map", manpads: "MANPADS"
 };
 const EN = {
   // maps
