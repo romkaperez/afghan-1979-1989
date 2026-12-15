@@ -20,7 +20,7 @@ const STR_EN = {
   w_rpgM: "«Carl Gustaf»", w_tm62M: "M15 mine", sec_rpgM: "«Carl Gustaf» M2", veh_m60: "M60A1 tank", veh_mig15: "MiG-15", veh_f86: "F-86 «Sabre»", veh_m113: "M113 (APC)",
   veh_tech: "technical with a machine gun", veh_jeep: "M151 jeep", veh_m2: "M2 machine gun", veh_vulcan: "M167 «Vulcan»", w_wire: "tripwire",
   play: "Play", sideSov: "Soviet Army", sideMuj: "Mujahideen", sideSovT: "40th Army: motor rifles, paratroopers, tanks, «Crocodiles», «Rooks» and MiGs.",
-  sideMujT: "Mujahideen: M60 tanks, M113s, «Vulcans», «Stingers», «Phantoms» and «Cobras».", settings: "Settings", back: "Back", toBattle: "To battle", resume: "Resume", restart: "Restart", toMenu: "Main menu",
+  sideMujT: "Mujahideen: M60 tanks, M113s, «Vulcans», «Stingers», «Phantoms» and «Cobras».", settings: "Settings", back: "Back", toBattle: "To battle", resume: "Resume", restart: "Restart", toMenu: "Main menu", quitGame: "Quit game",
   missions: "Missions", win: "MISSION ACCOMPLISHED", lose: "MISSION FAILED", pause: "Paused", sens: "Mouse sensitivity", gfx: "Graphics", gLow: "low", gMid: "medium", gHigh: "high",
   diff: "Difficulty", dEasy: "recruit", dNorm: "soldier", dHard: "veteran", lang: "Language", time: "Time", kills: "Destroyed", done: "completed", controls: "Controls",
   killed: "Destroyed: ", dead: "killed", sov: "shuravi", muj: "dukh", hold: "(hold)", enter: "get in: ", clear: "clear the trap", hp: "Health", air: "Air support", ready: "ready",
