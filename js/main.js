@@ -374,7 +374,8 @@ function demoCam(dt) {
 onKey = code => {
   if (code === 'F3') { const f = $('fps'); f.style.display = f.style.display === 'block' ? 'none' : 'block'; }
   if (GAME.state === 'play') playerKey(code);
-  if (code === 'Escape' && GAME.state === 'pause') { /* the browser frees the mouse itself, the button resumes */ }
+  // a browser frees the mouse on Esc by itself; a desktop window may pass the key on instead, so free it here and the game pauses
+  if (code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
 };
 function bindUI() {
   $('bSov').onclick = () => missionMenu('sov'); $('bMuj').onclick = () => missionMenu('muj');
