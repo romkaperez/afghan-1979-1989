@@ -288,13 +288,20 @@ function updateVeh(u, dt) {
   if (u.S.gun && u.crew) {
     const A = u.ai; A.t -= dt;
     if (A.t <= 0) { A.t = rand(0.4, 0.8); A.target = u.S.aa ? findTarget(u, 1800, isAir) || findTarget(u, 600, null) : findTarget(u, u.cls === 'tank' ? 900 : u.cls === 'static' ? 800 : 550, u.cls === 'static' ? null : t => !isAir(t) || u.S.gun === 'kpvt'); if (A.target && !A.seen) { A.seen = true; A.cool = rand(1, 2) / DIFF.acc; } }
-    // anti-aircraft guns shoot down the bombs and missiles coming at them or near them first
-    if (u.S.aa && (A.pjT = (A.pjT || 0) - dt) <= 0) { A.pjT = 0.25; A.pj = incomingProj(u, 1500); }
+    // anti-aircraft guns fight the aircraft first; a bomb or a missile only when there is no aircraft to shoot at,
+    // or when it is coming down right on the gun
+    if (u.S.aa && (A.pjT = (A.pjT || 0) - dt) <= 0) {
+      A.pjT = 0.3; const air = A.target && A.target.alive && isAir(A.target);
+      A.pj = incomingProj(u, 1200, air ? 150 : 400);
+      if (A.pj !== A.pjLast) { A.pjLast = A.pj; A.cool = Math.max(A.cool, rand(0.6, 1.4)); }   // the crew needs a moment to switch
+    }
     const PJ = A.pj && A.pj.hp > 0 && PROJ.includes(A.pj) ? A.pj : null;
     if (PJ) {
-      const tc = V3().copy(PJ.pos).addScaledVector(PJ.vel, dt);   // the shot is a ray: aim where it will be next frame, no lead
+      const d = PJ.pos.distanceTo(u.pos);
+      if (!A.burst || !A.jit) A.jit = V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(d * 0.0035);   // the gunner's error, new for each burst
+      const tc = V3().copy(PJ.pos).addScaledVector(PJ.vel, dt).add(A.jit);   // the shot is a ray: aim where it is, no lead
       const on = aimTurret(u, tc, dt); A.cool -= dt;
-      if (on && A.cool <= 0) { if (!A.burst) A.burst = Math.floor(rand(6, 12)); if (vehFire(u)) { A.burst--; if (A.burst <= 0) A.cool = rand(0.3, 0.8); } }
+      if (on && A.cool <= 0) { if (!A.burst) A.burst = Math.floor(rand(4, 8)); if (vehFire(u)) { A.burst--; if (A.burst <= 0) { A.cool = rand(0.6, 1.3); A.jit = null; } } }
     }
     const T = !PJ && A.target && A.target.alive ? A.target : null;
     if (T) {
@@ -310,18 +317,20 @@ function updateVeh(u, dt) {
   if (u.m.turret && u.m.gun && u.recoil > 0) { u.recoil = Math.max(0, u.recoil - dt * 3); u.m.gun.position.z = (u.m.gun.userData.z0 ??= u.m.gun.position.z) + u.recoil * 0.4; }
   engineSound(u, Math.abs(u.speed) / (u.S.maxV || 10));
 }
-// the nearest enemy bomb or missile within range that is coming closer and will land within 600 m of the gun
-function incomingProj(u, range) {
+// the nearest enemy bomb or missile within range that is coming closer and will land within `near` m of the gun.
+// The crews notice only some of them: a small dark thing falling fast is easy to miss.
+function incomingProj(u, range, near) {
   let best = null, bd = range;
   for (const p of PROJ) {
     if (!(p.hp > 0) || p.t < 0.5 || !p.owner || !enemyOf(u, p)) continue;
+    if ((p.aaSeen ??= Math.random() < 0.4) === false) continue;
     const dx = u.pos.x - p.pos.x, dy = u.pos.y - p.pos.y, dz = u.pos.z - p.pos.z, d = Math.hypot(dx, dy, dz);
     if (d > bd || dx * p.vel.x + dy * p.vel.y + dz * p.vel.z <= 0) continue;   // flying away
     let ax = p.pos.x, az = p.pos.z;   // where it will come down
     if (p.aim && typeof p.aim !== 'function') { ax = p.aim.x; az = p.aim.z; }
     else if (p.S.g > 0) { const h = Math.max(0, p.pos.y - heightAt(p.pos.x, p.pos.z)), tf = (p.vel.y + Math.sqrt(p.vel.y * p.vel.y + 2 * p.S.g * h)) / p.S.g; ax += p.vel.x * tf; az += p.vel.z * tf; }
     else { ax += p.vel.x * 3; az += p.vel.z * 3; }
-    if (Math.hypot(ax - u.pos.x, az - u.pos.z) > 600 && d > 400) continue;   // not coming here
+    if (Math.hypot(ax - u.pos.x, az - u.pos.z) > near) continue;   // not coming here
     bd = d; best = p;
   }
   return best;

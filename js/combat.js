@@ -265,8 +265,8 @@ function kabMesh(s) {
 // ---- munitions that can be shot down ----
 // Bombs, guided bombs and missiles in the air have strength: bullets and shell splinters can break them up, and then
 // they burst in the air where they were hit. Other rockets and shells are too small and fast to hit.
-const PHP = { bomb: 80, fab500: 120, fab1500: 220, fab9000: 500, rbk: 80, odab: 100, kab500: 120, kab1500: 220, upab500: 120, upab1500: 220,
-  cruise: 150, agm: 60, aam: 30, stinger: 20, atgm: 30, s24: 60, s25: 90, r227: 80 };
+const PHP = { bomb: 120, fab500: 180, fab1500: 340, fab9000: 800, rbk: 120, odab: 150, kab500: 180, kab1500: 340, upab500: 180, upab1500: 340,
+  cruise: 220, agm: 90, aam: 40, stinger: 25, atgm: 40, s24: 90, s25: 130, r227: 120 };
 const projR = p => clamp(p.S.size * 0.25, 1.2, 3);   // how close a bullet has to pass: a generous hit sphere
 let onProjDown = () => {};   // multiplayer: tells the others a munition was shot down
 // the first munition a ray goes through: { t, p }
