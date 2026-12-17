@@ -55,7 +55,7 @@ function addVeh(type, side, x, z, yaw = 0, extra = {}) {
   const S = VSPEC[type], m = S.build(); scene.add(m.root);
   const u = Object.assign({ id: UID++, kind: 'veh', type, side, cls: S.cls, arm: S.arm, hp: S.hp, maxHp: S.hp, alive: true, S, m, root: m.root,
     pos: V3(x, heightAt(x, z), z), yaw, pitch: 0, roll: 0, speed: 0, vel: V3(), tYaw: 0, gPitch: 0, reload: 0, mgT: 0, crew: true, ai: { t: rand(0, 1), cool: rand(1, 3) } }, extra);
-  if (S.cls === 'heli' || S.cls === 'plane') { u.alt = extra.alt ?? 80; u.pos.y = heightAt(x, z) + u.alt; u.rot = 0; u.ammoR = S.rockets || 0; u.ammoB = S.bombs || 0; u.ammoA = S.aam || 0; u.ammoG = 0; u.bombK = 'bomb'; }
+  if (S.cls === 'heli' || S.cls === 'plane') { u.alt = extra.alt ?? 80; u.pos.y = heightAt(x, z) + u.alt; u.rot = 0; u.ammoR = S.rockets || 0; u.ammoB = S.bombs || 0; u.ammoA = S.aam || 0; u.ammoG = 0; u.ammoC = 0; u.bombK = 'bomb'; }
   u.voice = null; u.ammoF = S.fiber || 0;
   UNITS.push(u); placeVeh(u, 0); return u;
 }
@@ -224,7 +224,24 @@ const PSPEC = {
   fab500: { v: 0, g: 9.8, size: 7, r: 32, dmg: 1500, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(1.4); return g; } },
   bomb: { v: 0, g: 9.8, size: 5, r: 22, dmg: 900, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.2, 1.6, smat(0x4b5233), 0, 0, 0, 12); part(g, new THREE.ConeGeometry(0.2, 0.5, 12), smat(0x4b5233), 0, 0, -1.05, -Math.PI / 2); for (let i = 0; i < 4; i++) part(g, BOX(0.02, 0.5, 0.4), smat(0x4b5233), 0, 0, 0.9, 0, 0, i * Math.PI / 4 * 2); return g; } },
   grenade: { v: 0, g: 9.8, size: 1.2, r: 7, dmg: 220, kind: 'blast', life: 3.6, trail: 0, bounce: true, mesh: () => { const g = new THREE.Group(); const s = new THREE.SphereGeometry(0.05, 10, 8); s.scale(1, 1.3, 1); part(g, s, smat(0x3f4a2e)); return g; } },
+  // new types go to the end: the network sends a projectile type as its number in this list
+  // S-13: a 122-mm rocket between the S-8 and the S-24, it goes through a roof or a dug-in vehicle
+  s13: { v: 530, g: 3, size: 2.8, r: 11, dmg: 700, kind: 'blast', life: 5, trail: 1, spread: 0.009, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.07, 1.1, smat(0x55574e), 0, 0, 0, 8); part(g, new THREE.ConeGeometry(0.07, 0.25, 8), smat(0x55574e), 0, 0, -0.67, -Math.PI / 2); return g; } },
+  // S-25: the 340-mm monster, four of them flatten a compound
+  s25: { v: 420, g: 3, size: 5, r: 20, dmg: 1600, kind: 'blast', life: 7, trail: 1, spread: 0.006, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.17, 1.9, smat(0x5b5d52), 0, 0, 0, 10); part(g, new THREE.ConeGeometry(0.17, 0.5, 10), smat(0x5b5d52), 0, 0, -1.2, -Math.PI / 2); return g; } },
+  // KAB: a guided bomb, it glides onto the point the pilot marked when he dropped it
+  kab500: { v: 0, g: 9.8, size: 7, r: 30, dmg: 1600, kind: 'blast', life: 40, trail: 0, bombish: 1, guided: 'kab', mesh: () => kabMesh(1.4) },
+  kab1500: { v: 0, g: 9.8, size: 12, r: 56, dmg: 3300, kind: 'blast', life: 40, trail: 0, bombish: 1, guided: 'kab', mesh: () => kabMesh(2.1) },
+  // a cruise missile: launched far from the target, it flies low over the hills and dives onto the point
+  cruise: { v: 240, g: 0, size: 10, r: 45, dmg: 2600, kind: 'blast', life: 90, trail: 1, guided: 'cruise', mesh: () => { const g = new THREE.Group(), m = smat(0x8a8d86); tubeZ(g, 0.3, 5.5, m, 0, 0, 0, 12); part(g, new THREE.ConeGeometry(0.3, 0.9, 12), m, 0, 0, -3.2, -Math.PI / 2); part(g, BOX(3.4, 0.05, 0.7), m, 0, 0, 0.2); part(g, BOX(0.05, 0.8, 0.5), m, 0, 0.45, 2.5); part(g, BOX(1.4, 0.05, 0.45), m, 0, 0, 2.5); return g; } },
 };
+// a bomb with canards on the nose and a seeker head
+function kabMesh(s) {
+  const g = PSPEC.bomb.mesh();
+  for (let i = 0; i < 4; i++) part(g, BOX(0.02, 0.32, 0.22), smat(0x6b6f5a), 0, 0, -0.62, 0, 0, i * Math.PI / 2);
+  part(g, new THREE.SphereGeometry(0.11, 10, 8), smat(0x1e1e1c), 0, 0, -1.28);
+  g.scale.setScalar(s); return g;
+}
 const projMeshDefault = () => { const g = new THREE.Group(); tubeZ(g, 0.05, 0.4, smat(0x333333), 0, 0, 0, 6); return g; };
 function launch(type, o, v, owner, target = null) {
   const S = PSPEC[type], mesh = (S.mesh || projMeshDefault)(); mesh.position.copy(o); scene.add(mesh);
@@ -294,6 +311,21 @@ function updateProjectiles(dt) {
       else { _v1.copy(unitCenter(tg, _v2)).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * (S.turn || 2.8))); }
     } else if (S.guided === 'fpv' && p.steer) { _v1.copy(p.steer()).multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 3.2)); }   // the operator flies it through the fibre
     else if (S.guided === 'los' && p.aim) { _v1.copy(p.aim()).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 2)); }
+    else if (S.guided === 'kab' && p.aim) {
+      // the guided bomb steers its fall: the sideways speed that lands it on the point, no more than its fins can give
+      const T = p.aim, h = Math.max(1, p.pos.y - T.y), tf = Math.max(0.5, (p.vel.y + Math.sqrt(p.vel.y * p.vel.y + 19.6 * h)) / 9.8);
+      _v1.set((T.x - p.pos.x) / tf, 0, (T.z - p.pos.z) / tf);
+      const cap = Math.max(60, Math.hypot(p.vel.x, p.vel.z)) * 1.15; if (_v1.length() > cap) _v1.setLength(cap);
+      const k = Math.min(1, dt * 1.5); p.vel.x += (_v1.x - p.vel.x) * k; p.vel.z += (_v1.z - p.vel.z) * k;
+    } else if (S.guided === 'cruise' && p.aim) {
+      // the cruise missile hugs the ground 45 m up, looking ahead for hills, and dives in the last 350 m
+      const T = p.aim, dx = T.x - p.pos.x, dz = T.z - p.pos.z, d = Math.hypot(dx, dz);
+      if (d > 350) {
+        const gh = Math.max(heightAt(p.pos.x, p.pos.z), heightAt(p.pos.x + p.vel.x * 2, p.pos.z + p.vel.z * 2), heightAt(p.pos.x + p.vel.x * 4, p.pos.z + p.vel.z * 4));
+        _v1.set(dx / d, clamp((gh + 45 - p.pos.y) / 60, -0.5, 0.6), dz / d).normalize();
+      } else _v1.set(dx, T.y - p.pos.y, dz).normalize();
+      p.vel.lerp(_v1.multiplyScalar(S.v), Math.min(1, dt * (d > 350 ? 1.2 : 3)));
+    }
     if (p.type === 'rocket' || p.type === 'stinger' || p.type === 'aam') p.vel.multiplyScalar(1 + dt * 0.3 * (p.t < 1.5 ? 1 : 0));
     p.vel.y -= S.g * dt;
     const step = p.vel.length() * dt; _v1.copy(p.vel).normalize();
