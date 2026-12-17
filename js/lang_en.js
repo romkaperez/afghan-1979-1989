@@ -37,13 +37,13 @@ const STR_EN = {
   chuteJump: "Go! The canopy opens by itself (or Space)", landed: "Landed! Into battle!", lzSet: "Landing zone near point % — yellow smoke. Deliver the troops!", lzHere: "Landing zone! Stop and press X",
   lzHereHeli: "Landing zone! Land and press X", lzDone: "Troops delivered to the point, well done!", dropHere: "drop the troops", doorOpen: "Door open!", view: "view", arrived: "We're here! Open the door — E",
   noTroops: "No troops aboard", ourBombers: "Our Tu-22s are heading for point % — stay clear!", enemyBombers: "Enemy bombers over point %!", bombersWarn: "BOMBERS!", arms: "Armament", ammoG: "ATGM/Kh-25", sel: "Selected",
-  cPlane: "Mouse — heading · W/S throttle · Shift afterburner · A/D roll · LMB cannon · RMB selected (1–5) · R rockets · Space bombs (guided ones hit the point under the crosshair) · T Kh-25 · Q R-60 · G cruise missile · F flares · C look around",
+  cPlane: "Mouse — heading · W/S throttle · Shift afterburner · A/D roll · LMB cannon · RMB selected (1–5) · R rockets · Space bombs (guided ones go for the mark: the ground under the crosshair or an enemy ahead) · T Kh-25 · Q R-60 · G cruise missile · F flares · C look around",
   cHeli: "Mouse — heading · W/S/A/D · Space/Ctrl altitude · LMB machine gun · RMB selected (1–4) · R rockets · T ATGM · X troops · F flares",
   cTank: "Mouse — turret · LMB main gun · Space machine gun · RMB sight · X troops · V camera", veh_zu23: "ZU-23-2", foot: "On foot", ownVeh: "Your vehicle", loadout: "Loadout", char: "Character", camo: "Camouflage",
   wPri: "Primary weapon", wSec: "Secondary", vehSel: "Vehicle", sec_rpg: "RPG-7", sec_stinger: "MANPADS", sec_mines: "Mines and tripwires", sec_none: "None (+3 grenades)",
   respawn: "You died — back into battle", toRespawn: "To battle", camoFit: "Camouflage on this map", fitGood: "excellent", fitMid: "average", fitBad: "poor", vehWait: "in",
   ptTaken: "Point % is ours!", ptLost: "We lost point %!", enemyBroken: "The enemy is broken — their reserves are gone!", weBroken: "Our reserves are exhausted.", sideSovS: "USSR", sideMujS: "Mujahideen",
-  point: "Point", fight: "contested", holdPts: "Capture and hold the points", vis: "Visibility", aam: "R-60", cm: "Cruise", kab: "Guided bombs", cmGo: "Cruise missile away — it flies to the point under the crosshair",
+  point: "Point", fight: "contested", holdPts: "Capture and hold the points", vis: "Visibility", aam: "R-60", cm: "Cruise", kab: "Guided bombs", cmGo: "Cruise missile away — the laser holds the target, keep it in sight", kabLock: "Guided bomb away — laser on target, the bomb follows it", kabGo: "Guided bomb away — the laser follows the crosshair, put it on a target", kabNone: "No target: the guided bomb falls like a plain one",
   help2: "Q — air-to-air missile (keep the target in the sight), M — map, K — radio (multiplayer, hold)", tickets: "Reserves", noBomb: "No bombers", bombClose: "Too close to us — it must be over 150 m away",
   bombCalled: "«Birch», square marked. Three Tu-22s inbound, carpet in half a minute — everyone take cover!", bombs3: "Tu-22",
   title: "AFGHAN", mode: "Mode", mArc: "arcade", mReal: "realistic (first person only, no kill messages)", u_kmh: "km/h", u_m: "m", u_s: "s", u_km: "km", out: "get out", readyM: "ready", callKeys: " · N/B — bombers/air strike on the map", manpads: "MANPADS"
@@ -145,7 +145,7 @@ const EN = {
   "Mk-84 ×24 с рампы, без десанта": "Mk-84 ×24 off the ramp, no troops", "ФАБ-250 ×16 с рампы, без десанта": "FAB-250 ×16 off the ramp, no troops",
   "НУРС С-13 ×20 (пробивают укрытия), Р-60 ×2": "S-13 rockets ×20 (bunker busters), R-60 ×2", "Сверхтяжёлые НУРС С-25 ×4, Р-60 ×2": "Super-heavy S-25 rockets ×4, R-60 ×2",
   "КАБ-500Кр ×4 (корректируемые), Р-60 ×2": "KAB-500Kr guided bombs ×4, R-60 ×2", "НУРС С-13 ×20": "S-13 rockets ×20", "КАБ-500Кр ×2, Р-60 ×2": "KAB-500Kr ×2, R-60 ×2", "С-13 ×10, Р-60 ×2": "S-13 ×10, R-60 ×2",
-  "КАБ-1500 ×4 — точно в цель": "KAB-1500 ×4 — right on target", "Крылатые ракеты Х-22 ×3 (G — пуск по прицелу)": "Kh-22 cruise missiles ×3 (G — launch at the crosshair)",
+  "КАБ-1500 ×4 — точно в цель": "KAB-1500 ×4 — right on target", "Крылатые бомбы УПАБ-500 ×4 (планируют до 30 км, лазер), Р-60 ×2": "UPAB-500 winged bombs ×4 (glide up to 30 km, laser), R-60 ×2", "Крылатые бомбы УПАБ-500 ×2, Р-60 ×2": "UPAB-500 winged bombs ×2, R-60 ×2", "Крылатые бомбы УПАБ-1500 ×4 — сброс издалека": "UPAB-1500 winged bombs ×4 — drop from far away", "GBU-15 ×2 (крылатые, планирующие), AIM-9 ×2": "GBU-15 ×2 (winged glide bombs), AIM-9 ×2", "Крылатые ракеты Х-22 ×3 (G — пуск по прицелу)": "Kh-22 cruise missiles ×3 (G — launch at the crosshair)",
   "GBU-10 «Пейвуэй» ×2 (корректируемые), AIM-9 ×2": "GBU-10 «Paveway» guided bombs ×2, AIM-9 ×2", "Крылатые ракеты AGM-86 ×6 (G — пуск по прицелу)": "AGM-86 cruise missiles ×6 (G — launch at the crosshair)"
 };
 // any Russian text in English when English is on

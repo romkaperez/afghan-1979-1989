@@ -1,4 +1,4 @@
-﻿; The installer for the small (WebView2) build: installs for the current user only, no administrator rights needed,
+; The installer for the small (WebView2) build: installs for the current user only, no administrator rights needed,
 ; with shortcuts on the desktop and in the Start menu and an uninstaller in Windows' list of apps.
 Unicode true
 SetCompressor /SOLID lzma
@@ -6,7 +6,7 @@ RequestExecutionLevel user
 
 !define NAME "AFGHAN 1979-1989"
 !define EXE "AFGHAN-1979-1989.exe"
-!define VERSION "1.1.0"
+!define VERSION "1.2.0"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AFGHAN-1979-1989"
 !ifndef SRC
   !define SRC "..\dist\AFGHAN-1979-1989-lite.exe"

@@ -234,7 +234,17 @@ const PSPEC = {
   kab1500: { v: 0, g: 9.8, size: 12, r: 56, dmg: 3300, kind: 'blast', life: 40, trail: 0, bombish: 1, guided: 'kab', mesh: () => kabMesh(2.1) },
   // a cruise missile: launched far from the target, it flies low over the hills and dives onto the point
   cruise: { v: 240, g: 0, size: 10, r: 45, dmg: 2600, kind: 'blast', life: 90, trail: 1, guided: 'cruise', mesh: () => { const g = new THREE.Group(), m = smat(0x8a8d86); tubeZ(g, 0.3, 5.5, m, 0, 0, 0, 12); part(g, new THREE.ConeGeometry(0.3, 0.9, 12), m, 0, 0, -3.2, -Math.PI / 2); part(g, BOX(3.4, 0.05, 0.7), m, 0, 0, 0.2); part(g, BOX(0.05, 0.8, 0.5), m, 0, 0.45, 2.5); part(g, BOX(1.4, 0.05, 0.45), m, 0, 0, 2.5); return g; } },
+  // a winged (gliding) bomb: a KAB with a wing kit that unfolds after the drop; it glides 1 m down for every 15 forward,
+  // so from 2 km up it reaches 30 km out, and the laser brings it onto the target
+  upab500: { v: 0, g: 9.8, size: 7, r: 30, dmg: 1600, kind: 'blast', life: 160, trail: 0, bombish: 1, guided: 'kab', glide: 15, mesh: () => glideMesh(1.4) },
+  upab1500: { v: 0, g: 9.8, size: 12, r: 56, dmg: 3300, kind: 'blast', life: 160, trail: 0, bombish: 1, guided: 'kab', glide: 15, mesh: () => glideMesh(2.1) },
 };
+// a guided bomb with a long thin wing on its back (the wing kit) and a tail of its own
+function glideMesh(s) {
+  const g = kabMesh(1), m = smat(0x6b6f5a);
+  part(g, BOX(3.2, 0.03, 0.32), m, 0, 0.24, -0.1); part(g, BOX(0.1, 0.12, 0.5), m, 0, 0.18, -0.1);
+  g.scale.setScalar(s); return g;
+}
 // a bomb with canards on the nose and a seeker head
 function kabMesh(s) {
   const g = PSPEC.bomb.mesh();
@@ -300,10 +310,42 @@ function artyStep(u, dt) {
 }
 // the angle the tubes rise to for a shot at distance d
 const artyElev = (u, d) => u.S.arty.high ? 1.0 : clamp(0.15 + d / 6000, 0.15, 0.8);
+// ---- laser guidance of KABs and cruise missiles ----
+// The aircraft that dropped the weapon keeps its laser on the target, like a real targeting pod: a locked enemy is tracked
+// while the aircraft lives and sees it, and the seeker leads a moving target. With no enemy locked the player's laser
+// follows the crosshair and locks onto an enemy when it comes under it. When the aircraft is shot down or loses sight
+// of the target, the weapon flies on to the last spot it saw; when the target dies the spot stays on the wreck.
+const _lzA = V3(), _lzB = V3();
+function laserOn(p, owner, target) {
+  if (!p.aim) return;
+  p.lase = { u: target && target.alive ? target : null, spot: V3().copy(target && target.alive ? target.pos : p.aim), v: V3(), last: null, vis: true, lk: 0, fk: 0.3,
+    free: owner && owner.player && typeof kabTarget === 'function' ? () => PL.veh === owner ? kabTarget(owner) : null : null };
+}
+function laserStep(p, dt) {
+  const L = p.lase, own = p.owner;
+  if (!own || !own.alive || own.falling) return;   // no designator: the weapon holds the last spot
+  if (L.u && (!L.u.alive || L.u.inVeh)) { L.u = null; L.v.set(0, 0, 0); }
+  if (!L.u && L.free && (L.fk -= dt) <= 0) {   // the pilot holds the laser with the crosshair
+    L.fk = 0.15; const T = L.free();
+    if (T && T.u) { L.u = T.u; L.last = null; L.vis = true; } else if (T && T.p) L.spot.copy(T.p);
+  }
+  if (L.u) {
+    const tp = L.u.pos;
+    if (L.last && dt > 0) { _lzA.copy(tp).sub(L.last).divideScalar(dt); L.v.lerp(_lzA, Math.min(1, dt * 2.5)); L.last.copy(tp); }
+    else L.last = V3().copy(tp);
+    if ((L.lk -= dt) <= 0) { L.lk = 0.25; _lzB.copy(own.pos); _lzB.y -= 2; L.vis = losClear(_lzB, unitCenter(L.u, V3())); }
+    if (L.vis) L.spot.copy(tp);
+  }
+  // the seeker leads the spot by the time left to fly
+  const tgo = clamp(p.pos.distanceTo(L.spot) / Math.max(60, p.vel.length()), 0, 25);
+  p.aim.copy(L.spot); if (L.u && L.vis) p.aim.addScaledVector(L.v, tgo);
+  p.aim.y = L.u && L.vis ? Math.max(heightAt(p.aim.x, p.aim.z), L.spot.y) : heightAt(p.aim.x, p.aim.z);
+}
 function updateProjectiles(dt) {
   updateFibers(dt);
   for (let i = PROJ.length - 1; i >= 0; i--) {
     const p = PROJ[i], S = p.S; p.t += dt;
+    if (p.lase && p.aim) laserStep(p, dt);
     // guidance: the Stinger chases the hottest aircraft in front of it (a flare can fool it), the ATGM follows the gunner's aim
     if (S.guided === 'heat' && p.target) {
       const tg = p.target.flareT > 0 && Math.random() < dt * 3 ? null : p.target;
@@ -312,11 +354,14 @@ function updateProjectiles(dt) {
     } else if (S.guided === 'fpv' && p.steer) { _v1.copy(p.steer()).multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 3.2)); }   // the operator flies it through the fibre
     else if (S.guided === 'los' && p.aim) { _v1.copy(p.aim()).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 2)); }
     else if (S.guided === 'kab' && p.aim) {
-      // the guided bomb steers its fall: the sideways speed that lands it on the point, no more than its fins can give
-      const T = p.aim, h = Math.max(1, p.pos.y - T.y), tf = Math.max(0.5, (p.vel.y + Math.sqrt(p.vel.y * p.vel.y + 19.6 * h)) / 9.8);
-      _v1.set((T.x - p.pos.x) / tf, 0, (T.z - p.pos.z) / tf);
-      const cap = Math.max(60, Math.hypot(p.vel.x, p.vel.z)) * 1.15; if (_v1.length() > cap) _v1.setLength(cap);
-      const k = Math.min(1, dt * 1.5); p.vel.x += (_v1.x - p.vel.x) * k; p.vel.z += (_v1.z - p.vel.z) * k;
+      // the guided bomb glides onto the point on its wings and fins: no flatter than 1 m down for every 6 forward
+      // (so from 1 km up it reaches 6 km out), steeper when the point is close below; it never turns back
+      const T = p.aim, dx = T.x - p.pos.x, dz = T.z - p.pos.z, dh = Math.max(1, Math.hypot(dx, dz));
+      if (dx * p.vel.x + dz * p.vel.z > 0 || dh < 30) {
+        _v1.set(dx / dh, Math.min((T.y - p.pos.y) / dh, -1 / (S.glide || 6)), dz / dh).normalize().multiplyScalar(S.glide ? clamp(p.vel.length(), 150, 240) : Math.max(120, p.vel.length()));   // the wings hold a gliding bomb's speed
+        p.vel.lerp(_v1, Math.min(1, dt * (p.lase && dh < 400 ? 2.4 : 1.2)));   // the fins bite harder in the last seconds on a laser spot
+        p.vel.y += S.g * dt;   // the wings carry its weight while it glides: it keeps the glide path instead of sagging under it
+      }
     } else if (S.guided === 'cruise' && p.aim) {
       // the cruise missile hugs the ground 45 m up, looking ahead for hills, and dives in the last 350 m
       const T = p.aim, dx = T.x - p.pos.x, dz = T.z - p.pos.z, d = Math.hypot(dx, dz);

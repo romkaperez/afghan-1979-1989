@@ -333,12 +333,13 @@ function airFire(u, what, aimP, target = null) {
   } else if (what === 'bomb') {
     if (u.ammoB <= 0 || u.mgT > 0) return; u.mgT = 0.25; u.ammoB--;
     const b = launch(u.bombK || 'bomb', V3().copy(u.pos).add(V3(u.ammoB % 2 ? -2.5 : 2.5, -1, 0).applyEuler(u.root.rotation)), V3().copy(u.vel).multiplyScalar(0.95), u);
-    if (b.S.guided === 'kab' && aimP) b.aim = V3().copy(aimP);   // a guided bomb remembers the marked point
+    if (b.S.guided === 'kab' && aimP) { b.aim = V3().copy(aimP); laserOn(b, u, target); }   // the aircraft keeps the laser spot on the target
   } else if (what === 'cm') {
     if (!(u.ammoC > 0) || u.mgT > 0) return; u.mgT = 1; u.ammoC--;
     const co = V3().copy(u.pos).add(V3(u.ammoC % 2 ? -3 : 3, -1.5, 0).applyEuler(u.root.rotation));
     const p = launch('cruise', co, V3().copy(u.vel).multiplyScalar(0.9).add(V3(0, -3, 0)), u);
     p.aim = aimP ? V3().copy(aimP) : V3().copy(u.pos).addScaledVector(fwd, 4000); p.aim.y = heightAt(p.aim.x, p.aim.z);
+    laserOn(p, u, target);
   } else if (what === 'agm') {
     if (u.ammoG <= 0) return; u.ammoG--;
     const go = V3().copy(u.pos).add(V3(u.ammoG % 2 ? -2 : 2, -0.8, 0).applyEuler(u.root.rotation));
@@ -439,7 +440,7 @@ function updateAir(u, dt) {
       const fwd = V3(0, 0, -1).applyEuler(u.root.rotation), to = V3().copy(tp).sub(u.pos).normalize();
       if (d < 900 && d > 350 && fwd.dot(to) > 0.97) { airFire(u, 'rocket', tp); if (u.S.gun) airFire(u, 'gun', tp); }
       if (u.ammoC > 0 && d < 4000 && d > 1200 && fwd.dot(to) > 0.8) airFire(u, 'cm', tp);
-      if (d < (PSPEC[u.bombK || 'bomb'].guided ? 1600 : 420) && u.ammoB > 0) airFire(u, 'bomb', tp);
+      if (d < (PSPEC[u.bombK || 'bomb'].glide ? 4500 : PSPEC[u.bombK || 'bomb'].guided ? 1600 : 420) && u.ammoB > 0) airFire(u, 'bomb', tp);
       if (d < 220) { A.done = true; A.away = V3(u.pos.x - Math.sin(u.yaw) * 4000, 0, u.pos.z - Math.cos(u.yaw) * 4000); }
     } else {
       const aw = A.away || V3(u.pos.x - Math.sin(u.yaw) * 4000, 0, u.pos.z - Math.cos(u.yaw) * 4000);
@@ -497,9 +498,9 @@ function battleJet(u, dt, ground) {
     airMove(u, dt, V3(tp.x, heightAt(tp.x, tp.z) + alt, tp.z), u.S.maxV * 0.8, 1);
     const dot = fwd.dot(V3().copy(tp).sub(u.pos).normalize());
     if (d < 1000 && d > 300 && dot > 0.96) { if (u.ammoR > 0 && (A.gt.kind === 'veh' || Math.random() < 0.3)) airFire(u, 'rocket', tp); airFire(u, 'gun', tp); }
-    if (u.ammoC > 0 && d < 4000 && d > 1200 && dot > 0.8 && Math.random() < dt * 0.5) airFire(u, 'cm', tp);
+    if (u.ammoC > 0 && d < 4000 && d > 1200 && dot > 0.8 && Math.random() < dt * 0.5) airFire(u, 'cm', tp, A.gt);
     const kab = PSPEC[u.bombK || 'bomb'].guided;   // a guided bomb is dropped further out and steers itself in
-    if (d < (kab ? 1600 : 420) && u.ammoB > 0 && (kab || A.gt.kind === 'veh') && Math.random() < dt * 3) airFire(u, 'bomb', tp);
+    if (d < (PSPEC[u.bombK || 'bomb'].glide ? 4500 : kab ? 1600 : 420) && u.ammoB > 0 && (kab || A.gt.kind === 'veh') && Math.random() < dt * 3) airFire(u, 'bomb', tp, A.gt);
     if (d < 250) { A.breakT = rand(7, 10); const a = u.yaw + rand(-0.6, 0.6); A.bx = -Math.sin(a) * 1500; A.bz = -Math.cos(a) * 1500; A.gt = null; }
   } else {
     const c = A.center || V3(); A.ang = (A.ang || 0) + dt * 0.1;
