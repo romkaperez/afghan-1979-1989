@@ -253,6 +253,10 @@ function netEvent(e, c) {
     const p = NET.rp.get((c ? c.peer : 'h') + ':' + e[1]); if (!p || !PROJ.includes(p)) return;
     p.pos.set(e[2], e[3], e[4]); p.vel.set(e[5], e[6], e[7]);
     if (c && p.nid) NET.rel.push([c, ['g', p.nid, e[2], e[3], e[4], e[5], e[6], e[7]]]);
+  } else if (t === 'pk') {   // a bomb or a missile was shot down on the screen of the player who launched it
+    const p = NET.rp.get((c ? c.peer : 'h') + ':' + e[1]); if (!p || !PROJ.includes(p)) return;
+    p.pos.set(e[2], e[3], e[4]); p.down = true;
+    if (c && p.nid) NET.rel.push([c, ['pk', p.nid, e[2], e[3], e[4]]]);
   } else if (t === 'x') {
     const from = netFrom(e[1], c);
     blast(V3(e[2], e[3], e[4]), e[5], e[6], e[7], from, KINDS[e[8]] || 'blast');
@@ -290,6 +294,8 @@ blast = function (p, size, radius, dmg, from, kind = 'blast') {
   if (netLive() && !MP.replay && MP.q === 0 && (MP.host || netSid(from))) NET.ev.push(['x', netSid(from), r2(p.x), r2(p.y), r2(p.z), size, radius, dmg, KINDS.indexOf(kind)]);
   return _blast(p, size, radius, dmg, from, kind);
 };
+// the one who launched a munition decides when it is shot down, the others burst their copy where he says
+onProjDown = p => { if (netLive() && p.nid && !p.rep) NET.ev.push(['pk', p.nid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)]); };
 const _updateProjectiles = updateProjectiles;
 updateProjectiles = function (dt) { MP.q++; try { _updateProjectiles(dt); } finally { MP.q--; } };
 const _damage = damage;

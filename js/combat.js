@@ -176,6 +176,9 @@ function blast(p, size, radius, dmg, from, kind = 'blast') {
   if (PL && PL.body && PL.body.alive) { const d = camera.position.distanceTo(p); if (d < radius * 1.5) PL.deaf = Math.max(PL.deaf, clamp(1 - d / (radius * 1.5), 0, 1) * 2.5); }
   // nearby traps go off too
   for (const t of TRAPS) if (t.armed && t.pos.distanceTo(p) < radius * 0.5) triggerTrap(t, from);
+  // splinters of a flak shell break up a bomb or a missile right next to it (only close: a falling stick of bombs does not set itself off)
+  const sr = Math.min(radius * 0.6, 4);
+  for (const q of PROJ) if (q.hp > 0 && q.t > 0.3) { const d = q.pos.distanceTo(p); if (d < sr) hitProj(q, dmg * (1 - d / sr), from); }
 }
 
 // ======================= GUNS =======================
@@ -185,10 +188,17 @@ function fireBullet(o, dir, cal, shooter, spread = 0) {
   const C = CAL[cal]; if (shooter && PL.body && shooter.side !== PL.side) shooter.spotT = 4;
   const d = _v1.copy(dir); if (spread) { d.x += rand(-1, 1) * spread; d.y += rand(-1, 1) * spread; d.z += rand(-1, 1) * spread; } d.normalize();
   const D = d.clone(), r = castRay(o, D, 1200, shooter && shooter.inVeh ? shooter.inVeh : shooter);
-  const end = V3().copy(o).addScaledVector(D, r ? r.t : 1200);
+  const pr = rayProj(o, D, r ? r.t : 1200, shooter && shooter.inVeh ? shooter.inVeh : shooter);   // a bomb or a missile in the way
+  const end = V3().copy(o).addScaledVector(D, pr ? pr.t : r ? r.t : 1200);
   if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu') tracer(V3().copy(o).addScaledVector(D, 2), end, C.sp);
   // a bullet cracking past the player's head
   if (shooter && PL.body && shooter.side !== PL.side) { _v2.copy(camera.position).sub(o); const al = _v2.dot(D); if (al > 5 && al < (r ? r.t : 1200)) { const miss = _v2.addScaledVector(D, -al).length(); if (miss < 3) { SND.crack(camera.position); PL.supp = Math.min(1, PL.supp + 0.25); } } }
+  if (pr) {
+    impactFx(end, 'metal', D.clone().negate()); hitProj(pr.p, C.dmg * rand(0.85, 1.15), shooter);
+    if (shooter && (shooter.isPlayer || shooter.player)) HUD.hitMark(pr.p.down ? 2 : 1);
+    if (C.he) blast(end, 0.6 * C.he, 3, 40 * C.he, shooter, 'blast');
+    return null;
+  }
   if (!r) return null;
   if (r.type === 'unit') {
     const u = r.u; damage(u, C.dmg * rand(0.85, 1.15), C.kind, shooter, r.part, D);
@@ -252,10 +262,33 @@ function kabMesh(s) {
   part(g, new THREE.SphereGeometry(0.11, 10, 8), smat(0x1e1e1c), 0, 0, -1.28);
   g.scale.setScalar(s); return g;
 }
+// ---- munitions that can be shot down ----
+// Bombs, guided bombs and missiles in the air have strength: bullets and shell splinters can break them up, and then
+// they burst in the air where they were hit. Other rockets and shells are too small and fast to hit.
+const PHP = { bomb: 80, fab500: 120, fab1500: 220, fab9000: 500, rbk: 80, odab: 100, kab500: 120, kab1500: 220, upab500: 120, upab1500: 220,
+  cruise: 150, agm: 60, aam: 30, stinger: 20, atgm: 30, s24: 60, s25: 90, r227: 80 };
+const projR = p => clamp(p.S.size * 0.25, 1.2, 3);   // how close a bullet has to pass: a generous hit sphere
+let onProjDown = () => {};   // multiplayer: tells the others a munition was shot down
+// the first munition a ray goes through: { t, p }
+function rayProj(o, d, maxD, ignore) {
+  let best = maxD, hit = null;
+  for (const p of PROJ) {
+    if (!(p.hp > 0) || p.rep || p.t < 0.3 || (ignore && p.owner === ignore)) continue;
+    const R = projR(p); _rv.copy(p.pos).sub(o); const along = _rv.dot(d);
+    if (along < 0 || along > best + R) continue;
+    const off2 = _rv.lengthSq() - along * along; if (off2 > R * R) continue;
+    const t = along - Math.sqrt(R * R - off2); if (t < best) { best = Math.max(0, t); hit = p; }
+  }
+  return hit ? { t: best, p: hit } : null;
+}
+function hitProj(p, dmg, from) {
+  if (!(p.hp > 0) || p.rep) return;   // a copy from another player: the one who launched it decides
+  p.hp -= dmg; if (p.hp <= 0) { p.downBy = from || null; p.down = true; }
+}
 const projMeshDefault = () => { const g = new THREE.Group(); tubeZ(g, 0.05, 0.4, smat(0x333333), 0, 0, 0, 6); return g; };
 function launch(type, o, v, owner, target = null) {
   const S = PSPEC[type], mesh = (S.mesh || projMeshDefault)(); mesh.position.copy(o); scene.add(mesh);
-  const p = { type, S, pos: o.clone(), vel: v.clone(), owner, side: owner ? owner.side : 'none', t: 0, mesh, target, armT: type === 'rpg' ? 0.05 : 0 };
+  const p = { type, S, pos: o.clone(), vel: v.clone(), owner, side: owner ? owner.side : 'none', t: 0, mesh, target, armT: type === 'rpg' ? 0.05 : 0, hp: PHP[type] || 0 };
   PROJ.push(p);
   if (S.trail || type === 'shell115' || type === 'he73') SND.whoosh(o);
   return p;
@@ -345,6 +378,11 @@ function updateProjectiles(dt) {
   updateFibers(dt);
   for (let i = PROJ.length - 1; i >= 0; i--) {
     const p = PROJ[i], S = p.S; p.t += dt;
+    if (p.down) {   // shot down: it bursts in the air where it was hit, a burning trail of smoke falls after it
+      onProjDown(p); projBurst(p); PROJ.splice(i, 1);
+      if (p.downBy && (p.downBy.isPlayer || p.downBy.player)) HUD.msg(tr('projDown'));
+      continue;
+    }
     if (p.lase && p.aim) laserStep(p, dt);
     // guidance: the Stinger chases the hottest aircraft in front of it (a flare can fool it), the ATGM follows the gunner's aim
     if (S.guided === 'heat' && p.target) {
@@ -394,6 +432,14 @@ function updateProjectiles(dt) {
     }
     if (S.bombish || p.type === 'shell115' || p.type === 'he73') FIRE.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.03, S.bombish ? 0 : 0.3, 0.1, 0xffe0a0, 0xff9a40, 0.8, 0);
   }
+}
+// a munition shot down in the air: it goes off where it is, without its cluster or fire, plus smoke and burning bits
+function projBurst(p) {
+  p.hp = 0; p.down = false;
+  const S = p.S; p.S = Object.assign({}, S, { cluster: 0, fire: 0, mega: 0 });
+  explode(p, p.pos);
+  for (let k = 0; k < 14; k++) SMOKE.add(p.pos.x, p.pos.y, p.pos.z, rand(-4, 4) + p.vel.x * 0.1, rand(-6, 2), rand(-4, 4) + p.vel.z * 0.1, rand(3, 6), 3, 9, 0x3a3631, 0x6a645c, 0.8, 0, 1.2, -0.05);
+  for (let k = 0; k < 10; k++) FIRE.add(p.pos.x, p.pos.y, p.pos.z, rand(-15, 15), rand(-10, 8), rand(-15, 15), rand(0.6, 1.4), 0.6, 0.3, 0xffe0a0, 0xff6020, 1, 0, 0.5, -9.8);
 }
 function explode(p, at, hit) {
   scene.remove(p.mesh);
