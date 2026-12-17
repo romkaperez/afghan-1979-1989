@@ -1,0 +1,42 @@
+{
+  "name": "afghan-desktop",
+  "productName": "AFGHAN 1979-1989",
+  "version": "1.1.0",
+  "description": "Desktop build of the AFGHAN game",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "prepare-game": "node prepare.js",
+    "start": "node prepare.js && electron .",
+    "dist": "node prepare.js && electron-builder --win portable",
+    "light": "node prepare.js && node light/build.js",
+    "setup": "npm run light && node installer/build.js",
+    "all": "npm run light && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.romkaperez.afghan",
+    "productName": "AFGHAN 1979-1989",
+    "files": [
+      "main.js",
+      "preload.js",
+      "icon/icon.png",
+      "app/**/*"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "icon/icon.ico"
+    },
+    "portable": {
+      "artifactName": "AFGHAN-1979-1989.exe"
+    }
+  },
+  "devDependencies": {
+    "@neutralinojs/neu": "^11.8.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "rcedit": "^5.0.2"
+  }
+}

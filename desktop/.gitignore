@@ -1,0 +1,8 @@
+node_modules/
+dist/
+app/
+vendor/
+light/bin/
+light/resources/
+light/dist/
+light/.tmp/
