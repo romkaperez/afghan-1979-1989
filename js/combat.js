@@ -159,14 +159,14 @@ function partHit(u, dmg, from, at) {
     if (D[part] > H * 0.18 && !D[tip]) {
       D[tip] = 1; const w = tearOff(u, q => q.x * s > h.x * 0.55, 5); if (!w) D[tip] = 0.5;   // a model with no outer wing to lose still flies worse
       explosionFx(u.root.localToWorld(V3(s * h.x * 0.6, u.m.cy, 0)), 1.2, true);
-      if (me) { HUD.msg(tr('tipLost')); SND.beep(420, 0.25); }
+      if (me) { HUD.msg(tr('tipLost')); SND.beep(420, 0.25); VOICE.say('dmg'); }
     }
   } else if (part === 'tail') {
     if (D.tail > H * 0.32) { if (me) HUD.msg(tr('tailLost')); kill(u, from, 'tailX'); return; }
-    if (D.tail > H * 0.15 && !D.tailSoft) { D.tailSoft = 1; if (me) HUD.msg(tr('tailDmg')); }
+    if (D.tail > H * 0.15 && !D.tailSoft) { D.tailSoft = 1; if (me) { HUD.msg(tr('tailDmg')); VOICE.say('dmg'); } }
   } else {
-    if (D.eng > H * 0.3 && D.engOut < 1) { D.engOut = Math.min(1, D.engOut + (u.m.props && u.m.props.length > 1 ? 0.5 : 1)); D.eng = H * 0.16; if (me) { HUD.msg(tr('engOut')); SND.beep(300, 0.4); } }
-    if (D.eng > H * 0.12 && D.fire <= 0) { D.fire = rand(8, 20); if (me) HUD.msg(tr('engFire')); explosionFx(u.root.localToWorld(V3(0, u.m.cy, plane ? h.z * 0.6 : 0)), 1, true); }
+    if (D.eng > H * 0.3 && D.engOut < 1) { D.engOut = Math.min(1, D.engOut + (u.m.props && u.m.props.length > 1 ? 0.5 : 1)); D.eng = H * 0.16; if (me) { HUD.msg(tr('engOut')); SND.beep(300, 0.4); VOICE.say('engOut'); } }
+    if (D.eng > H * 0.12 && D.fire <= 0) { D.fire = rand(8, 20); if (me) { HUD.msg(tr('engFire')); VOICE.say('fire'); } explosionFx(u.root.localToWorld(V3(0, u.m.cy, plane ? h.z * 0.6 : 0)), 1, true); }
   }
 }
 // each frame, a damaged aircraft that still flies: the fire burns it and may go out, the lost wing tip pulls it over (units.js, player.js)

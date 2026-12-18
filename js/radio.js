@@ -67,3 +67,57 @@ RADIO.update = function (dt) {
     if (m.i >= m.text.length) { m.hold = m.shout ? 1.6 : 2.8; if (!m.shout) squelch(0.04); }
   } else if ((m.hold -= dt) <= 0) { RADIO.cur = null; if (!RADIO.q.length) el.style.opacity = 0; }
 };
+
+// ======================= COCKPIT VOICE =======================
+// The warning voice in the headset, through a radio: narrow band, a little overdriven, with static and a squelch
+// click. A Soviet aircraft talks in the Russian female voice, the mujahideen aircraft in a man's voice in English.
+// The flight code may call VOICE.say every frame while the danger lasts: the voice repeats the phrase with a short
+// pause, a more urgent phrase cuts in over a less urgent one.
+const VOICE = { buf: {}, cur: null, next: null, last: {} };
+VOICE.PRI = { pull: 6, stall: 5, missile: 4, fire: 3, engOut: 3, dmg: 2, speed: 1 };
+VOICE.GAP = { pull: 0.35, stall: 0.7, missile: 4, fire: 8, engOut: 8, dmg: 5, speed: 6 };   // seconds of quiet before the same phrase again
+VOICE.get = function (key, lang) {
+  const id = lang + '_' + key, C = AU.ctx;
+  if (VOICE.buf[id] || typeof VOICE_DATA === 'undefined' || !VOICE_DATA[id]) return VOICE.buf[id];
+  const raw = atob(VOICE_DATA[id]), n = raw.length;
+  // the man's voice: the same recording played lower and slower
+  const b = C.createBuffer(1, n, VOICE_DATA.rate * (lang === 'en' ? 0.8 : 1)), d = b.getChannelData(0);
+  let pk = 0.05; for (let i = 0; i < n; i++) { d[i] = (raw.charCodeAt(i) - 128) / 128; pk = Math.max(pk, Math.abs(d[i])); }
+  for (let i = 0; i < n; i++) d[i] *= 0.9 / pk;   // every phrase as loud as the others
+  return (VOICE.buf[id] = b);
+};
+VOICE.say = function (key) {
+  if (!AU.ctx || GAME.state !== 'play') return;
+  const now = anow(), lang = PL.side === 'muj' ? 'en' : 'ru', P = VOICE.PRI[key] || 0;
+  if (VOICE.cur && now < VOICE.cur.end) {
+    if (VOICE.cur.key === key) return;
+    if (P <= (VOICE.PRI[VOICE.cur.key] || 0)) { if (!VOICE.next || P > (VOICE.PRI[VOICE.next] || 0)) VOICE.next = key; return; }
+    VOICE.stop();
+  }
+  if (key in VOICE.last && now < VOICE.last[key] + (VOICE.GAP[key] ?? 2)) return;
+  const b = VOICE.get(key, lang); if (!b) return;
+  const C = AU.ctx, t = now + 0.06, out = C.createGain(); out.gain.value = 0.55; out.connect(AU.out);
+  // the radio: a narrow band, a bump in the middle and a soft overdrive
+  const hp = C.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380;
+  const lp = C.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2900;
+  const pk = C.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1600; pk.Q.value = 0.9; pk.gain.value = 7;
+  const sh = C.createWaveShaper(), cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 127.5 - 1; cv[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); } sh.curve = cv;
+  const s = C.createBufferSource(); s.buffer = b;
+  s.connect(sh); sh.connect(hp); hp.connect(pk); pk.connect(lp); lp.connect(out);
+  // static under the voice, crackling
+  const len = b.duration + 0.25, ns = C.createBufferSource(); ns.buffer = AU.noise; ns.loop = true;
+  const nf = C.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 2100; nf.Q.value = 0.6;
+  const ng = C.createGain(); ng.gain.setValueAtTime(0.0001, now);
+  for (let k = 0; k * 0.04 < len; k++) ng.gain.setValueAtTime(Math.random() < 0.12 ? rand(0.25, 0.45) : rand(0.05, 0.11), t + k * 0.04);
+  ng.gain.setValueAtTime(0.0001, t + len);
+  ns.connect(nf); nf.connect(ng); ng.connect(out);
+  burst(out, now, 'bandpass', 2600, 0.9, 0.07, 0.5);   // the squelch opening
+  burst(out, t + len, 'bandpass', 1900, 0.9, 0.14, 0.4);   // and closing
+  s.start(t); ns.start(now, Math.random() * 1.5); ns.stop(t + len + 0.2);
+  VOICE.cur = { key, end: t + b.duration, nodes: [s, ns], out };
+  s.onended = () => { if (VOICE.cur && VOICE.cur.nodes[0] === s) { VOICE.last[key] = anow(); VOICE.cur = null; const nx = VOICE.next; VOICE.next = null; if (nx) VOICE.say(nx); } };
+};
+VOICE.stop = function () {
+  const c = VOICE.cur; if (!c) return; VOICE.cur = null; VOICE.last[c.key] = anow();
+  try { c.out.gain.setTargetAtTime(0, anow(), 0.02); c.nodes.forEach(n => n.stop(anow() + 0.1)); } catch (e) {}
+};
