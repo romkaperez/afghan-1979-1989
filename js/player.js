@@ -118,6 +118,10 @@ function spawnPlayer(side, x, z, yaw, L = null) {
 function playerKey(code) {
   if (GAME.state !== 'play' || !PL.body || !PL.body.alive) return;
   if (PL.ride) { rideKey(code); return; }
+  if (PL.armor) {   // on the armour: E or Space jumps off, the hands are free for the weapon
+    if (code === 'KeyE' || code === 'Space') { armorOff(false); return; }
+    if (code === 'KeyC' || code === 'KeyZ' || code === 'KeyF' || code === 'KeyT') return;
+  } else if (!PL.veh && (code === 'KeyF' || code === 'KeyT') && liftKey(code)) return;
   if (code === 'KeyE') { const lp = !PL.veh && !PL.onGround && PL.body.alive ? loosePlane(10) : null; if (PL.veh) exitVeh(); else if (lp) boardPlane(lp.u); else if (nearestUse()) useNearest(); else PL.eLean = true; }   // E with nothing to use: lean right
   if (code === 'KeyJ' && PL.veh && isAir(PL.veh)) eject();
   if (PL.veh) {
@@ -296,6 +300,7 @@ function ridePurge() {
   endCine(); CABIN_LIGHT.intensity = 0; PL.gunMode = false;
   if (PL.chute) { scene.remove(PL.chute.g); PL.chute = null; }
   if (PL.cab) { disposeCabin(PL.cab); PL.cab = null; }
+  PL.armor = null;
   if (PL.ride) { PL.ride.root.visible = true; PL.ride = null; }
   if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); }
 }
@@ -383,6 +388,53 @@ function updateRide(dt) {
   if (PL.rideT > 0) $('cineTxt').textContent = tr('cineTxt').replace('%', Math.ceil(PL.rideT)) + ' · E — ' + tr('openDoor') + ' · V — ' + tr('view') + ' · ' + tr('cineSkip');
 }
 
+// ======================= A LIFT IN THE MIDDLE OF A BATTLE =======================
+// a friendly vehicle with its own crew: F into the troop compartment (BTR, BMP, M113), T up on the armour (any of them,
+// a tank too). The crew drives on; on the armour you sit in the open with your own weapon. E or Space — jump off
+const canLift = u => !!u && u.kind === 'veh' && u.alive && !isAir(u) && u.cls !== 'static' && u.side === PL.side && u.crew && !u.player && !u.mirror && !u.remote && u.type !== 'fuel' && u.type !== 'depot' && !u.S.arty;
+const canRideIn = u => canLift(u) && (u.S.seats || 0) > 0 && (u.cargo || 0) < u.S.seats;
+function liftKey(code) {
+  const n = nearestUse(), u = n && n.kind === 'veh' ? n.u : null;
+  if (!u) return false;
+  if (code === 'KeyF' && (u.S.seats || 0) > 0) {
+    if (!canLift(u)) { HUD.msg(tr('noDriver')); return true; }
+    if (!canRideIn(u)) { HUD.msg(tr('noSeats')); return true; }
+    startRide(u); endCine(); PL.introT = 0; PL.rideView = 'in'; PL.lookY = 0; PL.arrived = true;   // no "we're here" call: you jump when you want
+    HUD.msg(tr('inTroop')); return true;
+  }
+  if (code === 'KeyT') {
+    if (!canLift(u)) { HUD.msg(tr('noDriver')); return true; }
+    mountArmor(u); return true;
+  }
+  return false;
+}
+function mountArmor(v) {
+  // a seat on the roof, over the rear half of the hull, on a free side
+  const box = new THREE.Box3().setFromObject(v.root), top = box.max.y - v.pos.y;
+  const hx = v.m.half.x || 1.4, hz = v.m.half.z || 3, side = Math.random() < 0.5 ? -1 : 1;
+  PL.armor = { v, off: V3(side * hx * 0.45, Math.max(1.2, top - 0.35), hz * 0.35), yaw: v.yaw };
+  PL.proneT = false; PL.crouchT = false; PL.vy = 0; PL.chute = null; PL.yaw = v.yaw; PL.pitch = -0.05;
+  SND.clank(v.pos); HUD.msg(tr('onArmor'));
+}
+function armorOff(hurt) {
+  const A = PL.armor; if (!A) return; PL.armor = null;
+  const v = A.v, s = (v.m.half.x || 1.4) + 1.2, rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw), sd = A.off.x < 0 ? -1 : 1;
+  PL.body.pos.set(v.pos.x + rx * s * sd, 0, v.pos.z + rz * s * sd); collideCircle(PL.body.pos, 0.4);
+  PL.body.pos.y = heightAt(PL.body.pos.x, PL.body.pos.z); PL.body.vel.set(0, 0, 0); PL.onGround = true;
+  if (hurt) damage(PL.body, 25, 'blast', null); else HUD.msg(tr('offArmor'));
+}
+const _ar = V3(), _aq = new THREE.Quaternion();
+function updateArmor(dt) {
+  const A = PL.armor, v = A.v;
+  if (!v.alive || v.gone || !UNITS.includes(v)) { armorOff(!v.alive); return; }
+  // you turn with the hull, and the seat rides with it
+  PL.yaw += wrapA(v.yaw - A.yaw); A.yaw = v.yaw;
+  v.root.updateMatrixWorld(true); v.root.getWorldQuaternion(_aq);
+  _ar.copy(A.off).applyQuaternion(_aq).add(v.root.position);
+  PL.body.pos.copy(_ar); PL.body.vel.copy(v.vel || _v2.set(0, 0, 0)); PL.onGround = true;
+  const bump = Math.min(1, Math.abs(v.speed || 0) / 8), t = GAME.t || 0;
+  updateOnFoot(dt, V3(_ar.x, _ar.y + 0.95 + Math.sin(t * 11) * 0.02 * bump, _ar.z));
+}
 // ======================= ON FOOT =======================
 function updateOnFoot(dt, seat = null) {
   const B = PL.body;
@@ -781,8 +833,8 @@ function updatePlayer(dt) {
   PL.supp = Math.max(0, PL.supp - dt * 0.6); PL.deaf = Math.max(0, PL.deaf - dt); PL.airT = Math.max(0, PL.airT - dt);
   if (AU.master) { AU.master.gain.setTargetAtTime(0.5 * (1 - Math.min(0.3, PL.deaf * 0.15)), anow(), 0.05); AU.muffle.frequency.setTargetAtTime(PL.deaf > 0 ? lerp(16000, 600, Math.min(1, PL.deaf / 2)) : 20000, anow(), 0.08); }
   if (PL.smoke) { PL.smoke.t -= dt; if (PL.smoke.t > 0 && Math.random() < dt * 14) SMOKE.add(PL.smoke.p.x, PL.smoke.p.y + 0.3, PL.smoke.p.z, rand(-0.4, 0.4) + 0.8, rand(1.5, 3), rand(-0.4, 0.4), rand(4, 7), 0.6, 5, 0xc41e1a, 0xd8706a, 0.85, 0, 0.3, -0.05); }
-  if (!PL.body.alive) { if (PL.ride || PL.chute) ridePurge(); camera.position.y = lerp(camera.position.y, PL.body.pos.y + 0.3, Math.min(1, dt * 3)); camera.rotation.z = lerp(camera.rotation.z, 1.2, dt * 2); return; }
-  if (PL.ride) updateRide(dt); else if (PL.veh) updateInVeh(dt); else updateOnFoot(dt);
+  if (!PL.body.alive) { if (PL.ride || PL.chute || PL.armor) ridePurge(); camera.position.y = lerp(camera.position.y, PL.body.pos.y + 0.3, Math.min(1, dt * 3)); camera.rotation.z = lerp(camera.rotation.z, 1.2, dt * 2); return; }
+  if (PL.ride) updateRide(dt); else if (PL.veh) updateInVeh(dt); else if (PL.armor) updateArmor(dt); else updateOnFoot(dt);
   // shake
   if (CAM.shake > 0) { const s = CAM.shake * 0.04; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.rotation.z = rand(-s, s) * 0.5; CAM.shake = Math.max(0, CAM.shake - dt * 2.5); } else camera.rotation.z = PL.veh || PL.ride ? 0 : PL.leanRoll || 0;
   PL.hurtT = Math.max(0, PL.hurtT - dt);
