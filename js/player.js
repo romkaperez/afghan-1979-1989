@@ -248,7 +248,7 @@ function eject() {
   HUD.msg(tr('ejected'));
 }
 // climbing out of the cockpit in flight: no ejection seat, the aircraft is not lost. It flies on by itself in a shallow
-// glide, and you fall next to it with its speed: steer with W/A/S/D, dive with Ctrl, get close and press E to climb back in
+// glide; you leave with its speed but the air brakes you hard, so it is soon ahead of you. Slow and close, E climbs back in
 function climbOut() {
   const u = PL.veh; if (!u) return;
   if (u.m.cock) u.m.cock.visible = false; if (u.m.ws) u.m.ws.visible = true;
@@ -259,6 +259,9 @@ function climbOut() {
   PL.vy = u.vel.y; PL.onGround = false; PL.proneT = false; PL.chute = { t: 0, open: false, g: null, sky: true };
   PL.yaw = PL.camYaw; PL.pitch = -0.35;
   SND.whoosh(PL.body.pos);
+  // the airstream at the cockpit's edge: past 500 km/h it batters a man, past 900 km/h it kills him
+  const sp = u.vel.length();
+  if (sp > 140) { damage(PL.body, (sp - 140) * 0.9, 'blast', null); HUD.msg(tr(PL.body.alive ? 'airBlast' : 'airBlastDead')); return; }
   HUD.msg(tr('climbOut'));
 }
 // the nearest pilotless aircraft in the air near you: { u, d } or null
@@ -453,12 +456,13 @@ function updateOnFoot(dt, seat = null) {
   if (seat) { B.vel.set(0, 0, 0); PL.onGround = true; PL.vy = 0; PL.swim = false; } else {
   let mx = fx * iz + rx * ix, mz = fz * iz + rz * ix; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
   const sky = PL.chute && PL.chute.sky && !chute && !PL.onGround;   // free fall after climbing out of a plane
-  if (sky) {   // you keep the aircraft's speed; W/A/S/D push you around like a skydiver
-    // right by the plane you ride its slipstream and keep its speed (so you can climb back in); fallen behind,
-    // the air brakes you like any skydiver within a few seconds
+  if (sky) {   // a skydiver: W/A/S/D push you around a little
+    // the air brakes a falling man as the square of his speed: about 55 m/s (200 km/h) flat, 85 m/s head down with Ctrl.
+    // Out of an aircraft at 700 km/h he is left behind it within a second or two and falls like anybody else
     PL.skyNear = !!loosePlane(60);
     const a = (ix || iz ? 14 : 0) * dt; B.vel.x += mx * a; B.vel.z += mz * a;
-    const dr = 1 - Math.min(1, dt * (PL.skyNear ? 0.01 : 0.7)); B.vel.x *= dr; B.vel.z *= dr;
+    const vt = KEY.ControlLeft || KEY.ControlRight ? 85 : 55, sp = Math.hypot(B.vel.x, PL.vy, B.vel.z), f = 1 / (1 + 9.8 / (vt * vt) * sp * dt);
+    B.vel.x *= f; B.vel.z *= f; PL.vy *= f;
   } else {
   const k = Math.min(1, dt * (PL.onGround ? 10 : chute ? 2 : PL.chute ? 0.05 : 1.5)), sp2 = chute ? 5 : spd;
   B.vel.x = lerp(B.vel.x, mx * sp2 * (ix || iz ? 1 : 0), k); B.vel.z = lerp(B.vel.z, mz * sp2 * (ix || iz ? 1 : 0), k);
@@ -481,8 +485,7 @@ function updateOnFoot(dt, seat = null) {
   }
   if (PL.chute) {
     const C = PL.chute; C.t += dt;
-    // falling flat you go down about 30 m/s, head first with Ctrl up to 80; the canopy only on Space (or by itself low down)
-    if (C.sky && !C.open) { const tv = KEY.ControlLeft || KEY.ControlRight ? -80 : PL.skyNear ? -30 : -50; if (PL.vy < tv) PL.vy = Math.min(tv, lerp(PL.vy, tv, Math.min(1, dt * 1.5)) + 9.8 * dt); }
+    // in free fall the air holds the speed (above); the canopy only on Space (or by itself low down)
     if (!C.open && (C.sky ? KEY.Space && C.t > 0.5 || B.pos.y - gy < 150 : C.t > 1.2 || KEY.Space && C.t > 0.3)) { C.open = true; C.g = buildChute(); SND.whoosh(B.pos); }
     if (C.open) { if (PL.vy < -4.5) PL.vy = lerp(PL.vy, -4.5, Math.min(1, dt * 4)); C.g.position.copy(B.pos); C.g.rotation.y = PL.yaw; C.g.scale.setScalar(Math.min(1, C.g.scale.x + dt * 2.2)); }
   }
@@ -842,7 +845,10 @@ function updatePlayer(dt) {
   PL.supp = Math.max(0, PL.supp - dt * 0.6); PL.deaf = Math.max(0, PL.deaf - dt); PL.airT = Math.max(0, PL.airT - dt);
   if (AU.master) { AU.master.gain.setTargetAtTime(0.5 * (1 - Math.min(0.3, PL.deaf * 0.15)), anow(), 0.05); AU.muffle.frequency.setTargetAtTime(PL.deaf > 0 ? lerp(16000, 600, Math.min(1, PL.deaf / 2)) : 20000, anow(), 0.08); }
   if (PL.smoke) { PL.smoke.t -= dt; if (PL.smoke.t > 0 && Math.random() < dt * 14) SMOKE.add(PL.smoke.p.x, PL.smoke.p.y + 0.3, PL.smoke.p.z, rand(-0.4, 0.4) + 0.8, rand(1.5, 3), rand(-0.4, 0.4), rand(4, 7), 0.6, 5, 0xc41e1a, 0xd8706a, 0.85, 0, 0.3, -0.05); }
-  if (!PL.body.alive) { if (PL.ride || PL.chute || PL.armor) ridePurge(); camera.position.y = lerp(camera.position.y, PL.body.pos.y + 0.3, Math.min(1, dt * 3)); camera.rotation.z = lerp(camera.rotation.z, 1.2, dt * 2); return; }
+  if (!PL.body.alive) {
+    if (PL.ride || PL.chute || PL.armor) ridePurge();
+    const B = PL.body, g = heightAt(B.pos.x, B.pos.z);   // a body in the air falls
+    if (!PL.veh && !B.inVeh && B.pos.y > g + 0.05) { PL.vy = Math.max((PL.vy || 0) - 9.8 * dt, -55); B.pos.y = Math.max(g, B.pos.y + PL.vy * dt); B.pos.x += B.vel.x * dt; B.pos.z += B.vel.z * dt; B.vel.multiplyScalar(1 - Math.min(1, dt * 0.5)); B.root.position.copy(B.pos); } camera.position.y = lerp(camera.position.y, PL.body.pos.y + 0.3, Math.min(1, dt * 3)); camera.rotation.z = lerp(camera.rotation.z, 1.2, dt * 2); return; }
   if (PL.ride) updateRide(dt); else if (PL.veh) updateInVeh(dt); else if (PL.armor) updateArmor(dt); else updateOnFoot(dt);
   // shake
   if (CAM.shake > 0) { const s = CAM.shake * 0.04; camera.position.x += rand(-s, s); camera.position.y += rand(-s, s); camera.rotation.z = rand(-s, s) * 0.5; CAM.shake = Math.max(0, CAM.shake - dt * 2.5); } else camera.rotation.z = PL.veh || PL.ride ? 0 : PL.leanRoll || 0;

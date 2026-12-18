@@ -6,7 +6,7 @@ RequestExecutionLevel user
 
 !define NAME "AFGHAN 1979-1989"
 !define EXE "AFGHAN-1979-1989.exe"
-!define VERSION "1.5.2"
+!define VERSION "1.5.3"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AFGHAN-1979-1989"
 !ifndef SRC
   !define SRC "..\dist\AFGHAN-1979-1989-lite.exe"
