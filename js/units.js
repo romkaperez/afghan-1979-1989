@@ -427,6 +427,7 @@ function updateAir(u, dt) {
   if (!u.alive) return;
   engineSound(u, clamp(u.speed / u.S.maxV, 0, 1));
   if (u.player) { placeVeh(u, dt); return; }
+  if (u.loose) { flyLoose(u, dt); placeVeh(u, dt); return; }   // the pilot climbed out: it flies on by itself (player.js)
   const ground = Math.max(heightAt(u.pos.x, u.pos.z), heightAt(u.pos.x - Math.sin(u.yaw) * 150, u.pos.z - Math.cos(u.yaw) * 150));
   A.t -= dt;
   if (u.cls === 'heli') {
