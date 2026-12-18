@@ -6,7 +6,7 @@ RequestExecutionLevel user
 
 !define NAME "AFGHAN 1979-1989"
 !define EXE "AFGHAN-1979-1989.exe"
-!define VERSION "1.4.3"
+!define VERSION "1.4.4"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\AFGHAN-1979-1989"
 !ifndef SRC
   !define SRC "..\dist\AFGHAN-1979-1989-lite.exe"
@@ -74,6 +74,11 @@ Section "${NAME}" SecGame
   SetOutPath "$INSTDIR"
   !insertmacro WaitClosed
   File "/oname=${EXE}" "${SRC}"
+  ; WebView2's page cache from an older version (saves and settings live elsewhere and are kept)
+  RMDir /r "$APPDATA\${EXE}\EBWebView\Default\Cache"
+  RMDir /r "$APPDATA\${EXE}\EBWebView\Default\Code Cache"
+  RMDir /r "$APPDATA\AFGHAN-1979-1989-lite.exe\EBWebView\Default\Cache"
+  RMDir /r "$APPDATA\AFGHAN-1979-1989-lite.exe\EBWebView\Default\Code Cache"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateDirectory "$SMPROGRAMS\${NAME}"
   CreateShortcut "$SMPROGRAMS\${NAME}\${NAME}.lnk" "$INSTDIR\${EXE}" "" "$INSTDIR\${EXE}" 0

@@ -23,9 +23,14 @@ let html = fs.readFileSync(path.join(RES, 'index.html'), 'utf8');
 html = html.replace('<head>', '<head>\n<script src="__neutralino_globals.js"></script><script src="neutralino.js"></script><script src="desktop.js"></script>');
 fs.writeFileSync(path.join(RES, 'index.html'), html);
 
+// a new address for every version, so WebView2 never shows a page it kept from an older install
+const cfgFile = path.join(HERE, 'neutralino.config.json');
+const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+cfg.url = '/index.html?v=' + cfg.version;
+fs.writeFileSync(cfgFile, JSON.stringify(cfg, null, 2) + '\n');
+
 // one exe with the game embedded
 run(neu, ['build', '--embed-resources']);
-const cfg = JSON.parse(fs.readFileSync(path.join(HERE, 'neutralino.config.json'), 'utf8'));
 const name = cfg.cli.binaryName, built = path.join(HERE, 'dist', name, `${name}-win_x64.exe`);
 const out = path.join(ROOT, 'dist', 'AFGHAN-1979-1989-lite.exe');
 fs.mkdirSync(path.dirname(out), { recursive: true });

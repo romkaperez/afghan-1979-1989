@@ -381,8 +381,16 @@ onKey = code => {
   if (GAME.state === 'play') playerKey(code);
   // a browser frees the mouse on Esc by itself; a desktop window may pass the key on instead, so free it here and the game pauses
   if (code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
+  else if (GAME.state === 'menu' && $('mMis').style.display === 'flex' && /^(ArrowUp|ArrowDown|PageUp|PageDown|KeyW|KeyS)$/.test(code)) {
+    const l = $('mList'), step = /Page/.test(code) ? l.clientHeight * 0.9 : 90; l.scrollTop += /Up|KeyW/.test(code) ? -step : step;
+  }
   else if (code === 'Escape' && GAME.state === 'menu') { if ($('mMis').style.display === 'flex') show('mMain'); else if ($('mBrief').style.display === 'flex') missionMenu(GAME.side); }
 };
+// the wheel scrolls the mission list wherever the cursor is
+addEventListener('wheel', e => {
+  const l = $('mList');
+  if (GAME.state === 'menu' && $('mMis').style.display === 'flex' && !(e.target instanceof Node && l.contains(e.target))) l.scrollTop += e.deltaY;
+}, { passive: true });
 function bindUI() {
   $('bSov').onclick = () => missionMenu('sov'); $('bMuj').onclick = () => missionMenu('muj');
   $('bSet').onclick = () => settingsMenu('mMain'); $('pSet').onclick = () => settingsMenu('mPause');
