@@ -381,6 +381,7 @@ onKey = code => {
   if (GAME.state === 'play') playerKey(code);
   // a browser frees the mouse on Esc by itself; a desktop window may pass the key on instead, so free it here and the game pauses
   if (code === 'Escape' && document.pointerLockElement) document.exitPointerLock();
+  else if (code === 'Escape' && GAME.state === 'menu') { if ($('mMis').style.display === 'flex') show('mMain'); else if ($('mBrief').style.display === 'flex') missionMenu(GAME.side); }
 };
 function bindUI() {
   $('bSov').onclick = () => missionMenu('sov'); $('bMuj').onclick = () => missionMenu('muj');
