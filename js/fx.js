@@ -201,6 +201,6 @@ function updateTracers(dt) {
   TRC.lines.geometry.setDrawRange(0, n * 2); TRC.pos.needsUpdate = true;
 }
 function updateFx(dt) {
-  FIRE.update(dt); SMOKE.update(dt); updateDebris(dt); updateFires(dt); updateTracers(dt);
+  FIRE.update(dt); SMOKE.update(dt); updateDebris(dt); updateFires(dt); updateTracers(dt); updateWrecks(dt);
   for (const f of FLASHES) { if (f.t > 0) { f.t -= dt; f.l.intensity = f.i0 * Math.max(0, f.t / f.dur); } else f.l.intensity = 0; }
 }

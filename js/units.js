@@ -407,24 +407,45 @@ function transportPlane(u, dt, ground) {
   else { airMove(u, dt, V3(A.away.x, u.pos.y + 40, A.away.z), u.S.maxV, 0.3); if (Math.abs(u.pos.x) > 4500 || Math.abs(u.pos.z) > 4500) u.gone = true; }
   if (A.bombing && u.ammoB > 0 && (A.dropT = (A.dropT || 0) - dt) <= 0) { A.dropT = 0.25; u.ammoB--; launch(u.bombK || 'bomb', V3().copy(u.pos).add(V3(0, -1, 16).applyEuler(u.root.rotation)), V3().copy(u.vel), u); }
 }
+const _dmgE = V3();
 function updateAir(u, dt) {
   const m = u.m, A = u.ai;
   if (m.props) for (const p of m.props) p.rotation.z += dt * (u.alive ? 30 : 0);
   if (m.rotor) { m.rotor.rotation.y += dt * (u.alive || u.falling ? 26 : 0); if (m.tail) m.tail.rotation.x += dt * 45; m.disc.material.opacity = 0.18; }
   if (u.flareT > 0 && Math.random() < dt * 20) FIRE.add(u.pos.x + rand(-2, 2), u.pos.y, u.pos.z + rand(-2, 2), rand(-15, 15), rand(-8, 2), rand(-15, 15), rand(1.5, 2.5), 1.2, 0.5, 0xffffff, 0xffb060, 1, 0.3, 0.5, 6);
   if (u.falling) {
-    u.vel.y -= 9.8 * dt; u.vel.x *= 1 - dt * 0.3; u.vel.z *= 1 - dt * 0.3; u.pos.addScaledVector(u.vel, dt);
-    u.yaw += u.fallSpin * dt * (u.cls === 'heli' ? 1.5 : 0.3); u.roll += dt * (u.cls === 'plane' ? 0.8 : 0.3); u.pitch = lerp(u.pitch, -0.6, dt);
-    if (Math.random() < dt * 25) SMOKE.add(u.pos.x, u.pos.y + 1, u.pos.z, 0, 1, 0, rand(4, 8), 1.5, 6, 0x1d1a17, 0x55504a, 0.8, 0, 0.2, -0.1);
+    airFall(u, dt);   // combat.js: it goes down along its path, how depends on what broke
     const g = heightAt(u.pos.x, u.pos.z);
     if (u.pos.y < g + 0.5) {
-      u.falling = false; u.pos.y = g + 0.3; u.pitch = 0.1; u.roll = 0.4; explosionFx(V3().copy(u.pos).add(V3(0, 1, 0)), 4);
+      const hs = Math.hypot(u.vel.x, u.vel.z);
+      u.falling = false; u.pos.y = g + 0.3; u.pitch = 0.1; u.roll = clamp(u.roll % 6.283, -0.5, 0.5) || 0.3; explosionFx(V3().copy(u.pos).add(V3(0, 1, 0)), u.cls === 'plane' ? 5 : 4);
+      // a fast, flat hit: it ploughs on along the ground, shedding pieces
+      if (u.cls === 'plane' && hs > 25 && u.vel.y > -hs * 1.2) {
+        u.skid = { v: V3(u.vel.x, 0, u.vel.z).multiplyScalar(0.45), t: 0, boom: 0.4 };
+        const h = u.m.half; for (const s of [-1, 1]) if (Math.random() < 0.6) { const w = tearOff(u, p => p.x * s > Math.max(1.4, h.x * 0.35), 4); if (w) { w.v.y = rand(4, 9); w.v.multiplyScalar(0.5); } }
+      }
+      debris(V3().copy(u.pos).add(V3(0, 1, 0)), 30, 14, 1.6);
       blast(u.pos, 2, 12, 200, u.lastHit); u.root.traverse(o => { if (o.isMesh && o.material !== M.glass) o.material = M.burnt; }); if (m.disc) m.disc.visible = false;
       if (u.voice) { killVoice(u.voice); u.voice = null; }
     }
     placeVeh(u, dt); return;
   }
+  if (u.skid) {   // ploughing along the ground after a fast crash
+    const S = u.skid, sp = S.v.length(); S.t += dt;
+    if (sp < 0.5 || S.t > 6) { u.skid = null; return; }
+    S.v.multiplyScalar(Math.max(0, sp - dt * 22) / sp); u.pos.addScaledVector(S.v, dt); u.pos.y = heightAt(u.pos.x, u.pos.z) + 0.3;
+    u.yaw += dt * 0.3 * Math.sign(u.roll || 1) * Math.min(1, sp / 30);
+    if (Math.random() < dt * 30) SMOKE.add(u.pos.x + rand(-3, 3), u.pos.y + 0.5, u.pos.z + rand(-3, 3), rand(-2, 2), rand(1, 3), rand(-2, 2), rand(2, 4), 2, 7, 0xa08a6a, 0xc8b89c, 0.7, 0, 1.2, 0);
+    if ((S.boom -= dt) <= 0 && sp > 10) { S.boom = rand(0.5, 1.2); explosionFx(V3().copy(u.pos).add(V3(rand(-3, 3), 1, rand(-3, 3))), 2.5); }
+    u.root.position.copy(u.pos); u.root.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ'); return;
+  }
   if (!u.alive) return;
+  // a hit engine trails smoke, below a fifth of its health it burns
+  if (u.hp < u.maxHp * 0.45 && Math.random() < dt * (u.hp < u.maxHp * 0.2 ? 35 : 14)) {
+    const pl = u.cls === 'plane', e = u.root.localToWorld(_dmgE.set(0, u.m.cy + (pl ? 0 : u.m.half.y * 0.5), pl ? u.m.half.z * 0.75 : 0)), burn = u.hp < u.maxHp * 0.2;
+    SMOKE.add(e.x, e.y, e.z, 0, 0.5, 0, rand(3, 6), burn ? 1.4 : 0.9, burn ? 6 : 4, burn ? 0x1d1a17 : 0x4a4640, 0x6a655c, burn ? 0.8 : 0.55, 0, 0.3, -0.1);
+    if (burn && Math.random() < 0.6) FIRE.add(e.x, e.y, e.z, 0, 0, 0, rand(0.15, 0.35), 1.1, 0.4, 0xffd080, 0xd03a08, 0.9, 0, 1, 0);
+  }
   engineSound(u, clamp(u.speed / u.S.maxV, 0, 1));
   if (u.player) { placeVeh(u, dt); return; }
   if (u.loose) { flyLoose(u, dt); placeVeh(u, dt); return; }   // the pilot climbed out: it flies on by itself (player.js)

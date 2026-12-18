@@ -146,7 +146,7 @@ function kill(u, from, kind) {
   } else {
     const p = unitCenter(u, V3());
     const big = u.S.boom || (u.cls === 'tank' ? 5 : u.cls === 'plane' || u.cls === 'heli' ? 4 : 3);
-    if (isAir(u)) { for (const c of UNITS) if (c.inVeh === u && c.alive && !c.isPlayer) kill(c, from, kind); u.falling = true; u.fallSpin = rand(-2, 2); addFire(u.root, V3(0, u.m.cy + 0.5, 0), 2, 60); explosionFx(p, 2, true); }
+    if (isAir(u)) { for (const c of UNITS) if (c.inVeh === u && c.alive && !c.isPlayer) kill(c, from, kind); u.falling = true; u.fallSpin = rand(-2, 2); airKill(u, kind); }
     else {
       explosionFx(p, big);
       u.root.traverse(o => { if (o.isMesh && o.material !== M.glass) o.material = M.burnt; });
@@ -161,7 +161,127 @@ function kill(u, from, kind) {
   }
   onKill(u, from);
 }
-// a blast: hurts everything inside the radius, less further out; people behind a wall are spared
+// ======================= AIRFRAME BREAK-UP =======================
+// A shot-down aircraft does not drop like a stone: it keeps its speed and goes down along its path, how depends on what broke.
+// Torn-off parts are cut out of the model's own triangles and fall by themselves.
+const WRECKS = [];
+const _bm = new THREE.Matrix4(), _bi = new THREE.Matrix4(), _bp = V3(), _bq = new THREE.Quaternion(), _be = new THREE.Euler();
+// split the triangles of `u`'s model whose centre (in the model's frame) passes `test` off into a piece that flies on by itself
+function tearOff(u, test, kick = 6) {
+  const root = u.root; root.updateMatrixWorld(true); _bi.copy(root.matrixWorld).invert();
+  const g = new THREE.Group(); g.position.setFromMatrixPosition(root.matrixWorld); g.quaternion.setFromRotationMatrix(root.matrixWorld);
+  const meshes = []; root.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.visible && !Array.isArray(o.material) && !(u.m.disc && o === u.m.disc)) meshes.push(o); });
+  let tris = 0;
+  for (const o of meshes) {
+    const g0 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g0.attributes.position;
+    if (!P || P.count > 90000 || g0.attributes.position.isInterleavedBufferAttribute) continue;
+    _bm.multiplyMatrices(_bi, o.matrixWorld);
+    const keep = [], cut = [];
+    for (let t = 0; t + 2 < P.count; t += 3) {
+      _bp.set((P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3, (P.getY(t) + P.getY(t + 1) + P.getY(t + 2)) / 3, (P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3).applyMatrix4(_bm);
+      (test(_bp) ? cut : keep).push(t);
+    }
+    if (!cut.length) continue;
+    const pick = idx => {
+      const ng = new THREE.BufferGeometry();
+      for (const k in g0.attributes) {
+        const a = g0.attributes[k], s = a.itemSize, arr = new a.array.constructor(idx.length * 3 * s);
+        for (let j = 0; j < idx.length; j++) arr.set(a.array.subarray(idx[j] * s, (idx[j] + 3) * s), j * 3 * s);
+        ng.setAttribute(k, new THREE.BufferAttribute(arr, s, a.normalized));
+      }
+      return ng;
+    };
+    // the model's geometry may be shared with other aircraft of its type: give this one its own copy, never change the shared one
+    if (keep.length) o.geometry = pick(keep); else o.visible = false;
+    const pm = new THREE.Mesh(pick(cut), o.material); pm.castShadow = true; pm.userData.own = true;
+    pm.matrixAutoUpdate = false; pm.matrix.copy(_bm); g.add(pm); tris += cut.length;
+  }
+  if (!tris) return null;
+  scene.add(g);
+  const w = { g, v: V3().copy(u.vel).add(V3(rand(-1, 1), rand(0, 1), rand(-1, 1)).multiplyScalar(kick)), w: V3(rand(-3, 3), rand(-3, 3), rand(-3, 3)), t: 0, smoke: Math.random() < 0.7, down: false, drag: 0.25 };
+  WRECKS.push(w); return w;
+}
+// a whole moving part (a rotor) leaves the model as it is
+function throwPart(o, vel, spin) {
+  if (!o || !o.parent) return;
+  o.updateMatrixWorld(true); const g = new THREE.Group(); g.position.setFromMatrixPosition(o.matrixWorld); g.quaternion.setFromRotationMatrix(o.matrixWorld);
+  o.parent.remove(o); o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); g.add(o); scene.add(g);
+  WRECKS.push({ g, v: V3().copy(vel), w: spin, t: 0, smoke: false, down: false, drag: 0.15, spinPart: o });
+}
+function updateWrecks(dt) {
+  for (let i = WRECKS.length - 1; i >= 0; i--) {
+    const w = WRECKS[i], g = w.g; w.t += dt;
+    if (!w.down) {
+      w.v.y -= 9.8 * dt; w.v.multiplyScalar(1 - Math.min(1, w.drag * dt)); if (w.v.y < -60) w.v.y = -60;
+      g.position.addScaledVector(w.v, dt);
+      _bq.setFromEuler(_be.set(w.w.x * dt, w.w.y * dt, w.w.z * dt)); g.quaternion.multiply(_bq);
+      if (w.spinPart) w.spinPart.rotation.y += dt * 18 * Math.max(0, 1 - w.t / 6);
+      if (w.smoke && w.t < 12 && Math.random() < dt * 18) SMOKE.add(g.position.x, g.position.y, g.position.z, 0, 0.5, 0, rand(3, 6), 1, 4, 0x1d1a17, 0x55504a, 0.7, 0, 0.3, -0.1);
+      if (w.smoke && w.t < 4 && Math.random() < dt * 25) FIRE.add(g.position.x, g.position.y, g.position.z, 0, 0, 0, rand(0.2, 0.5), 1.2, 0.4, 0xffd080, 0xd03a08, 0.9, 0, 1, 0);
+      const h = heightAt(g.position.x, g.position.z);
+      if (g.position.y < h + 0.4) {
+        g.position.y = h + 0.4; w.down = true; w.t = 0;
+        const sp = w.v.length(); if (sp > 15) { explosionFx(V3().copy(g.position), w.spinPart ? 1 : 1.5); addFire(g, V3(0, 0.5, 0), 0.8, 30); } else debris(g.position, 6, 5, 0.8);
+        g.traverse(o => { if (o.isMesh && o.material !== M.glass) o.material = M.burnt; });
+      }
+    } else if (w.t > 150) { scene.remove(g); g.traverse(o => { if (o.isMesh && o.userData.own) o.geometry.dispose(); }); WRECKS.splice(i, 1); }
+  }
+}
+// what breaks when an aircraft is killed, and the start of its fall
+function airKill(u, kind) {
+  const m = u.m, h = m.half, plane = u.cls === 'plane', heavy = kind === 'heat' || kind === 'ap' || kind === 'blast';
+  const r = Math.random(), side = Math.random() < 0.5 ? -1 : 1; u.root.updateMatrixWorld(true);
+  const mode = plane ? (heavy && r < 0.15 ? 'blowup' : r < 0.45 ? 'wing' : r < 0.62 ? 'tail' : 'engine') : (r < 0.4 ? 'tail' : r < 0.6 ? 'rotor' : 'engine');
+  // where the engines are: jets and turboprops by their props or at the back, helicopters on top
+  const eng = plane ? (m.props && m.props.length ? m.props[Math.floor(Math.random() * m.props.length)].getWorldPosition(V3()).applyMatrix4(_bi.copy(u.root.matrixWorld).invert()) : V3(side * Math.min(1.2, h.x * 0.08), m.cy, h.z * 0.7)) : V3(0, m.cy + h.y * 0.5, h.z * 0.05);
+  u.root.updateMatrixWorld(true);
+  const ep = u.root.localToWorld(eng.clone());
+  explosionFx(ep, plane ? 2.5 : 2, true); addFire(u.root, eng, plane ? 2.4 : 2, 90);
+  const W = u.wreck = { mode, t: 0, side, eng, lift: plane ? { wing: 0.3, tail: 0.4, engine: 0.85, blowup: 0 }[mode] : 0, boomT: rand(1.5, 4), booms: mode === 'engine' ? 2 : 1, spin: 0 };
+  if (!plane && u.vel.lengthSq() < 1) u.vel.set(-Math.sin(u.yaw) * 5, 0, -Math.cos(u.yaw) * 5);
+  if (plane) {
+    if (mode === 'wing' || mode === 'blowup') tearOff(u, p => p.x * side > Math.max(0.9, h.x * 0.13) && p.z < h.z * 0.55, 8);
+    if (mode === 'tail' || mode === 'blowup') tearOff(u, p => p.z > h.z * 0.58, 6);
+    if (mode === 'blowup') { tearOff(u, p => p.x * -side > Math.max(0.9, h.x * 0.13) && p.z < h.z * 0.55, 10); explosionFx(u.root.localToWorld(V3(0, m.cy, 0)), 4, true); }
+  } else {
+    if (mode === 'tail') tearOff(u, p => p.z > h.z * 0.3, 5);
+    if (mode === 'rotor' && m.rotor) { throwPart(m.rotor, V3().copy(u.vel).add(V3(rand(-6, 6), rand(8, 14), rand(-6, 6))), V3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5))); m.rotor = null; if (m.disc) m.disc.visible = false; }
+  }
+}
+// the fall itself, each frame until it hits the ground (units.js)
+function airFall(u, dt) {
+  const W = u.wreck || (u.wreck = { mode: 'engine', t: 0, side: 1, eng: V3(), lift: 0.6, boomT: 99, booms: 0, spin: 0 }), v = u.vel, plane = u.cls === 'plane';
+  W.t += dt;
+  const hs = Math.hypot(v.x, v.z);
+  if (plane) {
+    const S = W.mode;
+    W.lift = Math.max(0, W.lift - dt * (S === 'engine' ? 0.025 : 0.06));
+    const lift = 9.8 * W.lift * clamp(hs / ((u.S.stall || u.S.maxV * 0.27)), 0, 1.2);
+    v.y += (lift - 9.8) * dt; if (v.y < -90) v.y = -90;
+    const dr = S === 'blowup' ? 0.35 : S === 'tail' ? 0.18 : S === 'wing' ? 0.1 : 0.05; v.x *= 1 - dt * dr; v.z *= 1 - dt * dr;
+    // the path curves towards the side that lost lift, the turn tightening as it goes down
+    const turn = (S === 'wing' ? 0.5 : S === 'engine' ? 0.12 : S === 'tail' ? 0.3 : 0) * W.side * Math.min(1, W.t / 2);
+    if (turn) { const c = Math.cos(turn * dt), s = Math.sin(turn * dt), x = v.x; v.x = x * c - v.z * s; v.z = x * s + v.z * c; }
+    if (hs > 2) u.yaw = angLerp(u.yaw, Math.atan2(-v.x, -v.z), Math.min(1, dt * (S === 'tail' ? 0.6 : 3)));
+    const path = Math.atan2(v.y, Math.max(1, hs));
+    if (S === 'wing') { u.roll += W.side * dt * Math.min(4, 1 + W.t * 1.2); u.pitch = lerp(u.pitch, path, Math.min(1, dt * 2)); }
+    else if (S === 'tail') { u.pitch -= dt * Math.min(2.2, 0.6 + W.t * 0.6); u.roll += dt * 0.4 * W.side; u.yaw += dt * W.side * 0.8; }
+    else if (S === 'blowup') { u.pitch -= dt * 1.4; u.roll += dt * 2.6 * W.side; u.yaw += dt * 0.7; }
+    else { u.roll = lerp(u.roll, W.side * 0.7, dt * 0.5); u.pitch = lerp(u.pitch, path, Math.min(1, dt * 1.5)); }
+    // more explosions on the way down: a fuel tank, an engine; it may lose a wing too
+    if (W.booms > 0 && (W.boomT -= dt) <= 0) {
+      W.booms--; W.boomT = rand(2, 4); explosionFx(u.root.localToWorld(V3(W.side * rand(0, u.m.half.x * 0.3), u.m.cy, rand(-1, 1) * u.m.half.z * 0.4)), 2, true);
+      if (S === 'engine' && Math.random() < 0.5) { W.mode = 'wing'; W.lift = Math.min(W.lift, 0.3); tearOff(u, p => p.x * W.side > Math.max(0.9, u.m.half.x * 0.13) && p.z < u.m.half.z * 0.55, 8); }
+    }
+  } else {
+    const S = W.mode;
+    if (S === 'tail') { W.spin = Math.min(5, W.spin + dt * 2.5); u.yaw += W.spin * dt * W.side; v.y = Math.max(v.y - 9.8 * dt, -14 - W.t * 2); v.x *= 1 - dt * 0.6; v.z *= 1 - dt * 0.6; u.roll = Math.sin(W.t * 3) * 0.25; u.pitch = lerp(u.pitch, -0.25, dt); }
+    else if (S === 'rotor') { v.y -= 9.8 * dt; v.x *= 1 - dt * 0.15; v.z *= 1 - dt * 0.15; u.roll += dt * 0.9 * W.side; u.pitch -= dt * 0.5; }
+    else { v.y = Math.max(v.y - 9.8 * dt, -11); const k = 1 - dt * 0.3; v.x *= k; v.z *= k; u.yaw += dt * 0.8 * W.side; u.roll = lerp(u.roll, 0.3 * W.side, dt); u.pitch = lerp(u.pitch, -0.2, dt); }
+  }
+  u.pos.addScaledVector(v, dt);
+  if (Math.random() < dt * 30) { const e = u.root.localToWorld(_bp.copy(W.eng)); SMOKE.add(e.x, e.y, e.z, 0, 1, 0, rand(5, 9), 1.5, 6, 0x1d1a17, 0x55504a, 0.8, 0, 0.2, -0.1); }
+}
 function blast(p, size, radius, dmg, from, kind = 'blast') {
   explosionFx(p, size);
   for (const u of UNITS) {
