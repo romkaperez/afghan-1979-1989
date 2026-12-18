@@ -127,6 +127,7 @@ function castRay(o, d, maxD, ignore) {
 const ARMF = { mine: [3, 1, 0.25, 0.35], bullet: [0.55, 0.12, 0, 0], hmg: [1, 0.6, 0.3, 0.02], blast: [1, 1, 0.55, 0.3], heat: [1.2, 1.2, 1.25, 0.9], ap: [1.5, 1.5, 1.4, 1.1] };
 let onKill = () => {}, onPlayerHurt = () => {};
 function damage(u, amount, kind, from, part = 'body', dir = null) {
+  const at = u.hitAt; u.hitAt = null;   // where it was hit (set by the caller), for an aircraft's damage by part
   if (!u.alive || u.god) return;
   let dmg = amount;
   if (u.kind === 'man') { if (part === 'head') dmg *= 2.6; if (kind === 'blast' || kind === 'heat') dmg *= 1; }
@@ -136,6 +137,51 @@ function damage(u, amount, kind, from, part = 'body', dir = null) {
   if (u.ai) { u.ai.alert = 3; if (from && from.alive !== undefined && !u.ai.target && enemyOf(u, from)) u.ai.target = from; }
   if (u.isPlayer || u.player) onPlayerHurt(dmg, dir, from);
   if (u.hp <= 0) kill(u, from, kind);
+  else if (at && isAir(u)) partHit(u, dmg, from, at);
+}
+// ---- aircraft damage by part, as in War Thunder: each wing, the tail and the engine take their own hits ----
+// A wing loses its tip first (the aircraft rolls towards it and needs more speed to fly), then the whole wing;
+// a hit engine catches fire and loses power; a shot-through tail goes soft and then comes off.
+function partHit(u, dmg, from, at) {
+  const D = u.dmg || (u.dmg = { wl: 0, wr: 0, tail: 0, eng: 0, tipL: 0, tipR: 0, fire: 0, engOut: 0, tailSoft: 0 });
+  u.root.updateMatrixWorld(true);
+  const p = u.root.worldToLocal(V3().copy(at)), h = u.m.half, plane = u.cls === 'plane', H = u.maxHp, me = u.player || u.isPlayer;
+  const wingX = Math.max(0.9, h.x * 0.13);
+  let part;
+  if (plane && Math.abs(p.x) > wingX && p.z < h.z * 0.55) part = p.x < 0 ? 'wl' : 'wr';
+  else if (p.z > h.z * (plane ? 0.58 : 0.3)) part = 'tail';
+  else part = Math.random() < (plane ? 0.4 : 0.3) ? 'eng' : null;
+  if (!part) return;
+  D[part] += dmg;
+  if (part === 'wl' || part === 'wr') {
+    const s = part === 'wl' ? -1 : 1, tip = s < 0 ? 'tipL' : 'tipR';
+    if (D[part] > H * 0.4) { if (me) HUD.msg(tr('wingLost')); u.shotWing = true; kill(u, from, s < 0 ? 'wingL' : 'wingR'); return; }
+    if (D[part] > H * 0.18 && !D[tip]) {
+      D[tip] = 1; const w = tearOff(u, q => q.x * s > h.x * 0.55, 5); if (!w) D[tip] = 0.5;   // a model with no outer wing to lose still flies worse
+      explosionFx(u.root.localToWorld(V3(s * h.x * 0.6, u.m.cy, 0)), 1.2, true);
+      if (me) { HUD.msg(tr('tipLost')); SND.beep(420, 0.25); }
+    }
+  } else if (part === 'tail') {
+    if (D.tail > H * 0.32) { if (me) HUD.msg(tr('tailLost')); kill(u, from, 'tailX'); return; }
+    if (D.tail > H * 0.15 && !D.tailSoft) { D.tailSoft = 1; if (me) HUD.msg(tr('tailDmg')); }
+  } else {
+    if (D.eng > H * 0.3 && D.engOut < 1) { D.engOut = Math.min(1, D.engOut + (u.m.props && u.m.props.length > 1 ? 0.5 : 1)); D.eng = H * 0.16; if (me) { HUD.msg(tr('engOut')); SND.beep(300, 0.4); } }
+    if (D.eng > H * 0.12 && D.fire <= 0) { D.fire = rand(8, 20); if (me) HUD.msg(tr('engFire')); explosionFx(u.root.localToWorld(V3(0, u.m.cy, plane ? h.z * 0.6 : 0)), 1, true); }
+  }
+}
+// each frame, a damaged aircraft that still flies: the fire burns it and may go out, the lost wing tip pulls it over (units.js, player.js)
+const _pf = V3();
+function partFrame(u, dt) {
+  const D = u.dmg; if (!D) return null;
+  if (D.fire > 0) {
+    D.fire -= dt; u.hp -= u.maxHp * 0.012 * dt; if (u.hp <= 0) { kill(u, u.lastHit, 'fire'); return null; }
+    const e = u.root.localToWorld(_pf.set(0, u.m.cy + (u.cls === 'plane' ? 0 : u.m.half.y * 0.5), u.cls === 'plane' ? u.m.half.z * 0.7 : 0));
+    if (Math.random() < dt * 40) FIRE.add(e.x, e.y, e.z, 0, 0, 0, rand(0.2, 0.45), 1.6, 0.5, 0xffd080, 0xd03a08, 0.95, 0, 1, 0);
+    if (Math.random() < dt * 25) SMOKE.add(e.x, e.y, e.z, 0, 0.5, 0, rand(4, 8), 1.5, 6, 0x1d1a17, 0x55504a, 0.85, 0, 0.3, -0.1);
+    if (D.fire <= 0 && (u.player || u.isPlayer) && u.alive) HUD.msg(tr('fireOut'));
+  }
+  // what is left of the aircraft: a bank towards the shorter wing, more speed needed to fly, less power, softer pitch
+  return { bank: (D.tipL - D.tipR) * 0.45, lift: 1 + 0.3 * (D.tipL + D.tipR), power: 1 - 0.55 * D.engOut, pitch: D.tailSoft ? 0.55 : 1 };
 }
 function kill(u, from, kind) {
   if (!u.alive) return;
@@ -201,7 +247,7 @@ function tearOff(u, test, kick = 6) {
   const c = box.getCenter(V3()), sz = box.getSize(V3()), sh = new THREE.Matrix4().makeTranslation(-c.x, -c.y, -c.z);
   for (const pm of g.children) pm.matrix.premultiply(sh);
   g.position.copy(c).applyMatrix4(root.matrixWorld);
-  scene.add(g);
+  scene.add(g); u.m.pts = null;   // its extremities are found again without the lost piece
   const w = { g, v: V3().copy(u.vel).add(V3(rand(-1, 1), rand(0, 1), rand(-1, 1)).multiplyScalar(kick)), w: V3(rand(-2.5, 2.5), rand(-2.5, 2.5), rand(-2.5, 2.5)), t: 0, smoke: Math.random() < 0.7, hit: false, rest: false,
     r: clamp(Math.min(sz.x, sz.y, sz.z) * 0.5 + 0.25, 0.3, 1.5), drag: 0.45 };
   WRECKS.push(w); return w;
@@ -255,13 +301,51 @@ function updateWrecks(dt) {
     if (w.t > 60) { w.rest = true; w.t = 0; }   // never left moving for ever
   }
 }
+// ---- the extremities of an aircraft: wing tips, nose, tail, fin top ----
+// Found once per model from its own vertices, so a B-52's 56 m of wing touches the ground like it should.
+function airPoints(u) {
+  if (u.m.pts) return u.m.pts;
+  const root = u.root; root.updateMatrixWorld(true); _bi.copy(root.matrixWorld).invert();
+  const ex = { l: null, r: null, n: null, t: null, f: null }, val = { l: 1e9, r: -1e9, n: 1e9, t: -1e9, f: -1e9 }, v = V3();
+  root.traverse(o => {
+    if (!o.isMesh || o.isInstancedMesh || !o.visible || (u.m.disc && o === u.m.disc)) return;
+    const P = o.geometry.attributes.position; if (!P) return;
+    _bm.multiplyMatrices(_bi, o.matrixWorld);
+    for (let i = 0; i < P.count; i++) {
+      v.fromBufferAttribute(P, i).applyMatrix4(_bm);
+      if (v.x < val.l) { val.l = v.x; ex.l = v.clone(); } if (v.x > val.r) { val.r = v.x; ex.r = v.clone(); }
+      if (v.z < val.n) { val.n = v.z; ex.n = v.clone(); } if (v.z > val.t) { val.t = v.z; ex.t = v.clone(); }
+      if (v.y > val.f) { val.f = v.y; ex.f = v.clone(); }
+    }
+  });
+  const pts = [];
+  if (ex.l) pts.push({ p: ex.l, side: -1 }, { p: ex.r, side: 1 }, { p: ex.n, side: 0 }, { p: ex.t, side: 0 }, { p: ex.f, side: 0 });
+  // halfway out along each wing too, so a wing laid on a ridge is caught between the tip and the body
+  if (ex.l) pts.push({ p: ex.l.clone().multiplyScalar(0.5), side: -1 }, { p: ex.r.clone().multiplyScalar(0.5), side: 1 });
+  return (u.m.pts = pts);
+}
+const _ap = V3();
+function inBuilding(p) {
+  for (const b of bldNear(p.x, p.z)) if (p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < b.y1) return true;
+  return false;
+}
+// does any extremity touch the ground or a building? null, or { side: -1 left wing, 1 right wing, 0 nose, tail or fin }
+function airTouch(u) {
+  const pts = airPoints(u); u.root.updateMatrixWorld(true);
+  for (const q of pts) {
+    const p = u.root.localToWorld(_ap.copy(q.p));
+    if (p.y < heightAt(p.x, p.z) + 0.2 || inBuilding(p)) return q;
+  }
+  return null;
+}
 // what breaks when an aircraft is killed, and the start of its fall
 function airKill(u, kind) {
   const m = u.m, h = m.half, plane = u.cls === 'plane', heavy = kind === 'heat' || kind === 'ap' || kind === 'blast';
-  const r = Math.random(), side = Math.random() < 0.5 ? -1 : 1; u.root.updateMatrixWorld(true);
+  const r = Math.random(); let side = Math.random() < 0.5 ? -1 : 1; u.root.updateMatrixWorld(true);
+  if (kind === 'wingL') side = -1; else if (kind === 'wingR') side = 1;
   // flown into the ground or a mountain: it breaks up right there, nothing left to fly on
-  const crash = kind === 'crash';
-  const mode = crash ? 'blowup' : plane ? (heavy && r < 0.15 ? 'blowup' : r < 0.45 ? 'wing' : r < 0.62 ? 'tail' : 'engine') : (r < 0.4 ? 'tail' : r < 0.6 ? 'rotor' : 'engine');
+  const crash = kind === 'crash', tip = kind === 'wingL' ? -1 : kind === 'wingR' ? 1 : 0;   // a wing tip caught the ground or a house, or a wing was shot off
+  const mode = kind === 'tailX' ? 'tail' : tip ? 'wing' : crash ? 'blowup' : plane ? (heavy && r < 0.15 ? 'blowup' : r < 0.45 ? 'wing' : r < 0.62 ? 'tail' : 'engine') : (r < 0.4 ? 'tail' : r < 0.6 ? 'rotor' : 'engine');
   if (crash) { u.crash = true; u.vel.multiplyScalar(0.12); u.vel.y = Math.abs(u.vel.y) * 0.3; }
   // where the engines are: jets and turboprops by their props or at the back, helicopters on top
   const eng = plane ? (m.props && m.props.length ? m.props[Math.floor(Math.random() * m.props.length)].getWorldPosition(V3()).applyMatrix4(_bi.copy(u.root.matrixWorld).invert()) : V3(side * Math.min(1.2, h.x * 0.08), m.cy, h.z * 0.7)) : V3(0, m.cy + h.y * 0.5, h.z * 0.05);
@@ -271,7 +355,8 @@ function airKill(u, kind) {
   const W = u.wreck = { mode, t: 0, side, eng, lift: plane ? { wing: 0.3, tail: 0.4, engine: 0.85, blowup: 0 }[mode] : 0, boomT: rand(1.5, 4), booms: mode === 'engine' ? 2 : 1, spin: 0 };
   if (!plane && u.vel.lengthSq() < 1) u.vel.set(-Math.sin(u.yaw) * 5, 0, -Math.cos(u.yaw) * 5);
   if (plane) {
-    if (mode === 'wing' || mode === 'blowup') tearOff(u, p => p.x * side > Math.max(0.9, h.x * 0.13) && p.z < h.z * 0.55, 8);
+    if (mode === 'wing' || mode === 'blowup') { const w = tearOff(u, p => p.x * side > Math.max(0.9, h.x * 0.13) && p.z < h.z * 0.55, 8); if (tip && w && !u.shotWing) { w.v.multiplyScalar(0.15); w.v.y = Math.abs(w.v.y) + 3; } }
+    if (tip && !u.shotWing) u.vel.multiplyScalar(0.8);   // the wing digging into the ground drags it round
     if (mode === 'tail' || mode === 'blowup') tearOff(u, p => p.z > h.z * 0.58, 6);
     if (mode === 'blowup') { tearOff(u, p => p.x * -side > Math.max(0.9, h.x * 0.13) && p.z < h.z * 0.55, 10); explosionFx(u.root.localToWorld(V3(0, m.cy, 0)), 4, true); }
   } else {
@@ -327,6 +412,7 @@ function blast(p, size, radius, dmg, from, kind = 'blast') {
     const c = unitCenter(u, _v2), d = c.distanceTo(p); if (d > radius) continue;
     if (u.kind === 'man' && !u.inVeh && d > 2 && !losClear(_v3.copy(p).add(V3(0, 0.4, 0)), c)) continue;
     const k = (1 - d / radius) ** 1.6;
+    if (isAir(u)) u.hitAt = p;
     damage(u, dmg * k, kind, from, 'body', V3().copy(c).sub(p).normalize());
     if (u.kind === 'man' && !u.alive) u.m.fallDir = -1.45;
   }
@@ -359,7 +445,7 @@ function fireBullet(o, dir, cal, shooter, spread = 0) {
   }
   if (!r) return null;
   if (r.type === 'unit') {
-    const u = r.u; damage(u, C.dmg * rand(0.85, 1.15), C.kind, shooter, r.part, D);
+    const u = r.u; if (isAir(u)) u.hitAt = end; damage(u, C.dmg * rand(0.85, 1.15), C.kind, shooter, r.part, D);
     impactFx(end, u.kind === 'man' ? 'flesh' : 'metal', D.clone().negate());
     if (shooter && (shooter.isPlayer || shooter.player)) HUD.hitMark(u.kind === 'man' ? (u.alive ? 1 : 2) : (u.arm >= 2 && C.kind === 'bullet' ? 0 : 1));
   } else impactFx(end, r.type === 'ground' ? 'ground' : 'wall', normalAt(end.x, end.z, V3()));

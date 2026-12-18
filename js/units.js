@@ -416,7 +416,19 @@ function updateAir(u, dt) {
   if (u.falling) {
     airFall(u, dt);   // combat.js: it goes down along its path, how depends on what broke
     const g = heightAt(u.pos.x, u.pos.z);
-    if (u.pos.y < g + 0.5 || u.onBld) {
+    u.root.position.copy(u.pos); u.root.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ');
+    let tq = u.pos.y < g + 60 ? airTouch(u) : null;   // a wing, the nose or the tail reaches the ground or a roof first
+    if (tq && tq.side && u.pos.y > g + 3) {
+      // a wing strikes first: it tears off there and the rest cartwheels on
+      const W = u.wreck, s = tq.side; W.cut = W.cut || {};
+      if (!W.cut[s]) {
+        W.cut[s] = true; const h = u.m.half, w = tearOff(u, p => p.x * s > Math.max(0.9, h.x * 0.13), 3);
+        if (w) w.v.multiplyScalar(0.15);
+        explosionFx(u.root.localToWorld(_dmgE.copy(tq.p)), 3); u.vel.multiplyScalar(0.6); u.vel.y = Math.max(u.vel.y, 3); W.mode = 'blowup'; W.lift = 0; tq = null;
+      }
+    }
+    if (tq && u.pos.y > g + 0.5 && inBuilding(u.root.localToWorld(_dmgE.copy(tq.p)))) u.onBld = true;   // held up where it struck a roof or a wall; on the ground it settles flat
+    if (u.pos.y < g + 0.5 || u.onBld || tq) {
       const hs = Math.hypot(u.vel.x, u.vel.z);
       u.falling = false; if (!u.onBld) u.pos.y = g + 0.3; u.pitch = 0.1; u.roll = clamp(u.roll % 6.283, -0.5, 0.5) || 0.3; explosionFx(V3().copy(u.pos).add(V3(0, 1, 0)), u.cls === 'plane' ? 5 : 4);
       // a fast, flat hit: it ploughs on along the ground, shedding pieces
@@ -429,24 +441,27 @@ function updateAir(u, dt) {
       debris(V3().copy(u.pos).add(V3(0, 1, 0)), 30, 14, 1.6);
       blast(u.pos, 2, 12, 200, u.lastHit); u.root.traverse(o => { if (o.isMesh && o.material !== M.glass) o.material = M.burnt; }); if (m.disc) m.disc.visible = false;
       if (u.voice) { killVoice(u.voice); u.voice = null; }
+      if (!u.onBld) settleWreck(u);
     }
     placeVeh(u, dt); return;
   }
   if (u.skid) {   // ploughing along the ground after a fast crash
     const S = u.skid, sp = S.v.length(); S.t += dt;
-    if (sp < 0.5 || S.t > 6) { u.skid = null; return; }
+    if (sp < 0.5 || S.t > 6) { u.skid = null; settleWreck(u); placeVeh(u, dt); return; }
     S.v.multiplyScalar(Math.max(0, sp - dt * 22) / sp);
     // a steep slope or a wall ahead stops it dead
     const nx = u.pos.x + S.v.x * dt, nz = u.pos.z + S.v.z * dt, rise = heightAt(nx, nz) - heightAt(u.pos.x, u.pos.z);
     _dmgE.set(S.v.x / sp, 0, S.v.z / sp);
-    if (rise > sp * dt * 0.6 || rayBld(V3(u.pos.x, u.pos.y + 1.5, u.pos.z), _dmgE, sp * dt + u.m.half.z * 0.6)) { explosionFx(V3().copy(u.pos).add(V3(0, 1.5, 0)), 3); u.skid = null; return; }
-    u.pos.x = nx; u.pos.z = nz; u.pos.y = heightAt(u.pos.x, u.pos.z) + 0.3;
+    if (rise > sp * dt * 0.6 || rayBld(V3(u.pos.x, u.pos.y + 1.5, u.pos.z), _dmgE, sp * dt + u.m.half.z * 0.6)) { explosionFx(V3().copy(u.pos).add(V3(0, 1.5, 0)), 3); u.skid = null; settleWreck(u); placeVeh(u, dt); return; }
+    u.pos.x = nx; u.pos.z = nz;
     u.yaw += dt * 0.3 * Math.sign(u.roll || 1) * Math.min(1, sp / 30);
+    settleWreck(u);   // it rides the slope under its wings, not through it
     if (Math.random() < dt * 30) SMOKE.add(u.pos.x + rand(-3, 3), u.pos.y + 0.5, u.pos.z + rand(-3, 3), rand(-2, 2), rand(1, 3), rand(-2, 2), rand(2, 4), 2, 7, 0xa08a6a, 0xc8b89c, 0.7, 0, 1.2, 0);
     if ((S.boom -= dt) <= 0 && sp > 10) { S.boom = rand(0.5, 1.2); explosionFx(V3().copy(u.pos).add(V3(rand(-3, 3), 1, rand(-3, 3))), 2.5); }
     u.root.position.copy(u.pos); u.root.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ'); return;
   }
   if (!u.alive) return;
+  u.pf = partFrame(u, dt); if (!u.alive) return;   // combat.js: a burning engine, a lost wing tip, a shot-up tail
   // a hit engine trails smoke, below a fifth of its health it burns
   if (u.hp < u.maxHp * 0.45 && Math.random() < dt * (u.hp < u.maxHp * 0.2 ? 35 : 14)) {
     const pl = u.cls === 'plane', e = u.root.localToWorld(_dmgE.set(0, u.m.cy + (pl ? 0 : u.m.half.y * 0.5), pl ? u.m.half.z * 0.75 : 0)), burn = u.hp < u.maxHp * 0.2;
@@ -512,6 +527,34 @@ function updateAir(u, dt) {
     if (u.pos.y < ground + 15) u.pos.y = ground + 15;
   }
   placeVeh(u, dt);
+  if (u.pf) { u.root.rotation.z += u.pf.bank; u.pos.y -= ((u.pf.lift - 1) * 10 + (1 - u.pf.power) * 5) * dt; }   // it hangs on the shorter wing and sinks
+  // an AI plane flying low over hills: a wing tip, the nose or the tail can catch a ridge or a house too
+  if (u.cls === 'plane' && u.pos.y - heightAt(u.pos.x, u.pos.z) < u.m.half.x + u.m.half.z + 10) {
+    const tq = airTouch(u); if (tq) kill(u, null, tq.side < 0 ? 'wingL' : tq.side > 0 ? 'wingR' : 'crash');
+  }
+}
+// a wreck lying on a slope: tilted to the ground under its wing tips, nose and tail, so a long wing does not sink into the hill
+function settleWreck(u) {
+  const pts = airPoints(u), c = Math.cos(u.yaw), s = Math.sin(u.yaw);
+  let L = null, R = null, N = null, T = null;
+  for (const q of pts) { const p = q.p; if (!L || p.x < L.x) L = p; if (!R || p.x > R.x) R = p; if (!N || p.z < N.z) N = p; if (!T || p.z > T.z) T = p; }
+  if (!L) { u.pos.y = heightAt(u.pos.x, u.pos.z) + 0.3; return; }
+  // where each point would be with the wreck lying flat (yaw only)
+  const hAt = p => heightAt(u.pos.x + p.x * c + p.z * s, u.pos.z - p.x * s + p.z * c);
+  const hL = hAt(L), hR = hAt(R), hN = hAt(N), hT = hAt(T), h0 = heightAt(u.pos.x, u.pos.z);
+  u.roll = R.x - L.x > 1 ? Math.atan2(hR - hL, R.x - L.x) : 0;
+  u.pitch = T.z - N.z > 1 ? Math.atan2(hN - hT, T.z - N.z) : 0;
+  u.pos.y = Math.max(h0, (hL + hR) / 2, (hN + hT) / 2) + 0.3;
+  // then lift it until no part of it (engines, belly, fin) is under the ground: it rests on whatever it lies on
+  if (!u.m.hull || u.m.hullN !== u.m.pts) {
+    const root = u.root; root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), mm = new THREE.Matrix4(), hull = [];
+    root.traverse(o => { if (!o.isMesh || !o.visible || (u.m.disc && o === u.m.disc)) return; const P = o.geometry.attributes.position; if (!P) return; mm.multiplyMatrices(inv, o.matrixWorld); const st = Math.max(1, Math.floor(P.count / 40)); for (let i = 0; i < P.count; i += st) hull.push(V3().fromBufferAttribute(P, i).applyMatrix4(mm)); });
+    u.m.hull = hull; u.m.hullN = u.m.pts;
+  }
+  u.root.position.copy(u.pos); u.root.rotation.set(u.pitch, u.yaw, u.roll, 'YXZ'); u.root.updateMatrixWorld(true);
+  // its lowest point rests on the ground: up out of a hill, or down off a hump into a hollow
+  let gap = 1e9; for (const p of u.m.hull) { const w = u.root.localToWorld(_dmgE.copy(p)); gap = Math.min(gap, w.y - heightAt(w.x, w.z)); }
+  if (gap < 1e8) u.pos.y -= clamp(gap - 0.1, -40, 40);
 }
 // a fighter or attack aircraft in a battle: it hunts enemy aircraft (fighters first), otherwise makes attack runs
 // on ground targets near the front, breaks away and comes round again

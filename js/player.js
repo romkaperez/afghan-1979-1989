@@ -282,7 +282,8 @@ function flyLoose(u, dt) {
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.pos.addScaledVector(u.vel, dt);
   if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.5);
-  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { u.loose = null; kill(u, null, 'crash'); }
+  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { u.loose = null; kill(u, null, 'crash'); return; }
+  const tq = airTouch(u); if (tq) { u.loose = null; kill(u, null, tq.side < 0 ? 'wingL' : tq.side > 0 ? 'wingR' : 'crash'); }
 }
 // ======================= RIDING AS A TROOPER =======================
 // the AI drives; you sit in the troop compartment with the guys. E opens the rear doors, E again and you jump
@@ -764,7 +765,8 @@ function flyPlane(u, dt) {
   const swK = u.m.wings ? u.sweep || 0 : -1;
   // the real top speed of the type (S.vmax) on full throttle and afterburner; without the afterburner a jet fighter
   // gets about 55% of it, a subsonic aircraft 90%; with the wings spread a swing-wing jet cannot reach it
-  const top = (swK < 0 ? 1 : lerp(0.8, 1, swK)) * (u.S.vmax || u.S.maxV) * (0.32 + 0.68 * u.thr) * (wep ? 1 : u.S.mach ? 0.55 : 0.9);
+  const pf = u.pf || { bank: 0, lift: 1, power: 1, pitch: 1 };   // damage by part (combat.js)
+  const top = pf.power * (swK < 0 ? 1 : lerp(0.8, 1, swK)) * (u.S.vmax || u.S.maxV) * (0.32 + 0.68 * u.thr) * (wep ? 1 : u.S.mach ? 0.55 : 0.9);
   // the engine pulls towards the top speed of this throttle (a jet on afterburner harder), and gravity takes speed
   // in a climb and gives it back in a dive: a long steep climb bleeds the speed away
   if (!(u.speed > 0)) u.speed = 150;
@@ -772,7 +774,7 @@ function flyPlane(u, dt) {
   u.speed = Math.max(0, u.speed + (acc - 9.8 * Math.sin(u.pitch)) * dt);
   // the stall: below the stall speed the wing stops carrying the aircraft. It sinks, the controls go soft, the nose
   // drops and a wing goes down. Out of it: nose down and throttle, gain speed, then pull out
-  const stallV = u.S.stall || u.S.maxV * 0.27, lift = clamp((u.speed / stallV) ** 2, 0, 1);
+  const stallV = (u.S.stall || u.S.maxV * 0.27) * pf.lift, lift = clamp((u.speed / stallV) ** 2, 0, 1);
   if (!u.stalled && u.speed < stallV) { u.stalled = true; u.spinDir = Math.random() < 0.5 ? -1 : 1; HUD.warn(tr('stall')); }
   if (u.stalled && u.speed > stallV * 1.2 && u.pitch < 0.15) u.stalled = false;
   if (lift < 1) u.sink = Math.min(70, (u.sink || 0) + 9.8 * (1 - lift) * dt);
@@ -781,19 +783,22 @@ function flyPlane(u, dt) {
   if (u.stalled && (PL.stallT = (PL.stallT || 0) - dt) <= 0) { PL.stallT = 0.5; SND.beep(500, 0.2); }   // the stall warning horn
   const dir = V3(0, 0, -1).applyEuler(new THREE.Euler(aimP + 0.08, aimY, 0, 'YXZ'));
   const wy = Math.atan2(-dir.x, -dir.z), wp = Math.asin(clamp(dir.y, -1, 1));
-  const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, trn = (u.S.ptr || (heavy ? 0.35 : 0.85)) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK)) * (u.stalled ? 0.2 : 1);   // spread wings turn harder
+  const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, trn = (u.S.ptr || (heavy ? 0.35 : 0.85)) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK)) * (u.stalled ? 0.2 : 1) * pf.pitch;   // spread wings turn harder; a shot-up tail answers less
   const roll = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0);
   u.yaw += clamp(ey, -trn * dt, trn * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -trn * 0.85 * dt, trn * 0.85 * dt);
   if (u.stalled) { u.pitch -= (0.45 + 0.5 * (1 - lift)) * dt; u.yaw += u.spinDir * (1 - lift * 0.6) * dt * 0.7; }
   u.pitch = clamp(u.pitch, -1.3, 1.3);
   u.roll = u.stalled ? lerp(u.roll, u.spinDir * (0.9 + 0.3 * Math.sin((GAME.t || 0) * 2.3)), Math.min(1, dt * 2))
-    : lerp(u.roll, clamp(ey * 2.2, -1.3, 1.3) + roll * 0.9, Math.min(1, dt * 3));
+    : lerp(u.roll, clamp(ey * 2.2, -1.3, 1.3) + roll * 0.9 + pf.bank, Math.min(1, dt * 3));
+  u.yaw += pf.bank * 0.25 * dt;   // the shorter wing pulls it round: hold the opposite bank to fly straight
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.vel.y -= u.sink || 0;
   u.pos.addScaledVector(u.vel, dt);
   if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'crash'); return; }
   if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); }
   placeVeh(u, dt);
+  // a wing tip, the nose or the tail in the ground or a house: a wing tears off, anything else is a crash
+  const tq = airTouch(u); if (tq) { if (tq.side) HUD.msg(tr('wingLost')); kill(u, null, tq.side < 0 ? 'wingL' : tq.side > 0 ? 'wingR' : 'crash'); return; }
   engineSound(u, u.thr + (wep ? 0.2 : 0));
   airWeapons(u, dt);
 }
