@@ -416,11 +416,13 @@ function updateAir(u, dt) {
   if (u.falling) {
     airFall(u, dt);   // combat.js: it goes down along its path, how depends on what broke
     const g = heightAt(u.pos.x, u.pos.z);
-    if (u.pos.y < g + 0.5) {
+    if (u.pos.y < g + 0.5 || u.onBld) {
       const hs = Math.hypot(u.vel.x, u.vel.z);
-      u.falling = false; u.pos.y = g + 0.3; u.pitch = 0.1; u.roll = clamp(u.roll % 6.283, -0.5, 0.5) || 0.3; explosionFx(V3().copy(u.pos).add(V3(0, 1, 0)), u.cls === 'plane' ? 5 : 4);
+      u.falling = false; if (!u.onBld) u.pos.y = g + 0.3; u.pitch = 0.1; u.roll = clamp(u.roll % 6.283, -0.5, 0.5) || 0.3; explosionFx(V3().copy(u.pos).add(V3(0, 1, 0)), u.cls === 'plane' ? 5 : 4);
       // a fast, flat hit: it ploughs on along the ground, shedding pieces
-      if (u.cls === 'plane' && hs > 25 && u.vel.y > -hs * 1.2) {
+      // (not into a mountainside, a house, or after flying straight into the ground)
+      const ahead = hs > 1 ? heightAt(u.pos.x + u.vel.x / hs * 20, u.pos.z + u.vel.z / hs * 20) - g : 0;
+      if (u.cls === 'plane' && !u.crash && !u.onBld && hs > 25 && u.vel.y > -hs * 1.2 && ahead < 6) {
         u.skid = { v: V3(u.vel.x, 0, u.vel.z).multiplyScalar(0.45), t: 0, boom: 0.4 };
         const h = u.m.half; for (const s of [-1, 1]) if (Math.random() < 0.6) { const w = tearOff(u, p => p.x * s > Math.max(1.4, h.x * 0.35), 4); if (w) { w.v.y = rand(4, 9); w.v.multiplyScalar(0.5); } }
       }
@@ -433,7 +435,12 @@ function updateAir(u, dt) {
   if (u.skid) {   // ploughing along the ground after a fast crash
     const S = u.skid, sp = S.v.length(); S.t += dt;
     if (sp < 0.5 || S.t > 6) { u.skid = null; return; }
-    S.v.multiplyScalar(Math.max(0, sp - dt * 22) / sp); u.pos.addScaledVector(S.v, dt); u.pos.y = heightAt(u.pos.x, u.pos.z) + 0.3;
+    S.v.multiplyScalar(Math.max(0, sp - dt * 22) / sp);
+    // a steep slope or a wall ahead stops it dead
+    const nx = u.pos.x + S.v.x * dt, nz = u.pos.z + S.v.z * dt, rise = heightAt(nx, nz) - heightAt(u.pos.x, u.pos.z);
+    _dmgE.set(S.v.x / sp, 0, S.v.z / sp);
+    if (rise > sp * dt * 0.6 || rayBld(V3(u.pos.x, u.pos.y + 1.5, u.pos.z), _dmgE, sp * dt + u.m.half.z * 0.6)) { explosionFx(V3().copy(u.pos).add(V3(0, 1.5, 0)), 3); u.skid = null; return; }
+    u.pos.x = nx; u.pos.z = nz; u.pos.y = heightAt(u.pos.x, u.pos.z) + 0.3;
     u.yaw += dt * 0.3 * Math.sign(u.roll || 1) * Math.min(1, sp / 30);
     if (Math.random() < dt * 30) SMOKE.add(u.pos.x + rand(-3, 3), u.pos.y + 0.5, u.pos.z + rand(-3, 3), rand(-2, 2), rand(1, 3), rand(-2, 2), rand(2, 4), 2, 7, 0xa08a6a, 0xc8b89c, 0.7, 0, 1.2, 0);
     if ((S.boom -= dt) <= 0 && sp > 10) { S.boom = rand(0.5, 1.2); explosionFx(V3().copy(u.pos).add(V3(rand(-3, 3), 1, rand(-3, 3))), 2.5); }

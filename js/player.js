@@ -282,7 +282,7 @@ function flyLoose(u, dt) {
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.pos.addScaledVector(u.vel, dt);
   if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.5);
-  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { u.loose = null; kill(u, null, 'blast'); }
+  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { u.loose = null; kill(u, null, 'crash'); }
 }
 // ======================= RIDING AS A TROOPER =======================
 // the AI drives; you sit in the troop compartment with the guys. E opens the rear doors, E again and you jump
@@ -602,7 +602,8 @@ function vehAimPoint() { const d = V3(0, 0, -1).applyEuler(camera.rotation), r =
 function updateInVeh(dt) {
   const u = PL.veh;
   if (!u.alive) {   // the vehicle burns: the player gets out if still alive
-    if (PL.body.alive) { exitVeh(); damage(PL.body, 35, 'blast', null); } return;
+    // flown into the ground: a plane's pilot does not live through it, a helicopter's is badly hurt
+    if (PL.body.alive) { if (u.crash && u.cls === 'plane') damage(PL.body, 999, 'blast', null); else { exitVeh(); damage(PL.body, u.crash ? 60 : 35, 'blast', null); } } return;
   }
   const plane = u.cls === 'plane';
   const fb = PL.fiber && PROJ.includes(PL.fiber) ? PL.fiber : null; if (!fb) PL.fiber = null;
@@ -743,7 +744,7 @@ function flyHeli(u, dt) {
   if (onGround && up <= 0) want.set(0, Math.min(0, want.y), 0);
   u.vel.lerp(want, Math.min(1, dt * 0.9));
   u.pos.addScaledVector(u.vel, dt);
-  if (u.pos.y < ground + 0.3) { if (u.vel.y < -7 || u.vel.length() > 20) kill(u, null, 'blast'); u.pos.y = ground + 0.3; u.vel.y = Math.max(0, u.vel.y); }
+  if (u.pos.y < ground + 0.3) { if (u.vel.y < -7 || u.vel.length() > 20) kill(u, null, 'crash'); u.pos.y = ground + 0.3; u.vel.y = Math.max(0, u.vel.y); }
   collideCircle(u.pos, 3, 3);
   const local = V3().copy(u.vel).applyAxisAngle(V3(0, 1, 0), -u.yaw);
   u.pitch = lerp(u.pitch, clamp(local.z / 60, -0.35, 0.3), Math.min(1, dt * 3)); u.roll = lerp(u.roll, clamp(-local.x / 30, -0.4, 0.4), Math.min(1, dt * 3));
@@ -790,7 +791,7 @@ function flyPlane(u, dt) {
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.vel.y -= u.sink || 0;
   u.pos.addScaledVector(u.vel, dt);
-  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'blast'); return; }
+  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'crash'); return; }
   if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); }
   placeVeh(u, dt);
   engineSound(u, u.thr + (wep ? 0.2 : 0));
