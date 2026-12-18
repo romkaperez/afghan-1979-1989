@@ -453,8 +453,11 @@ function updateOnFoot(dt, seat = null) {
   let mx = fx * iz + rx * ix, mz = fz * iz + rz * ix; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
   const sky = PL.chute && PL.chute.sky && !chute && !PL.onGround;   // free fall after climbing out of a plane
   if (sky) {   // you keep the aircraft's speed; W/A/S/D push you around like a skydiver
+    // right by the plane you ride its slipstream and keep its speed (so you can climb back in); fallen behind,
+    // the air brakes you like any skydiver within a few seconds
+    PL.skyNear = !!loosePlane(60);
     const a = (ix || iz ? 14 : 0) * dt; B.vel.x += mx * a; B.vel.z += mz * a;
-    const dr = 1 - Math.min(1, dt * 0.01); B.vel.x *= dr; B.vel.z *= dr;
+    const dr = 1 - Math.min(1, dt * (PL.skyNear ? 0.01 : 0.7)); B.vel.x *= dr; B.vel.z *= dr;
   } else {
   const k = Math.min(1, dt * (PL.onGround ? 10 : chute ? 2 : PL.chute ? 0.05 : 1.5)), sp2 = chute ? 5 : spd;
   B.vel.x = lerp(B.vel.x, mx * sp2 * (ix || iz ? 1 : 0), k); B.vel.z = lerp(B.vel.z, mz * sp2 * (ix || iz ? 1 : 0), k);
@@ -478,7 +481,7 @@ function updateOnFoot(dt, seat = null) {
   if (PL.chute) {
     const C = PL.chute; C.t += dt;
     // falling flat you go down about 30 m/s, head first with Ctrl up to 80; the canopy only on Space (or by itself low down)
-    if (C.sky && !C.open) { const tv = KEY.ControlLeft || KEY.ControlRight ? -80 : -30; if (PL.vy < tv) PL.vy = Math.min(tv, lerp(PL.vy, tv, Math.min(1, dt * 1.5)) + 9.8 * dt); }
+    if (C.sky && !C.open) { const tv = KEY.ControlLeft || KEY.ControlRight ? -80 : PL.skyNear ? -30 : -50; if (PL.vy < tv) PL.vy = Math.min(tv, lerp(PL.vy, tv, Math.min(1, dt * 1.5)) + 9.8 * dt); }
     if (!C.open && (C.sky ? KEY.Space && C.t > 0.5 || B.pos.y - gy < 150 : C.t > 1.2 || KEY.Space && C.t > 0.3)) { C.open = true; C.g = buildChute(); SND.whoosh(B.pos); }
     if (C.open) { if (PL.vy < -4.5) PL.vy = lerp(PL.vy, -4.5, Math.min(1, dt * 4)); C.g.position.copy(B.pos); C.g.rotation.y = PL.yaw; C.g.scale.setScalar(Math.min(1, C.g.scale.x + dt * 2.2)); }
   }
