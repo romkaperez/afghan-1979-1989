@@ -162,14 +162,14 @@ function partHit(u, dmg, from, at) {
     if (D[part] > H * 0.18 && !D[tip]) {
       D[tip] = 1; const w = tearOff(u, q => q.x * s > h.x * 0.55, 5); if (!w) D[tip] = 0.5;   // a model with no outer wing to lose still flies worse
       explosionFx(u.root.localToWorld(V3(s * h.x * 0.6, u.m.cy, 0)), 1.2, true);
-      if (me) { HUD.msg(tr('tipLost')); SND.beep(420, 0.25); VOICE.say('dmg'); }
+      if (me) { HUD.msg(tr('tipLost')); SND.beep(420, 0.25); COCKPIT.say('dmg'); }
     }
   } else if (part === 'tail') {
     if (D.tail > H * 0.32) { if (me) HUD.msg(tr('tailLost')); kill(u, from, 'tailX'); return; }
-    if (D.tail > H * 0.15 && !D.tailSoft) { D.tailSoft = 1; if (me) { HUD.msg(tr('tailDmg')); VOICE.say('ctrl'); } }
+    if (D.tail > H * 0.15 && !D.tailSoft) { D.tailSoft = 1; if (me) { HUD.msg(tr('tailDmg')); COCKPIT.say('ctrl'); } }
   } else {
-    if (D.eng > H * 0.3 && D.engOut < 1) { D.engOut = Math.min(1, D.engOut + (u.m.props && u.m.props.length > 1 ? 0.5 : 1)); D.eng = H * 0.16; if (me) { HUD.msg(tr('engOut')); SND.beep(300, 0.4); VOICE.say('engOut'); } }
-    if (D.eng > H * 0.12 && D.fire <= 0) { D.fire = rand(8, 20); if (me) { HUD.msg(tr('engFire')); VOICE.say('fire'); } explosionFx(u.root.localToWorld(V3(0, u.m.cy, plane ? h.z * 0.6 : 0)), 1, true); }
+    if (D.eng > H * 0.3 && D.engOut < 1) { D.engOut = Math.min(1, D.engOut + (u.m.props && u.m.props.length > 1 ? 0.5 : 1)); D.eng = H * 0.16; if (me) { HUD.msg(tr('engOut')); SND.beep(300, 0.4); COCKPIT.say('engOut'); } }
+    if (D.eng > H * 0.12 && D.fire <= 0) { D.fire = rand(8, 20); if (me) { HUD.msg(tr('engFire')); COCKPIT.say('fire'); } explosionFx(u.root.localToWorld(V3(0, u.m.cy, plane ? h.z * 0.6 : 0)), 1, true); }
   }
 }
 // each frame, a damaged aircraft that still flies: the fire burns it and may go out, the lost wing tip pulls it over (units.js, player.js)
@@ -181,7 +181,7 @@ function partFrame(u, dt) {
     const e = u.root.localToWorld(_pf.set(0, u.m.cy + (u.cls === 'plane' ? 0 : u.m.half.y * 0.5), u.cls === 'plane' ? u.m.half.z * 0.7 : 0));
     if (Math.random() < dt * 40) FIRE.add(e.x, e.y, e.z, 0, 0, 0, rand(0.2, 0.45), 1.6, 0.5, 0xffd080, 0xd03a08, 0.95, 0, 1, 0);
     if (Math.random() < dt * 25) SMOKE.add(e.x, e.y, e.z, 0, 0.5, 0, rand(4, 8), 1.5, 6, 0x1d1a17, 0x55504a, 0.85, 0, 0.3, -0.1);
-    if (D.fire <= 0 && (u.player || u.isPlayer) && u.alive) { HUD.msg(tr('fireOut')); VOICE.say('fireOut'); }
+    if (D.fire <= 0 && (u.player || u.isPlayer) && u.alive) { HUD.msg(tr('fireOut')); COCKPIT.say('fireOut'); }
   }
   // what is left of the aircraft: a bank towards the shorter wing, more speed needed to fly, less power, softer pitch
   return { bank: (D.tipL - D.tipR) * 0.45, lift: 1 + 0.3 * (D.tipL + D.tipR), power: 1 - 0.55 * D.engOut, pitch: D.tailSoft ? 0.55 : 1 };

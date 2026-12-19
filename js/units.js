@@ -103,7 +103,7 @@ function updateMan(u, dt) {
           A.rpgT = rand(18, 28); A.ammo--;
           const dir = V3().copy(tc).sub(eye).normalize(), o = eye.clone().addScaledVector(dir, 1);
           launch('stinger', o, dir.multiplyScalar(60), u, T); muzzleFx(o, dir, true); SND.shot(o, 'big');
-          if (T.player) { HUD.warn(tr('missileWarn')); VOICE.say('missile'); } else if (Math.random() < 0.6) T.flareT = 3;
+          if (T.player) { HUD.warn(tr('missileWarn')); COCKPIT.say('missile'); } else if (Math.random() < 0.6) T.flareT = 3;
         }
       } else if (u.weapon === 'svd' || u.weapon === 'bur') {
         if (A.cool <= 0) {
@@ -362,7 +362,7 @@ function airFire(u, what, aimP, target = null) {
     if (u.ammoA <= 0 || !target || u.mgT > 0) return; u.mgT = 0.5; u.ammoA--;
     const ao = V3().copy(u.pos).add(V3(u.ammoA % 2 ? -2.5 : 2.5, -0.8, 0).applyEuler(u.root.rotation));
     launch('aam', ao, fwd.clone().multiplyScalar(u.speed + 60), u, target);
-    if (target.player) { HUD.warn(tr('missileWarn')); VOICE.say('missile'); } else if (Math.random() < 0.45) setTimeout(() => { target.flareT = 3; }, 1500);
+    if (target.player) { HUD.warn(tr('missileWarn')); COCKPIT.say('missile'); } else if (Math.random() < 0.45) setTimeout(() => { target.flareT = 3; }, 1500);
   } else if (what === 'bomb') {
     if (u.ammoB <= 0 || u.mgT > 0) return; u.mgT = 0.25; u.ammoB--;
     const b = launch(u.bombK || 'bomb', V3().copy(u.pos).add(V3(u.ammoB % 2 ? -2.5 : 2.5, -1, 0).applyEuler(u.root.rotation)), V3().copy(u.vel).multiplyScalar(0.95), u);

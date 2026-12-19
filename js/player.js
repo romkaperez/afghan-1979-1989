@@ -735,11 +735,11 @@ function airWeapons(u, dt) {
   const fw = V3(0, 0, -1).applyEuler(u.root.rotation); let tg = null, best = 0.94;
   if (u.ammoA > 0) for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > 3200 || L < 150) continue; const a = to.divideScalar(L).dot(fw); if (a > best) { best = a; tg = t; } }
   if (tg && tg === PL.lockU) { PL.lockT += dt; if (Math.floor(PL.lockT * 8) !== Math.floor((PL.lockT - dt) * 8)) SND.beep(PL.lockT > 1 ? 1500 : 900, 0.04); } else { PL.lockU = tg; PL.lockT = 0; }
-  if (tg && PL.lockT > 1 && PL.lockT - dt <= 1) VOICE.say('lock');
+  if (tg && PL.lockT > 1 && PL.lockT - dt <= 1) COCKPIT.say('lock');
   // the bombs leaving, and the last of the ammunition gone
   const tot = u.ammoR + u.ammoB + u.ammoA + u.ammoG + u.ammoC;
-  if (u.ammoB < (u.voxB ?? u.ammoB)) VOICE.say('drop');
-  if (tot === 0 && u.voxT > 0) VOICE.say('ammo');
+  if (u.ammoB < (u.voxB ?? u.ammoB)) COCKPIT.say('drop');
+  if (tot === 0 && u.voxT > 0) COCKPIT.say('ammo');
   u.voxB = u.ammoB; u.voxT = tot;
 }
 function flyHeli(u, dt) {
@@ -754,8 +754,8 @@ function flyHeli(u, dt) {
   if (onGround && up <= 0) want.set(0, Math.min(0, want.y), 0);
   u.vel.lerp(want, Math.min(1, dt * 0.9));
   u.pos.addScaledVector(u.vel, dt);
-  if (u.vel.y < -7 && u.pos.y - ground < Math.min(60, -u.vel.y * 3)) VOICE.say('alt');
-  if (u.hp < u.maxHp * 0.25) VOICE.say('eject');   // coming down too fast for a landing
+  if (u.vel.y < -7 && u.pos.y - ground < Math.min(60, -u.vel.y * 3)) COCKPIT.say('alt');
+  if (u.hp < u.maxHp * 0.25) COCKPIT.say('eject');   // coming down too fast for a landing
   if (u.pos.y < ground + 0.3) { if (u.vel.y < -7 || u.vel.length() > 20) kill(u, null, 'crash'); u.pos.y = ground + 0.3; u.vel.y = Math.max(0, u.vel.y); }
   collideCircle(u.pos, 3, 3);
   const local = V3().copy(u.vel).applyAxisAngle(V3(0, 1, 0), -u.yaw);
@@ -791,11 +791,11 @@ function flyPlane(u, dt) {
   if (u.stalled && u.speed > stallV * 1.2 && u.pitch < 0.15) u.stalled = false;
   if (lift < 1) u.sink = Math.min(70, (u.sink || 0) + 9.8 * (1 - lift) * dt);
   else if (!u.stalled) u.sink = Math.max(0, (u.sink || 0) - 12 * dt);
-  if (!u.stalled && u.speed < stallV * 1.25 && (PL.lowSpdT = (PL.lowSpdT || 0) - dt) <= 0) { PL.lowSpdT = 3; HUD.msg(tr('lowSpeed')); SND.beep(700, 0.15); VOICE.say('speed'); }
+  if (!u.stalled && u.speed < stallV * 1.25 && (PL.lowSpdT = (PL.lowSpdT || 0) - dt) <= 0) { PL.lowSpdT = 3; HUD.msg(tr('lowSpeed')); SND.beep(700, 0.15); COCKPIT.say('speed'); }
   if (u.stalled && (PL.stallT = (PL.stallT || 0) - dt) <= 0) { PL.stallT = 0.5; SND.beep(500, 0.2); }   // the stall warning horn
-  if (u.stalled) VOICE.say('stall');
-  if (u.speed > (u.S.vmax || u.S.maxV) * 1.05) VOICE.say('over');   // a long dive past the limit
-  if (u.hp < u.maxHp * 0.25) VOICE.say('eject');
+  if (u.stalled) COCKPIT.say('stall');
+  if (u.speed > (u.S.vmax || u.S.maxV) * 1.05) COCKPIT.say('over');   // a long dive past the limit
+  if (u.hp < u.maxHp * 0.25) COCKPIT.say('eject');
   const dir = V3(0, 0, -1).applyEuler(new THREE.Euler(aimP + 0.08, aimY, 0, 'YXZ'));
   const wy = Math.atan2(-dir.x, -dir.z), wp = Math.asin(clamp(dir.y, -1, 1));
   const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, trn = (u.S.ptr || (heavy ? 0.35 : 0.85)) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK)) * (u.stalled ? 0.2 : 1) * pf.pitch;   // spread wings turn harder; a shot-up tail answers less
@@ -815,7 +815,7 @@ function flyPlane(u, dt) {
   u.vel.y -= u.sink || 0;
   u.pos.addScaledVector(u.vel, dt);
   if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'crash'); return; }
-  if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); VOICE.say('area'); }
+  if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); COCKPIT.say('area'); }
   placeVeh(u, dt);
   // the ground proximity warning, only low down (under 150 m): sinking onto the ground within 5 seconds, or a slope
   // ahead within 2.5 seconds, or under 40 m and still going down
@@ -824,8 +824,8 @@ function flyPlane(u, dt) {
     let near = agl < 40 && u.vel.y < -1 || u.vel.y < -3 && agl / -u.vel.y < 5;
     const p = _gpw.copy(u.pos);
     for (let k = 0; k < 5 && !near; k++) { p.addScaledVector(u.vel, 0.5); near = p.y < heightAt(p.x, p.z) + 4; }
-    if (near) VOICE.say('pull');
-    else if (!u.stalled && Math.abs(u.roll) > 0.9) VOICE.say('bank');   // a steep bank low down
+    if (near) COCKPIT.say('pull');
+    else if (!u.stalled && Math.abs(u.roll) > 0.9) COCKPIT.say('bank');   // a steep bank low down
   }
   // a wing tip, the nose or the tail in the ground or a house: a wing tears off, anything else is a crash
   const tq = airTouch(u); if (tq) { if (tq.side) HUD.msg(tr('wingLost')); kill(u, null, tq.side < 0 ? 'wingL' : tq.side > 0 ? 'wingR' : 'crash'); return; }

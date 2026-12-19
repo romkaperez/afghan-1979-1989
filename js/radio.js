@@ -5,7 +5,7 @@
 // shouts at the drop: "Пошёл! Прыгай, прыгай!"
 const RADIO = { q: [], cur: null, t: 8, jumpN: 0, jumpT: 0 };
 
-function squelch(vol = 0.06) { if (AU.ctx) burst(AU.master, anow(), 'bandpass', 2400, 1.5, 0.1, vol); }
+function radioSquelch(vol = 0.06) { if (AU.ctx) burst(AU.master, anow(), 'bandpass', 2400, 1.5, 0.1, vol); }
 function blip(freq, vol) {
   if (!AU.ctx) return;
   const C = AU.ctx, t = anow(), o = C.createOscillator(), g = C.createGain();
@@ -42,7 +42,7 @@ const CHATTER = {
   ],
 };
 RADIO.update = function (dt) {
-  VOICE.prep();   // the cockpit voice is decoded before the first warning
+  COCKPIT.prep();   // the cockpit voice is decoded before the first warning
   const el = $('sub'); if (!el) return;
   const play = GAME.state === 'play';
   if (!play && GAME.state !== 'respawn') { if (RADIO.cur || RADIO.q.length) { RADIO.cur = null; RADIO.q.length = 0; el.style.opacity = 0; } return; }
@@ -55,7 +55,7 @@ RADIO.update = function (dt) {
   // typing out the current line
   if (!RADIO.cur && RADIO.q.length) {
     RADIO.cur = RADIO.q.shift(); el.className = RADIO.cur.shout ? 'shout' : ''; el.style.opacity = 1;
-    if (!RADIO.cur.shout) squelch();
+    if (!RADIO.cur.shout) radioSquelch();
   }
   const m = RADIO.cur; if (!m) return;
   if (m.i < m.text.length) {
@@ -65,22 +65,22 @@ RADIO.update = function (dt) {
       if (/[A-Za-zА-Яа-яЁёІіЇїЄє0-9]/.test(ch) && m.i % 2) blip(m.pitch, m.vol);
     }
     el.textContent = (m.shout ? '' : '📻 ') + m.text.slice(0, m.i);
-    if (m.i >= m.text.length) { m.hold = m.shout ? 1.6 : 2.8; if (!m.shout) squelch(0.04); }
+    if (m.i >= m.text.length) { m.hold = m.shout ? 1.6 : 2.8; if (!m.shout) radioSquelch(0.04); }
   } else if ((m.hold -= dt) <= 0) { RADIO.cur = null; if (!RADIO.q.length) el.style.opacity = 0; }
 };
 
 // ======================= COCKPIT VOICE =======================
 // The warning voice in the headset, through a radio: narrow band, a little overdriven, with static and a squelch
 // click. A Soviet aircraft talks in a Russian woman's voice, the mujahideen aircraft in a man's voice in English.
-// The flight code may call VOICE.say every frame while the danger lasts: the voice repeats the phrase with a short
+// The flight code may call COCKPIT.say every frame while the danger lasts: the voice repeats the phrase with a short
 // pause, a more urgent phrase cuts in over a less urgent one.
-const VOICE = { buf: {}, cur: null, next: null, last: {} };
-VOICE.PRI = { pull: 9, alt: 8, stall: 8, missile: 7, bank: 6, eject: 6, fire: 5, engOut: 5, ctrl: 4, dmg: 4, over: 3, speed: 3, lock: 2, drop: 2, ammo: 2, fireOut: 1, area: 1 };
+const COCKPIT = { buf: {}, cur: null, next: null, last: {} };
+COCKPIT.PRI = { pull: 9, alt: 8, stall: 8, missile: 7, bank: 6, eject: 6, fire: 5, engOut: 5, ctrl: 4, dmg: 4, over: 3, speed: 3, lock: 2, drop: 2, ammo: 2, fireOut: 1, area: 1 };
 // seconds of quiet before the same phrase again
-VOICE.GAP = { pull: 0.35, alt: 0.5, stall: 0.7, missile: 4, bank: 1, eject: 10, fire: 8, engOut: 8, ctrl: 6, dmg: 5, over: 3, speed: 6, lock: 3, drop: 3, ammo: 10, fireOut: 5, area: 10 };
+COCKPIT.GAP = { pull: 0.35, alt: 0.5, stall: 0.7, missile: 4, bank: 1, eject: 10, fire: 8, engOut: 8, ctrl: 6, dmg: 5, over: 3, speed: 6, lock: 3, drop: 3, ammo: 10, fireOut: 5, area: 10 };
 // the recordings are mp3: decoded all at once when the sound is first there, then trimmed of silence and evened out
-VOICE.prep = function () {
-  if (VOICE.prepped || !AU.ctx || typeof VOICE_DATA === 'undefined') return; VOICE.prepped = true;
+COCKPIT.prep = function () {
+  if (COCKPIT.prepped || !AU.ctx || typeof VOICE_DATA === 'undefined') return; COCKPIT.prepped = true;
   for (const id in VOICE_DATA) {
     const raw = atob(VOICE_DATA[id]), a = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i);
     AU.ctx.decodeAudioData(a.buffer).then(b => {
@@ -90,21 +90,21 @@ VOICE.prep = function () {
       for (let i = s; i <= e; i++) pk = Math.max(pk, Math.abs(d[i]));
       const o = AU.ctx.createBuffer(1, e - s + 1, b.sampleRate), od = o.getChannelData(0);
       for (let i = s; i <= e; i++) od[i - s] = d[i] * 0.9 / pk;
-      VOICE.buf[id] = o;
+      COCKPIT.buf[id] = o;
     }).catch(() => {});
   }
 };
-VOICE.get = (key, lang) => VOICE.buf[lang + '_' + key];VOICE.say = function (key) {
+COCKPIT.get = (key, lang) => COCKPIT.buf[lang + '_' + key];COCKPIT.say = function (key) {
   if (!AU.ctx || GAME.state !== 'play') return;
-  VOICE.prep();
-  const now = anow(), lang = PL.side === 'muj' ? 'en' : 'ru', P = VOICE.PRI[key] || 0;
-  if (VOICE.cur && now < VOICE.cur.end) {
-    if (VOICE.cur.key === key) return;
-    if (P <= (VOICE.PRI[VOICE.cur.key] || 0)) { if (!VOICE.next || P > (VOICE.PRI[VOICE.next] || 0)) VOICE.next = key; return; }
-    VOICE.stop();
+  COCKPIT.prep();
+  const now = anow(), lang = PL.side === 'muj' ? 'en' : 'ru', P = COCKPIT.PRI[key] || 0;
+  if (COCKPIT.cur && now < COCKPIT.cur.end) {
+    if (COCKPIT.cur.key === key) return;
+    if (P <= (COCKPIT.PRI[COCKPIT.cur.key] || 0)) { if (!COCKPIT.next || P > (COCKPIT.PRI[COCKPIT.next] || 0)) COCKPIT.next = key; return; }
+    COCKPIT.stop();
   }
-  if (key in VOICE.last && now < VOICE.last[key] + (VOICE.GAP[key] ?? 2)) return;
-  const b = VOICE.get(key, lang); if (!b) return;
+  if (key in COCKPIT.last && now < COCKPIT.last[key] + (COCKPIT.GAP[key] ?? 2)) return;
+  const b = COCKPIT.get(key, lang); if (!b) return;
   const C = AU.ctx, t = now + 0.06, out = C.createGain(); out.gain.value = 0.55; out.connect(AU.out);
   // the radio: a narrow band, a bump in the middle and a soft overdrive
   const hp = C.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380;
@@ -123,10 +123,10 @@ VOICE.get = (key, lang) => VOICE.buf[lang + '_' + key];VOICE.say = function (key
   burst(out, now, 'bandpass', 2600, 0.9, 0.07, 0.5);   // the squelch opening
   burst(out, t + len, 'bandpass', 1900, 0.9, 0.14, 0.4);   // and closing
   s.start(t); ns.start(now, Math.random() * 1.5); ns.stop(t + len + 0.2);
-  VOICE.cur = { key, end: t + b.duration, nodes: [s, ns], out };
-  s.onended = () => { if (VOICE.cur && VOICE.cur.nodes[0] === s) { VOICE.last[key] = anow(); VOICE.cur = null; const nx = VOICE.next; VOICE.next = null; if (nx) VOICE.say(nx); } };
+  COCKPIT.cur = { key, end: t + b.duration, nodes: [s, ns], out };
+  s.onended = () => { if (COCKPIT.cur && COCKPIT.cur.nodes[0] === s) { COCKPIT.last[key] = anow(); COCKPIT.cur = null; const nx = COCKPIT.next; COCKPIT.next = null; if (nx) COCKPIT.say(nx); } };
 };
-VOICE.stop = function () {
-  const c = VOICE.cur; if (!c) return; VOICE.cur = null; VOICE.last[c.key] = anow();
+COCKPIT.stop = function () {
+  const c = COCKPIT.cur; if (!c) return; COCKPIT.cur = null; COCKPIT.last[c.key] = anow();
   try { c.out.gain.setTargetAtTime(0, anow(), 0.02); c.nodes.forEach(n => n.stop(anow() + 0.1)); } catch (e) {}
 };
