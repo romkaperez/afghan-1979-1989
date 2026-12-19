@@ -111,11 +111,17 @@ function initAudio() {
   const C = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   AU.ctx = C;
   AU.master = C.createGain(); AU.master.gain.value = 0.5;
-  // loud bangs are squeezed by a limiter so they never hurt the ears; deafness only muffles the sound
-  AU.muffle = C.createBiquadFilter(); AU.muffle.type = 'lowpass'; AU.muffle.frequency.value = 20000;
-  const comp = C.createDynamicsCompressor(); comp.threshold.value = -24; comp.knee.value = 8; comp.ratio.value = 16; comp.attack.value = 0.001; comp.release.value = 0.25;
   AU.out = C.createGain(); AU.out.gain.value = typeof CFG !== 'undefined' ? CFG.vol ?? 0.7 : 0.7;
-  AU.master.connect(AU.muffle); AU.muffle.connect(comp); comp.connect(AU.out); AU.out.connect(C.destination);
+  audioChain();
+  AU.out.connect(C.destination);
+  AU.scope = C.createAnalyser(); AU.scope.fftSize = 256; AU.out.connect(AU.scope); AU.probe = new Float32Array(256);
+  // Windows or the browser may stop the sound (another window, headphones plugged in or asleep, a new audio device):
+  // it is started again at once, and on the next key or click if that is not allowed
+  C.onstatechange = () => { if (C.state !== 'running' && C.state !== 'closed') C.resume().catch(() => {}); };
+  const wake = () => { if (C.state !== 'running' && C.state !== 'closed') C.resume().catch(() => {}); };
+  for (const e of ['keydown', 'mousedown', 'pointerdown', 'focus']) window.addEventListener(e, wake, true);
+  document.addEventListener('visibilitychange', wake);
+  setInterval(audioWatch, 1000);
   const len = C.sampleRate * 2, b = C.createBuffer(1, len, C.sampleRate), d = b.getChannelData(0);
   let br = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = (br + 0.02 * w) / 1.02; d[i] = w * 0.6 + br * 3; }
   AU.noise = b;
@@ -125,15 +131,38 @@ function initAudio() {
   const lfo = C.createOscillator(); lfo.frequency.value = 0.09; const lg = C.createGain(); lg.gain.value = 250; lfo.connect(lg); lg.connect(wf.frequency); lfo.start();
   AU.wind = wg;
 }
+// loud bangs are squeezed by a limiter so they never hurt the ears; deafness only muffles the sound
+function audioChain() {
+  const C = AU.ctx;
+  if (AU.muffle) { try { AU.master.disconnect(AU.muffle); AU.comp.disconnect(); } catch (e) {} }
+  AU.muffle = C.createBiquadFilter(); AU.muffle.type = 'lowpass'; AU.muffle.frequency.value = 20000;
+  const comp = AU.comp = C.createDynamicsCompressor(); comp.threshold.value = -24; comp.knee.value = 8; comp.ratio.value = 16; comp.attack.value = 0.001; comp.release.value = 0.25;
+  AU.master.connect(AU.muffle); AU.muffle.connect(comp); comp.connect(AU.out);
+}
+// once a second: a sound that is stopped is started again, and a limiter jammed by a bad sample (it then stays
+// silent for good) is built anew
+function audioWatch() {
+  const C = AU.ctx; if (!C || C.state === 'closed') return;
+  if (C.state !== 'running') C.resume().catch(() => {});
+  AU.scope.getFloatTimeDomainData(AU.probe);
+  let bad = false; for (let i = 0; i < AU.probe.length; i++) if (!Number.isFinite(AU.probe[i])) { bad = true; break; }
+  if (bad) audioChain();
+}
 const anow = () => AU.ctx.currentTime;
 // a node that places a sound in the world: panned, delayed by distance, quieter and duller far away
 function spot(pos, vol = 1, maxD = 2000) {
   if (!AU.ctx || !pos) return null;
   const C = AU.ctx, d = camera.position.distanceTo(pos);
-  if (d > maxD) return null;
+  if (!(d <= maxD)) return null;   // too far, or a broken position
+  // too many sounds at once (a carpet of bombs) chokes the sound card and it falls silent: then the quiet far ones
+  // are left out, the more the busier it is
+  const gv = vol / (1 + d / 25) ** 1.15, now = C.currentTime;
+  AU.busy = Math.max(0, (AU.busy || 0) - (now - (AU.busyT ?? now)) * 40); AU.busyT = now;
+  if (AU.busy > 60 && gv < 0.02 * (AU.busy - 60)) return null;
+  AU.busy++;
   const g = C.createGain(), f = C.createBiquadFilter(), p = C.createStereoPanner ? C.createStereoPanner() : null;
   f.type = 'lowpass'; f.frequency.value = clamp(18000 / (1 + d / 60), 500, 18000);
-  g.gain.value = vol / (1 + d / 25) ** 1.15;
+  g.gain.value = gv;
   _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y);
   const side = d > 0.5 ? (_v1.x * rx + _v1.z * rz) / d : 0;
   g.connect(f); if (p) { p.pan.value = clamp(side * 0.8, -0.8, 0.8); f.connect(p); p.connect(AU.master); } else f.connect(AU.master);

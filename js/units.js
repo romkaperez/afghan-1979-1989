@@ -618,6 +618,7 @@ function updateUnits(dt) {
     const u = UNITS[i];
     if (u.gone) { removeUnit(u); continue; }
     if (u.isPlayer) continue;
+    if (u.voice && !u.alive && !u.falling) { killVoice(u.voice); u.voice = null; }   // no engine left running in a wreck
     if (u.mirror || u.remote) { netPose(u, dt); continue; }   // another player's unit, or the host's unit on a guest's screen
     if (u.kind === 'man') { updateMan(u, dt); if (u.m.body) u.m.body.visible = (PL && PL.zoom) || camera.position.distanceToSquared(u.pos) < 650 * 650; } else updateVeh(u, dt);
     // dead soldiers fade out after a while so the battlefield does not fill up
