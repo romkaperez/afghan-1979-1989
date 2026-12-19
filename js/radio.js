@@ -42,6 +42,7 @@ const CHATTER = {
   ],
 };
 RADIO.update = function (dt) {
+  VOICE.prep();   // the cockpit voice is decoded before the first warning
   const el = $('sub'); if (!el) return;
   const play = GAME.state === 'play';
   if (!play && GAME.state !== 'respawn') { if (RADIO.cur || RADIO.q.length) { RADIO.cur = null; RADIO.q.length = 0; el.style.opacity = 0; } return; }
@@ -70,24 +71,32 @@ RADIO.update = function (dt) {
 
 // ======================= COCKPIT VOICE =======================
 // The warning voice in the headset, through a radio: narrow band, a little overdriven, with static and a squelch
-// click. A Soviet aircraft talks in the Russian female voice, the mujahideen aircraft in a man's voice in English.
+// click. A Soviet aircraft talks in a Russian woman's voice, the mujahideen aircraft in a man's voice in English.
 // The flight code may call VOICE.say every frame while the danger lasts: the voice repeats the phrase with a short
 // pause, a more urgent phrase cuts in over a less urgent one.
 const VOICE = { buf: {}, cur: null, next: null, last: {} };
-VOICE.PRI = { pull: 6, stall: 5, missile: 4, fire: 3, engOut: 3, dmg: 2, speed: 1 };
-VOICE.GAP = { pull: 0.35, stall: 0.7, missile: 4, fire: 8, engOut: 8, dmg: 5, speed: 6 };   // seconds of quiet before the same phrase again
-VOICE.get = function (key, lang) {
-  const id = lang + '_' + key, C = AU.ctx;
-  if (VOICE.buf[id] || typeof VOICE_DATA === 'undefined' || !VOICE_DATA[id]) return VOICE.buf[id];
-  const raw = atob(VOICE_DATA[id]), n = raw.length;
-  // the man's voice: the same recording played lower and slower
-  const b = C.createBuffer(1, n, VOICE_DATA.rate * (lang === 'en' ? 0.8 : 1)), d = b.getChannelData(0);
-  let pk = 0.05; for (let i = 0; i < n; i++) { d[i] = (raw.charCodeAt(i) - 128) / 128; pk = Math.max(pk, Math.abs(d[i])); }
-  for (let i = 0; i < n; i++) d[i] *= 0.9 / pk;   // every phrase as loud as the others
-  return (VOICE.buf[id] = b);
+VOICE.PRI = { pull: 9, alt: 8, stall: 8, missile: 7, bank: 6, eject: 6, fire: 5, engOut: 5, ctrl: 4, dmg: 4, over: 3, speed: 3, lock: 2, drop: 2, ammo: 2, fireOut: 1, area: 1 };
+// seconds of quiet before the same phrase again
+VOICE.GAP = { pull: 0.35, alt: 0.5, stall: 0.7, missile: 4, bank: 1, eject: 10, fire: 8, engOut: 8, ctrl: 6, dmg: 5, over: 3, speed: 6, lock: 3, drop: 3, ammo: 10, fireOut: 5, area: 10 };
+// the recordings are mp3: decoded all at once when the sound is first there, then trimmed of silence and evened out
+VOICE.prep = function () {
+  if (VOICE.prepped || !AU.ctx || typeof VOICE_DATA === 'undefined') return; VOICE.prepped = true;
+  for (const id in VOICE_DATA) {
+    const raw = atob(VOICE_DATA[id]), a = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i);
+    AU.ctx.decodeAudioData(a.buffer).then(b => {
+      const d = b.getChannelData(0); let s = 0, e = d.length - 1, pk = 0.05;
+      while (s < e && Math.abs(d[s]) < 0.01) s++; while (e > s && Math.abs(d[e]) < 0.01) e--;
+      s = Math.max(0, s - 200); e = Math.min(d.length - 1, e + 800);
+      for (let i = s; i <= e; i++) pk = Math.max(pk, Math.abs(d[i]));
+      const o = AU.ctx.createBuffer(1, e - s + 1, b.sampleRate), od = o.getChannelData(0);
+      for (let i = s; i <= e; i++) od[i - s] = d[i] * 0.9 / pk;
+      VOICE.buf[id] = o;
+    }).catch(() => {});
+  }
 };
-VOICE.say = function (key) {
+VOICE.get = (key, lang) => VOICE.buf[lang + '_' + key];VOICE.say = function (key) {
   if (!AU.ctx || GAME.state !== 'play') return;
+  VOICE.prep();
   const now = anow(), lang = PL.side === 'muj' ? 'en' : 'ru', P = VOICE.PRI[key] || 0;
   if (VOICE.cur && now < VOICE.cur.end) {
     if (VOICE.cur.key === key) return;

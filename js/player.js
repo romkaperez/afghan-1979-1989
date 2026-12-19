@@ -349,7 +349,7 @@ function updateRide(dt) {
   B.pos.copy(v.pos);
   if (PL.rideT > 0) { PL.rideT -= dt; if (PL.rideT <= 0) endCine(); }
   if (!PL.arrived && (v.arrived || PL.rideT <= 0 && !PL.doorOpen && rideLow(v) && Math.abs(v.speed) < 1)) { PL.arrived = true; if (isAir(v) && !rideLow(v)) { HUD.radio(tr('arrivedAir')); cab.lampM.color.setHex(0x30ff50); PL.doorOpen = true; PL.rideView = 'in'; PL.introT = 0; endCine(); if (typeof RADIO !== 'undefined') RADIO.jump(); } else { HUD.radio(tr('arrived')); RADIO.shout('Приехали! Открывай, к бою!'); } }
-  if (v.cargo === 0 && (PL.outT -= dt) <= 0) { const g = cab.men.find(g => g.m.root.visible); if (g) { g.m.root.visible = false; PL.outT = 0.45; } }
+  if (v.cargo === 0 && (!v.fakeCargo || PL.door > 0.7) && (PL.outT -= dt) <= 0) { const g = cab.men.find(g => g.m.root.visible); if (g) { g.m.root.visible = false; PL.outT = 0.45; } }
   if (PL.introT > 0 && (PL.introT -= dt) <= 0) PL.rideView = 'in';
   if (PL.lookTo != null) { if (Math.abs(MOUSE.dx) > 2 || Math.abs(PL.lookY - PL.lookTo) < 0.02) PL.lookTo = null; else { PL.lookY = lerp(PL.lookY, PL.lookTo, Math.min(1, dt * 3.5)); PL.lookP = lerp(PL.lookP, -0.15, Math.min(1, dt * 3.5)); } }
   // the cabin rides with the hull; inside, the hull itself is hidden
@@ -735,6 +735,12 @@ function airWeapons(u, dt) {
   const fw = V3(0, 0, -1).applyEuler(u.root.rotation); let tg = null, best = 0.94;
   if (u.ammoA > 0) for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > 3200 || L < 150) continue; const a = to.divideScalar(L).dot(fw); if (a > best) { best = a; tg = t; } }
   if (tg && tg === PL.lockU) { PL.lockT += dt; if (Math.floor(PL.lockT * 8) !== Math.floor((PL.lockT - dt) * 8)) SND.beep(PL.lockT > 1 ? 1500 : 900, 0.04); } else { PL.lockU = tg; PL.lockT = 0; }
+  if (tg && PL.lockT > 1 && PL.lockT - dt <= 1) VOICE.say('lock');
+  // the bombs leaving, and the last of the ammunition gone
+  const tot = u.ammoR + u.ammoB + u.ammoA + u.ammoG + u.ammoC;
+  if (u.ammoB < (u.voxB ?? u.ammoB)) VOICE.say('drop');
+  if (tot === 0 && u.voxT > 0) VOICE.say('ammo');
+  u.voxB = u.ammoB; u.voxT = tot;
 }
 function flyHeli(u, dt) {
   // arcade helicopter: the machine turns to where you look; W/S forward and back, A/D sideways, Space/Ctrl up and down
@@ -748,7 +754,8 @@ function flyHeli(u, dt) {
   if (onGround && up <= 0) want.set(0, Math.min(0, want.y), 0);
   u.vel.lerp(want, Math.min(1, dt * 0.9));
   u.pos.addScaledVector(u.vel, dt);
-  if (u.vel.y < -7 && u.pos.y - ground < Math.min(60, -u.vel.y * 3)) VOICE.say('pull');   // coming down too fast for a landing
+  if (u.vel.y < -7 && u.pos.y - ground < Math.min(60, -u.vel.y * 3)) VOICE.say('alt');
+  if (u.hp < u.maxHp * 0.25) VOICE.say('eject');   // coming down too fast for a landing
   if (u.pos.y < ground + 0.3) { if (u.vel.y < -7 || u.vel.length() > 20) kill(u, null, 'crash'); u.pos.y = ground + 0.3; u.vel.y = Math.max(0, u.vel.y); }
   collideCircle(u.pos, 3, 3);
   const local = V3().copy(u.vel).applyAxisAngle(V3(0, 1, 0), -u.yaw);
@@ -787,6 +794,8 @@ function flyPlane(u, dt) {
   if (!u.stalled && u.speed < stallV * 1.25 && (PL.lowSpdT = (PL.lowSpdT || 0) - dt) <= 0) { PL.lowSpdT = 3; HUD.msg(tr('lowSpeed')); SND.beep(700, 0.15); VOICE.say('speed'); }
   if (u.stalled && (PL.stallT = (PL.stallT || 0) - dt) <= 0) { PL.stallT = 0.5; SND.beep(500, 0.2); }   // the stall warning horn
   if (u.stalled) VOICE.say('stall');
+  if (u.speed > (u.S.vmax || u.S.maxV) * 1.05) VOICE.say('over');   // a long dive past the limit
+  if (u.hp < u.maxHp * 0.25) VOICE.say('eject');
   const dir = V3(0, 0, -1).applyEuler(new THREE.Euler(aimP + 0.08, aimY, 0, 'YXZ'));
   const wy = Math.atan2(-dir.x, -dir.z), wp = Math.asin(clamp(dir.y, -1, 1));
   const ey = wrapA(wy - u.yaw), ep = wp - u.pitch, trn = (u.S.ptr || (heavy ? 0.35 : 0.85)) * (swK < 0 ? 1 : lerp(1.3, 0.85, swK)) * (u.stalled ? 0.2 : 1) * pf.pitch;   // spread wings turn harder; a shot-up tail answers less
@@ -794,20 +803,26 @@ function flyPlane(u, dt) {
   u.yaw += clamp(ey, -trn * dt, trn * dt) + roll * dt * 0.25; u.pitch += clamp(ep, -trn * 0.85 * dt, trn * 0.85 * dt);
   if (u.stalled) { u.pitch -= (0.45 + 0.5 * (1 - lift)) * dt; u.yaw += u.spinDir * (1 - lift * 0.6) * dt * 0.7; }
   u.pitch = clamp(u.pitch, -1.3, 1.3);
-  u.roll = u.stalled ? lerp(u.roll, u.spinDir * (0.9 + 0.3 * Math.sin((GAME.t || 0) * 2.3)), Math.min(1, dt * 2))
-    : lerp(u.roll, clamp(ey * 2.2, -1.3, 1.3) + roll * 0.9 + pf.bank, Math.min(1, dt * 3));
+  // A/D roll the aircraft round as far as you hold them: a full roll, a barrel roll with the nose up; let go and
+  // it rolls back the short way to the bank of the turn
+  const rr = u.S.rollR || (heavy ? 1.1 : 3.4);
+  if (u.stalled) u.roll += wrapA(u.spinDir * (0.9 + 0.3 * Math.sin((GAME.t || 0) * 2.3)) - u.roll) * Math.min(1, dt * 2);
+  else if (roll) u.roll += roll * rr * pf.pitch * dt;
+  else u.roll += wrapA(clamp(ey * 2.2, -1.3, 1.3) + pf.bank - u.roll) * Math.min(1, dt * 3);
+  u.roll = wrapA(u.roll);
   u.yaw += pf.bank * 0.25 * dt;   // the shorter wing pulls it round: hold the opposite bank to fly straight
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
   u.vel.y -= u.sink || 0;
   u.pos.addScaledVector(u.vel, dt);
   if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'crash'); return; }
-  if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); }
+  if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); VOICE.say('area'); }
   placeVeh(u, dt);
   // the ground proximity warning: on this path the ground (or a slope ahead) comes within 4 seconds
   if (u.speed > 40) {
     const p = _gpw.copy(u.pos); let near = false;
     for (let k = 0; k < 8 && !near; k++) { p.addScaledVector(u.vel, 0.5); near = p.y < heightAt(p.x, p.z) + 6; }
     if (near) VOICE.say('pull');
+    else if (!u.stalled && Math.abs(u.roll) > 0.9 && u.pos.y - heightAt(u.pos.x, u.pos.z) < 300) VOICE.say('bank');   // a steep bank low down
   }
   // a wing tip, the nose or the tail in the ground or a house: a wing tears off, anything else is a crash
   const tq = airTouch(u); if (tq) { if (tq.side) HUD.msg(tr('wingLost')); kill(u, null, tq.side < 0 ? 'wingL' : tq.side > 0 ? 'wingR' : 'crash'); return; }

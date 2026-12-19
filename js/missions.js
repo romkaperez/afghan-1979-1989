@@ -406,7 +406,7 @@ function spawnSquad(side, n) {
 }
 // how many more soldiers a side may have on the field
 const M_cap = side => MISSION.def.force[side].inf + 8 - UNITS.filter(u => u.kind === 'man' && u.alive && u.side === side).length;
-function spawnSlot(side, sl) {
+function spawnSlot(side, sl, noTroops) {
   const base = MAP.bases[side], eb = MAP.bases[other(side)], dx = base.x - eb.x, dz = base.z - eb.z, L = Math.hypot(dx, dz), bx = dx / L, bz = dz / L;
   const yaw = Math.atan2(bx, bz);   // facing the enemy
   let u;
@@ -418,7 +418,7 @@ function spawnSlot(side, sl) {
     u = addVeh(sl.type, side, x, z, yaw);
   }
   applyArm(u, null);
-  const seats = u.S.seats || 0, n = Math.min(seats, Math.max(0, M_cap(side)));
+  const seats = u.S.seats || 0, n = noTroops ? 0 : Math.min(seats, Math.max(0, M_cap(side)));
   if (seats && n > 0) loadTroops(u, n);
   sl.u = u; orderUnit(u);
 }
@@ -556,9 +556,12 @@ function spawnPlayerBattle(L) {
   const M = MISSION, side = M.side, base = MAP.bases[side], eb = MAP.bases[other(side)];
   const dx = base.x - eb.x, dz = base.z - eb.z, D = Math.hypot(dx, dz), bx = dx / D, bz = dz / D, yaw = Math.atan2(bx, bz);
   M.respawnT = 0;
-  if (L.role === 'ride' && VSPEC[L.veh] && VSPEC[L.veh].seats && !MP.client) {   // riding as a trooper: the AI drives, the player watches, then jumps
-    const sl = { kind: VSPEC[L.veh].cls === 'heli' || VSPEC[L.veh].cls === 'plane' ? 'air' : 'ground', type: L.veh }; spawnSlot(side, sl); const u = sl.u;
-    if (!u.cargo) loadTroops(u, Math.min(u.S.seats - 1, u.S.transport ? 12 : 6));
+  if (L.role === 'ride' && VSPEC[L.veh] && VSPEC[L.veh].seats) {   // riding as a trooper: the AI drives, the player watches, then jumps
+    const sl = { kind: VSPEC[L.veh].cls === 'heli' || VSPEC[L.veh].cls === 'plane' ? 'air' : 'ground', type: L.veh }; spawnSlot(side, sl, MP.client); const u = sl.u;
+    // a guest's transport is his own machine, driven by the AI on his side and sent to the host like any of his
+    // machines; the soldiers in the back are only in the cabin, the AI troops are the host's to run
+    if (MP.client) { u.own = true; u.crew = true; u.fakeCargo = true; u.cargo = 0; }
+    else if (!u.cargo) loadTroops(u, Math.min(u.S.seats - 1, u.S.transport ? 12 : 6));
     spawnPlayer(side, u.pos.x, u.pos.z, u.yaw, L); startRide(u); return;
   }
   if (L.veh && L.veh !== 'foot' && vehReady(L.veh)) {
