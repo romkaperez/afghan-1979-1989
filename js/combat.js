@@ -74,7 +74,10 @@ function placeVeh(u, dt) {
 }
 const enemyOf = (a, b) => a.side !== b.side && b.side !== 'none';
 const isAir = u => u.cls === 'heli' || u.cls === 'plane';
-const unitCenter = (u, out = V3()) => u.kind === 'man' ? out.set(u.pos.x, u.pos.y + (u.prone ? 0.25 : u.crouch ? 0.7 : 1.1), u.pos.z) : out.copy(u.pos).add(_v3.set(0, u.m.cy, 0).applyEuler(u.root.rotation));
+// (its own scratch vector: with the shared _v3 as `out` a vehicle's centre came out near the middle of the map, and no
+// AI could see any vehicle)
+const _ucO = V3();
+const unitCenter = (u, out = V3()) => u.kind === 'man' ? out.set(u.pos.x, u.pos.y + (u.prone ? 0.25 : u.crouch ? 0.7 : 1.1), u.pos.z) : out.copy(u.pos).add(_ucO.set(0, u.m.cy, 0).applyEuler(u.root.rotation));
 const unitEye = (u, out = V3()) => u.kind === 'man' ? out.set(u.pos.x, u.pos.y + (u.prone ? 0.38 : u.crouch ? 1.05 : 1.6), u.pos.z) : u.m.eye ? u.root.localToWorld(out.copy(u.m.eye)) : unitCenter(u, out);
 
 // ======================= RAYCAST =======================
