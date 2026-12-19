@@ -210,7 +210,14 @@ function loadTroops(v, n) {
   for (let i = 0; i < n; i++) { const m = addMan(v.side, v.pos.x, v.pos.z, pick(INF_MIX[v.side]), { mode: 'hold' }); m.inVeh = v; m.passenger = true; m.root.visible = false; }
   v.cargo = n;
 }
+// a guest's troops are the host's AI: the guest only keeps the count and asks the host to let them out
+function guestTroops(v, para) {
+  const k = v.cargo || 0; v.cargo = 0;
+  if (k && v.id) NET.ev.push(['tu', v.id, para ? 1 : 0]);
+  return k;
+}
 function unloadTroops(v) {
+  if (MP.client && v.own) return guestTroops(v, false);
   let k = 0; const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), back = (v.m.half.z || 3) + 1.8;
   for (const m of UNITS) {
     if (m.inVeh !== v || !m.passenger || !m.alive) continue;
@@ -229,6 +236,7 @@ function airDrop(side) {
   HUD.radio(tr(side === PL.side ? 'ourDrop' : 'enemyDrop').replace('%', u.ai.dz ? MISSION.pts.find(p => p.x === u.ai.dz.x)?.name || '' : ''));
 }
 function paraTroops(v) {
+  if (MP.client && v.own) return guestTroops(v, true);
   let k = 0;
   for (const m of UNITS) { if (m.inVeh !== v || !m.passenger || !m.alive) continue; m.inVeh = null; m.passenger = false; m.chute = { wait: 0.4 + k * 0.45, from: v }; m.yaw = v.yaw; k++; }
   v.cargo = 0; return k;
@@ -559,8 +567,8 @@ function spawnPlayerBattle(L) {
   if (L.role === 'ride' && VSPEC[L.veh] && VSPEC[L.veh].seats) {   // riding as a trooper: the AI drives, the player watches, then jumps
     const sl = { kind: VSPEC[L.veh].cls === 'heli' || VSPEC[L.veh].cls === 'plane' ? 'air' : 'ground', type: L.veh }; spawnSlot(side, sl, MP.client); const u = sl.u;
     // a guest's transport is his own machine, driven by the AI on his side and sent to the host like any of his
-    // machines; the soldiers in the back are only in the cabin, the AI troops are the host's to run
-    if (MP.client) { u.own = true; u.crew = true; u.fakeCargo = true; u.cargo = 0; }
+    // machines; the guest keeps only the count of the troops, the host loads its AI into the machine and lets them out
+    if (MP.client) { u.own = true; u.crew = true; u.fakeCargo = true; u.cargo = Math.min(u.S.seats - 1, u.S.transport ? 12 : 6); }
     else if (!u.cargo) loadTroops(u, Math.min(u.S.seats - 1, u.S.transport ? 12 : 6));
     spawnPlayer(side, u.pos.x, u.pos.z, u.yaw, L); startRide(u); return;
   }
@@ -570,7 +578,7 @@ function spawnPlayerBattle(L) {
     else if (S.cls === 'heli') { const x = base.x - bx * 60, z = base.z - bz * 60; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: 25 }); u.vel.set(0, 0, 0); }
     else { const z = base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }
     const arm = applyArm(u, L.arm && L.arm[L.veh]);
-    if (u.S.seats && !(arm && arm.empty) && !MP.client) loadTroops(u, Math.min(u.S.seats, 8));
+    if (u.S.seats && !(arm && arm.empty)) { if (MP.client) u.cargo = Math.min(u.S.seats, 8); else loadTroops(u, Math.min(u.S.seats, 8)); }   // a guest's troops: the host loads its AI into his machine
     u.playerVeh = true; u.own = true; PL.ownVeh = u; enterVeh(u); PL.camYaw = yaw; PL.camPitch = S.cls === 'plane' ? -0.1 : PL.camPitch;
   } else {
     const sp = frontSpawn(side), q = freeSpot(sp.x, sp.z, sp.r);

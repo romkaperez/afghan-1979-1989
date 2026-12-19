@@ -52,7 +52,7 @@ function netDrop(c) {
   if (GAME.state === 'play') HUD.radio(tr('netLeft'));
 }
 function netFreeAvatar(a) {
-  if (a.alive) { removeUnit(a); return; }
+  if (a.alive) { if (a.kind === 'veh') unloadTroops(a); removeUnit(a); return; }
   delete a.remote; a.ai = a.kind === 'man' ? { mode: 'hold', t: 0, cool: 1, burst: 0, react: 0, rpgT: 0 } : { t: 0 };   // the body or the wreck stays and fades like any other
 }
 function netHostData(c, d) {
@@ -76,7 +76,9 @@ function netGuestState(c, list) {
     }
     netSetState(a, r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12]);
     a.rvis = r[14]; a.crew = !!(r[12] & 256);
-    if (!(r[12] & 1) && a.alive) { if (a.kind === 'veh') for (const u of UNITS) if (u.inVeh === a) u.inVeh = null; kill(a, null, 'bullet'); }
+    // the guest's troops: the host's AI rides inside his machine until he lets them out
+    if (a.kind === 'veh' && !a.tl) { a.tl = true; if (r[16] > 0 && a.alive && a.S.seats) loadTroops(a, Math.min(r[16], a.S.seats, 12)); }
+    if (!(r[12] & 1) && a.alive) { if (a.kind === 'veh') for (const u of UNITS) if (u.inVeh === a && !u.passenger) u.inVeh = null; kill(a, null, 'bullet'); }
     if (a.kind === 'man') man = a; else if (a.crew && a.alive) veh = a;
   }
   if (man) man.inVeh = man.net && (man.net.fl & 16) && veh ? veh : null;
@@ -218,7 +220,7 @@ function netOwnState() {
   for (const u of UNITS) {
     if (!(u === PL.body || u.own) || u.gone) continue;
     const r = netRowOf(u);
-    list.push([u.id, u.kind === 'man' ? 1 : 0, u.kind === 'man' ? u.weapon : u.type, u.side, r2(r[0]), r2(r[1]), r2(r[2]), r2(r[3]), r2(r[4]), r2(r[5]), r2(r[6]), r2(r[7]), r[8], 1, u === PL.body ? PL.vis ?? 1 : 1, u === PL.body ? PL.camo : 0]);
+    list.push([u.id, u.kind === 'man' ? 1 : 0, u.kind === 'man' ? u.weapon : u.type, u.side, r2(r[0]), r2(r[1]), r2(r[2]), r2(r[3]), r2(r[4]), r2(r[5]), r2(r[6]), r2(r[7]), r[8], 1, u === PL.body ? PL.vis ?? 1 : 1, u === PL.body ? PL.camo : 0, u.kind === 'veh' ? u.cargo || 0 : 0]);
   }
   try { NET.host.send({ k: 'st', u: list }); } catch (e) {}
 }
@@ -261,6 +263,9 @@ function netEvent(e, c) {
     const from = netFrom(e[1], c);
     blast(V3(e[2], e[3], e[4]), e[5], e[6], e[7], from, KINDS[e[8]] || 'blast');
     if (c) NET.rel.push([c, ['x', from ? from.id : 0, e[2], e[3], e[4], e[5], e[6], e[7], e[8]]]);
+  } else if (t === 'tu' && c) {   // a guest lets his troops out: X, getting out, or the drop zone
+    const a = NET.av.get(c.peer + ':' + e[1]);
+    if (a && a.alive) { if (e[2]) paraTroops(a); else unloadTroops(a); }
   } else if (t === 'd' && c) {   // a guest hit one of the host's units
     const u = netUnit(e[1]); if (!u || !u.alive || u.isPlayer || u.player || u.remote) return;
     MP.applying = true; try { damage(u, e[2], KINDS[e[3]] || 'bullet', netAvatarOf(c), e[4] ? 'head' : 'body'); } finally { MP.applying = false; }
