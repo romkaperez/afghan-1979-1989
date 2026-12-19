@@ -97,7 +97,7 @@ COCKPIT.prep = function () {
 COCKPIT.get = (key, lang) => COCKPIT.buf[lang + '_' + key];COCKPIT.say = function (key) {
   if (!AU.ctx || GAME.state !== 'play') return;
   COCKPIT.prep();
-  const now = anow(), lang = PL.side === 'muj' ? 'en' : 'ru', P = COCKPIT.PRI[key] || 0;
+  const now = anow(), lang = PL.side === 'muj' ? 'en' : GAME.lang === 'uk' ? 'uk' : 'ru', P = COCKPIT.PRI[key] || 0;
   if (COCKPIT.cur && now < COCKPIT.cur.end) {
     if (COCKPIT.cur.key === key) return;
     if (P <= (COCKPIT.PRI[COCKPIT.cur.key] || 0)) { if (!COCKPIT.next || P > (COCKPIT.PRI[COCKPIT.next] || 0)) COCKPIT.next = key; return; }

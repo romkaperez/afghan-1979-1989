@@ -45,7 +45,7 @@ const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 const CFG = Object.assign({ sens: 1, vol: 0.55, gfx: 'mid', diff: 'norm', mode: 'arcade', lang: 'en', done: {}, load: {} }, (() => { try { return JSON.parse(localStorage.getItem('afgan_cfg')) || {}; } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem('afgan_cfg', JSON.stringify(CFG)); } catch (e) {} };
 function applyCfg() {
-  if (!CFG.langV) { CFG.langV = 1; CFG.lang = 'en'; } if (CFG.lang !== 'ru') CFG.lang = 'en';   // English by default, Russian on request
+  if (!CFG.langV) { CFG.langV = 1; CFG.lang = 'en'; } if (CFG.lang !== 'ru' && CFG.lang !== 'uk') CFG.lang = 'en';   // English by default, Russian or Ukrainian on request
   GAME.lang = CFG.lang; SENS.v = 0.0022 * CFG.sens;
   const g = { low: [0.7, false, 1024], mid: [1, true, 1024], high: [Math.min(devicePixelRatio, 1.5), true, 4096] }[CFG.gfx] || [1, true, 1024];
   RES.base = g[0]; RES.k = 1; renderer.setPixelRatio(g[0]); renderer.setSize(innerWidth, innerHeight);
