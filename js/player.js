@@ -817,12 +817,15 @@ function flyPlane(u, dt) {
   if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'crash'); return; }
   if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); VOICE.say('area'); }
   placeVeh(u, dt);
-  // the ground proximity warning: on this path the ground (or a slope ahead) comes within 4 seconds
-  if (u.speed > 40) {
-    const p = _gpw.copy(u.pos); let near = false;
-    for (let k = 0; k < 8 && !near; k++) { p.addScaledVector(u.vel, 0.5); near = p.y < heightAt(p.x, p.z) + 6; }
+  // the ground proximity warning, only low down (under 150 m): sinking onto the ground within 5 seconds, or a slope
+  // ahead within 2.5 seconds, or under 40 m and still going down
+  const agl = u.pos.y - heightAt(u.pos.x, u.pos.z);
+  if (u.speed > 40 && agl < 150) {
+    let near = agl < 40 && u.vel.y < -1 || u.vel.y < -3 && agl / -u.vel.y < 5;
+    const p = _gpw.copy(u.pos);
+    for (let k = 0; k < 5 && !near; k++) { p.addScaledVector(u.vel, 0.5); near = p.y < heightAt(p.x, p.z) + 4; }
     if (near) VOICE.say('pull');
-    else if (!u.stalled && Math.abs(u.roll) > 0.9 && u.pos.y - heightAt(u.pos.x, u.pos.z) < 300) VOICE.say('bank');   // a steep bank low down
+    else if (!u.stalled && Math.abs(u.roll) > 0.9) VOICE.say('bank');   // a steep bank low down
   }
   // a wing tip, the nose or the tail in the ground or a house: a wing tears off, anything else is a crash
   const tq = airTouch(u); if (tq) { if (tq.side) HUD.msg(tr('wingLost')); kill(u, null, tq.side < 0 ? 'wingL' : tq.side > 0 ? 'wingR' : 'crash'); return; }
