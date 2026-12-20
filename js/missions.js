@@ -245,6 +245,15 @@ function paraTroops(v) {
 function bomberRaid(side) {
   const M = MISSION; let best = null, bn = 0;
   for (const p of M.pts) { if (p.owner === side && !p.contested) continue; const n = side === 'sov' ? p.nm : p.ns; if (n > bn || !best) { bn = n; best = p; } }
+  // the big war: the thickest spotted enemy columns, if there are more men there than on any point
+  const wq = M.def.war ? warBomberTarget(side) : null;
+  if (wq && (wq.n > bn || Math.random() < 0.5)) {
+    const at = V3(wq.x, heightAt(wq.x, wq.z), wq.z); callBombers(at, side, 3);
+    let np = M.pts[0], nd = 1e9; for (const p of M.pts) { const d = Math.hypot(p.x - wq.x, p.z - wq.z); if (d < nd) { nd = d; np = p; } }
+    HUD.radio(tr(side === PL.side ? 'warBombOur' : 'warBombEnemy').replace('%', np.name));
+    if (side !== PL.side) HUD.warn(tr('bombersWarn'));
+    return;
+  }
   if (!best) return;
   const at = V3(best.x + rand(-15, 15), 0, best.z + rand(-15, 15)); at.y = heightAt(at.x, at.z);
   callBombers(at, side, 3);

@@ -181,6 +181,34 @@ function warBlast(p, radius, from) {
   }
 }
 const _blastW = blast; blast = function (p, size, radius, dmg, from, kind) { _blastW(p, size, radius, dmg, from, kind); if (dmg > 60) warBlast(p, radius, from); };
+// ---- the AI's aircraft hunt the far columns too ----
+// an enemy squad for an attack aircraft: one its side has spotted near where it patrols, or one right under it;
+// bigger squads and squads in a fight first
+function warAirTarget(u, c) {
+  if (!WAR.on || MP.client) return null;
+  const me = u.side === 'sov' ? 1 : 2; let best = null, bd = 1e9;
+  for (const q of WAR.sq) {
+    if (q.real || q.n <= 0 || q.side === u.side || q.side === 'none') continue;
+    const dc = Math.hypot(q.x - c.x, q.z - c.z), du = Math.hypot(q.x - u.pos.x, q.z - u.pos.z), dm = Math.min(dc, du);
+    if (dm > 6000 || !(q.sp & me) && du > 1800) continue;
+    const k = dm - q.n * 60 - (q.fight > 0 ? 600 : 0) - (q.truck ? 400 : 0) + rand(0, 500);
+    if (k < bd) { bd = k; best = q; }
+  }
+  return best;
+}
+// where the enemy is thickest among the spotted squads: for a flight of bombers
+function warBomberTarget(side) {
+  if (!WAR.on) return null;
+  const me = side === 'sov' ? 1 : 2; let best = null, bn = 0;
+  for (const q of WAR.sq) {
+    if (q.real || q.n <= 0 || q.side === side || !(q.sp & me)) continue;
+    let n = 0; for (const r of WAR.sq) if (r.side === q.side && !r.real && (r.x - q.x) ** 2 + (r.z - q.z) ** 2 < 350 * 350) n += r.n;
+    if (n > bn) { bn = n; best = q; }
+  }
+  return bn >= 15 ? { x: best.x, z: best.z, n: bn } : null;
+}
+// strafing a far column: what the cannon does to men who are only a spot
+function warStrafe(q, u, dt) { if (q && !q.real && q.n > 0) { warHit(q, 0.9 * dt * warCover(q), u); q.fight = 3; } }
 // the men on a point that are only spots: their weight in the capture
 function warCount(p) {
   let s = 0, m = 0; const R = (p.r + 25) ** 2;

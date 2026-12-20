@@ -31,10 +31,11 @@ async function netHost(retry = 0) {
   netReset(); netStatus(tr('netLoading'));
   try { await loadPeerJS(); } catch (e) { netStatus(tr('netErr') + ' PeerJS'); return; }
   NET.code = netCode();
-  const peer = NET.peer = new Peer(PEER_PREFIX + NET.code);
+  const peer = NET.peer = new Peer(PEER_PREFIX + NET.code, PEER_OPT); let opened = false;
   peer.on('call', voiceAnswer);
+  netKeepAlive(peer);
   peer.on('open', () => {
-    MP.on = MP.host = true; MP.client = false;
+    opened = true; MP.on = MP.host = true; MP.client = false;
     netStatus(tr('netCode') + ' <b class="code">' + NET.code + '</b><br>' + tr('netHostHint')); $('nSides').style.display = 'flex';
   });
   peer.on('connection', c => {
@@ -42,7 +43,24 @@ async function netHost(retry = 0) {
     c.on('data', d => netHostData(c, d));
     c.on('close', () => netDrop(c)); c.on('error', () => netDrop(c));
   });
-  peer.on('error', e => { if (e.type === 'unavailable-id' && retry < 3) netHost(retry + 1); else netStatus(tr('netErr') + ' ' + (e.type || e)); });
+  peer.on('error', e => {
+    if (e.type === 'unavailable-id' && retry < 3) return netHost(retry + 1);
+    if (NET_SOFT.includes(e.type)) {   // the connection server hiccuped: try again, or (with the code already shown) just reconnect
+      if (opened) return;
+      if (retry < 6) { netStatus(tr('netRetry').replace('%', retry + 1)); setTimeout(() => { if (NET.peer === peer) netHost(retry + 1); }, 1500 + retry * 1500); return; }
+    }
+    netStatus(tr('netErr') + ' ' + (e.type || e));
+  });
+}
+// errors that mean the connection server (not the friend) could not be reached for a moment
+const NET_SOFT = ['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'];
+// the public PeerJS server, with a few more STUN servers and its TURN relay for strict home routers
+const PEER_OPT = { debug: 0, config: { iceServers: [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] } };
+// when the link to the connection server drops, get it back with the same id (a game already running goes on directly)
+function netKeepAlive(peer) {
+  peer.on('disconnected', () => setTimeout(() => { if (NET.peer === peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) {} }, 2000));
 }
 function netPeers() { const ids = [NET.peer.id, ...NET.conns.filter(c => c.open).map(c => c.peer)]; for (const c of NET.conns) if (c.open) try { c.send({ k: 'peers', ids }); } catch (e) {} }
 function netWelcome(c) { c.known = new Set(); try { c.send({ k: 'w', b: MISSION.def.id }); } catch (e) {} }
@@ -87,20 +105,29 @@ function netGuestState(c, list) {
 const netAvatarOf = c => { let m = null, v = null; for (const a of NET.av.values()) if (a.owner === c.peer && a.alive) { if (a.kind === 'man') m = a; else if (a.crew) v = a; } return m && m.inVeh ? m.inVeh : m || v; };
 
 // ---- the guest ----
-async function netJoin(side) {
+async function netJoin(side, retry = 0) {
   const code = $('nCode').value.trim().toUpperCase(); if (!code) { netStatus(tr('netNoCode')); return; }
-  netReset(); NET.side = side; netStatus(tr('netConnecting'));
+  netReset(); NET.side = side; netStatus(retry ? tr('netRetry').replace('%', retry) : tr('netConnecting'));
   try { await loadPeerJS(); } catch (e) { netStatus(tr('netErr') + ' PeerJS'); return; }
-  const peer = NET.peer = new Peer();
+  const peer = NET.peer = new Peer(PEER_OPT);
   peer.on('call', voiceAnswer);
+  netKeepAlive(peer);
   peer.on('open', id => {
     NET.myId = id;
     const c = peer.connect(PEER_PREFIX + code, { reliable: true });
-    c.on('open', () => { NET.host = c; MP.on = MP.client = true; MP.host = false; c.send({ k: 'hi', side }); netStatus(tr('netWait')); });
+    // the friend's game is found but a direct line never opens: say so instead of waiting for ever
+    const slow = setTimeout(() => { if (NET.peer === peer && !NET.host) netStatus(tr('netTimeout')); }, 20000);
+    c.on('open', () => { clearTimeout(slow); NET.host = c; MP.on = MP.client = true; MP.host = false; c.send({ k: 'hi', side }); netStatus(tr('netWait')); });
     c.on('data', d => netGuestData(d));
     c.on('close', netLost); c.on('error', netLost);
   });
-  peer.on('error', e => netStatus(tr('netErr') + ' ' + (e.type === 'peer-unavailable' ? tr('netNoGame') : e.type || e)));
+  peer.on('error', e => {
+    if (NET_SOFT.includes(e.type)) {
+      if (NET.host) return;   // already playing: the game goes on directly, the server link comes back by itself
+      if (retry < 6) { netStatus(tr('netRetry').replace('%', retry + 1)); setTimeout(() => { if (NET.peer === peer) netJoin(side, retry + 1); }, 1500 + retry * 1500); return; }
+    }
+    netStatus(tr('netErr') + ' ' + (e.type === 'peer-unavailable' ? tr('netNoGame') : e.type || e));
+  });
 }
 function netLost() {
   if (!MP.client) return;

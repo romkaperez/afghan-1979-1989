@@ -506,7 +506,7 @@ function updateAir(u, dt) {
     } else {
       const aw = A.away || V3(u.pos.x - Math.sin(u.yaw) * 6000, 0, u.pos.z - Math.cos(u.yaw) * 6000);
       airMove(u, dt, V3(aw.x, u.pos.y, aw.z), u.S.maxV, 0.3);
-      if (Math.abs(u.pos.x) > 5000 || Math.abs(u.pos.z) > 5000) u.gone = true;
+      const far = Math.max(5000, WORLD.play + 1500); if (Math.abs(u.pos.x) > far || Math.abs(u.pos.z) > far || Math.hypot(aw.x - u.pos.x, aw.z - u.pos.z) < 400) u.gone = true;   // (the big map is 25 km)
     }
   } else if (A.role) battleJet(u, dt, ground);
   else {   // jets: an attack on a point, or a pass overhead
@@ -523,7 +523,7 @@ function updateAir(u, dt) {
     } else {
       const aw = A.away || V3(u.pos.x - Math.sin(u.yaw) * 4000, 0, u.pos.z - Math.cos(u.yaw) * 4000);
       airMove(u, dt, V3(aw.x, ground + (A.alt || 350), aw.z), u.S.maxV, 0.5);
-      if (Math.abs(u.pos.x) > 3300 || Math.abs(u.pos.z) > 3300) { u.gone = true; }
+      const far = Math.max(3300, WORLD.play + 1000); if (Math.abs(u.pos.x) > far || Math.abs(u.pos.z) > far || Math.hypot(aw.x - u.pos.x, aw.z - u.pos.z) < 300) { u.gone = true; }
     }
     if (u.pos.y < ground + 15) u.pos.y = ground + 15;
   }
@@ -584,7 +584,10 @@ function battleJet(u, dt, ground) {
         const d = Math.hypot(t.pos.x - c.x, t.pos.z - c.z) * (t.kind === 'veh' ? 0.5 : 1) + rand(0, 250);
         if (d < gd && d < 1000) { gd = d; gb = t; }
       }
-      A.gt = gb; A.runT = 0;
+      // the big war: a far column, if nothing real is near (the one it is already going for, until the run is over)
+      const keep = !gb && A.sq && A.sq.n > 0 && !A.sq.real && A.runT < 30 && WAR.sq.includes(A.sq);
+      A.gt = gb; A.sq = gb ? null : keep ? A.sq : typeof warAirTarget === 'function' ? warAirTarget(u, c) : null;
+      if (!keep) A.runT = 0;
     }
   }
   const fwd = V3(0, 0, -1).applyEuler(u.root.rotation), edge = WORLD.play + 250;
@@ -608,6 +611,15 @@ function battleJet(u, dt, ground) {
     const kab = PSPEC[u.bombK || 'bomb'].guided;   // a guided bomb is dropped further out and steers itself in
     if (d < (PSPEC[u.bombK || 'bomb'].glide ? 4500 : kab ? 1600 : 420) && u.ammoB > 0 && (kab || A.gt.kind === 'veh') && Math.random() < dt * 3) airFire(u, 'bomb', tp, A.gt);
     if (d < 250) { A.breakT = rand(7, 10); const a = u.yaw + rand(-0.6, 0.6); A.bx = -Math.sin(a) * 1500; A.bz = -Math.cos(a) * 1500; A.gt = null; }
+  } else if (A.sq && A.sq.n > 0 && !A.sq.real && WAR.sq.includes(A.sq)) {   // an attack run on a far column: rockets, cannon, bombs
+    const q = A.sq, tp = V3(q.x, heightAt(q.x, q.z) + 1, q.z), d = Math.hypot(tp.x - u.pos.x, tp.z - u.pos.z);
+    const alt = d > 1500 ? 320 : d > 500 ? lerp(80, 320, (d - 500) / 1000) : 80;
+    airMove(u, dt, V3(tp.x, tp.y + alt, tp.z), u.S.maxV * 0.8, 1);
+    const dot = fwd.dot(V3().copy(tp).sub(u.pos).normalize());
+    if (d < 1000 && d > 300 && dot > 0.96) { if (u.ammoR > 0 && Math.random() < 0.5) airFire(u, 'rocket', tp); airFire(u, 'gun', tp); if (u.S.gun) warStrafe(q, u, dt); }
+    const bk = PSPEC[u.bombK || 'bomb'];
+    if (d < (bk.glide ? 4500 : bk.guided ? 1600 : 420) && u.ammoB > 0 && Math.random() < dt * 3) airFire(u, 'bomb', tp);
+    if (d < 250) { A.breakT = rand(7, 10); const a = u.yaw + rand(-0.6, 0.6); A.bx = -Math.sin(a) * 1500; A.bz = -Math.cos(a) * 1500; A.sq = null; A.runT = 31; }
   } else {
     const c = A.center || V3(); A.ang = (A.ang || 0) + dt * 0.1;
     airMove(u, dt, V3(c.x + Math.cos(A.ang) * 900, ground + 450, c.z + Math.sin(A.ang) * 900), u.S.maxV * 0.75, 0.6);
