@@ -17,7 +17,7 @@ function warStart(M) {
     let n = 0;
     for (const p of M.pts.filter(p => p.owner === s)) for (let k = 0; k < 3; k++) { const q = warSpot(p.x, p.z, p.r * 0.8), sq = warSquad(s, q.x, q.z); sq.hold = rand(120, 400); sq.pt = p; n++; }
     const b = MAP.bases[s], eb = MAP.bases[other(s)];
-    for (; n < WAR_FIELD / SQ_N; n++) { const z = lerp(b.z, eb.z, rand(0.04, 0.42)), x = roadX(z) + rand(-1, 1) * MAP.width(z) * 0.45, q = warSpot(x, z, 40); warSquad(s, q.x, q.z); }
+    for (; n < WAR_FIELD / SQ_N; n++) { const z = lerp(b.z, eb.z, rand(0.04, 0.42)), x = rand(-1, 1) * (WORLD.play - 1200), q = warSpot(x, z, 400); warSquad(s, q.x, q.z); }   // across the whole width
   }
   for (const q of WAR.sq) if (!q.hold) warOrder(q);
 }
@@ -29,8 +29,8 @@ function warStop() {
 }
 // a spot on dry, walkable ground near (x, z)
 function warSpot(x, z, r) {
-  for (let k = 0; k < 12; k++) {
-    const a = rand(0, 6.28), d = rand(0, r), px = clamp(x + Math.cos(a) * d, -WORLD.play, WORLD.play), pz = clamp(z + Math.sin(a) * d, -WORLD.play, WORLD.play);
+  for (let k = 0; k < 16; k++) {
+    const a = rand(0, 6.28), d = rand(0, r * (1 + k / 4)), px = clamp(x + Math.cos(a) * d, -WORLD.play, WORLD.play), pz = clamp(z + Math.sin(a) * d, -WORLD.play, WORLD.play);
     if (swimDepthAt(px, pz) < 0.5 && normalAt(px, pz, _v1).y > 0.75) return { x: px, z: pz };
   }
   return { x, z };
@@ -115,7 +115,7 @@ function warMove(q, dt) {
   if (d < 15) { q.goal = null; q.hold = rand(60, 220); return; }
   const far = d > 1500, v = far ? 9 : 1.5;   // far from the fight the squad rides a truck; the last stretch on foot
   let tx = q.goal.x, tz = q.goal.z;
-  if (Math.abs(dz) > 900) { const z2 = q.z + Math.sign(dz) * 400; tx = roadX(z2) + q.lane; tz = z2; }   // up or down the valley by the road
+  if (Math.abs(dz) > 900 && Math.abs(q.x - roadX(q.z)) < 700 && Math.abs(q.goal.x - roadX(q.goal.z)) < 700) { const z2 = q.z + Math.sign(dz) * 400; tx = roadX(z2) + q.lane; tz = z2; }   // up or down the valley by the road; elsewhere straight across country
   const ex = tx - q.x, ez = tz - q.z, e = Math.hypot(ex, ez) || 1, s = Math.min(e, v * dt);
   q.x = clamp(q.x + ex / e * s, -WORLD.play, WORLD.play); q.z = clamp(q.z + ez / e * s, -WORLD.play, WORLD.play);
   q.yaw = Math.atan2(-ex, -ez); q.mv = v; q.truck = far;
@@ -234,7 +234,7 @@ function warUpdate(dt) {
     for (const s of ['sov', 'muj']) {
       const f = warField(s);
       for (let k = 0; k < 3 && f + k * SQ_N < WAR_FIELD - 5 && MISSION.tickets[s] > f + (k + 1) * SQ_N; k++) {
-        const r = warRear(s, 900 + rand(0, 400)), p = warSpot(r.x, r.z, 60);
+        const r = warRear(s, 900 + rand(0, 400)), p = warSpot(Math.random() < 0.35 ? r.x : rand(-1, 1) * (WORLD.play - 1200), r.z, 300);   // anywhere along the rear line
         if (warObsGap(p.x, p.z) < 0) continue;   // not out of thin air in front of a player
         warOrder(warSquad(s, p.x, p.z));
       }

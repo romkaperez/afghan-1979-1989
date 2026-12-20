@@ -118,20 +118,23 @@ function warMapDef(id) {
   // where the battle's own points are, to keep them in order from north to south
   const zOf = pid => { for (const k of ['villages', 'posts', 'ruins', 'forts', 'quarters', 'trenches']) { const o = (B[k] || []).find(o => o.id === pid); if (o) return o.z; } return B.airfield ? B.airfield.z + 20 : 0; };
   const pts = B.points.map(pid => ({ id: pid, z: zOf(pid) }));
+  // three columns across the 25 km: west, the valley road in the middle, east; three rows each side of the middle
   let n = 0;
-  for (const sg of [-1, 1]) for (let k = 1; k <= 6; k++) {
-    const z = sg * (1750 + (k - 1) * 1750 + rnd() * 400), side = (k + (sg > 0 ? 1 : 0)) % 2 ? 1 : -1, id = 'w' + n++;
-    const kind = B.trenches ? (k % 2 ? 'trench' : 'village') : id === 'w0' && B.airfield ? 'post'
-      : (B.forts || B.hills) && k % 3 === 1 ? 'fort' : B.villages && B.villages.some(v => v.dense) && k % 3 === 0 ? 'town' : ['village', 'post', 'ruins'][k % 3];
+  for (const sg of [-1, 1]) for (let k = 1; k <= 3; k++) for (const col of [-1, 0, 1]) {
+    const z = sg * (3000 + (k - 1) * 3100 + rnd() * 500) + col * (rnd() - 0.5) * 1200, id = 'w' + n++, j = k + col + 1;
+    const side = rnd() < 0.5 ? 1 : -1, cx = col * (6200 + rnd() * 1600);   // the column's x; the middle one keeps to the road
+    const at = off => col ? cx - B.road(z) + (rnd() - 0.5) * 400 : side * off;   // places are laid relative to the road
+    const kind = B.trenches && col === 0 ? (k % 2 ? 'trench' : 'village') : id === 'w0' && B.airfield ? 'post'
+      : (B.forts || B.hills) && j % 3 === 1 ? 'fort' : B.villages && B.villages.some(v => v.dense) && j % 4 === 0 ? 'town' : ['village', 'post', 'ruins'][j % 3];
     if (kind === 'trench') D.trenches.push({ id, z, dx: 0, len: 160 });
-    else if (kind === 'fort') { const dx = side * (150 + rnd() * 80); D.hills.push({ id, z, dx, r: 300, h: 40 }); D.forts.push({ id, z, dx, r: 32 }); }
-    else if (kind === 'town') D.villages.push({ id, z, dx: side * 40, r: 170, dense: 1 });
-    else if (kind === 'village') D.villages.push({ id, z, dx: side * (130 + rnd() * 140), r: 75 + rnd() * 30 });
-    else if (kind === 'post') D.posts.push({ id, z, dx: side * (80 + rnd() * 90), r: 30, side: sg < 0 ? 'sov' : 'muj' });
-    else D.ruins.push({ id, z, dx: side * (30 + rnd() * 60), r: 28 });
-    pts.push({ id, z });
+    else if (kind === 'fort') { const dx = at(150 + rnd() * 80); D.hills.push({ id, z, dx, r: 300, h: 40 }); D.forts.push({ id, z, dx, r: 32 }); }
+    else if (kind === 'town') D.villages.push({ id, z, dx: at(40), r: 170, dense: 1 });
+    else if (kind === 'village') D.villages.push({ id, z, dx: at(130 + rnd() * 140), r: 75 + rnd() * 30 });
+    else if (kind === 'post') D.posts.push({ id, z, dx: at(80 + rnd() * 90), r: 30, side: sg < 0 ? 'sov' : 'muj' });
+    else D.ruins.push({ id, z, dx: at(30 + rnd() * 60), r: 28 });
+    pts.push({ id, z, x: col });
   }
-  pts.sort((a, b) => a.z - b.z);
+  pts.sort((a, b) => Math.round(a.z / 1500) - Math.round(b.z / 1500) || (a.x || 0) - (b.x || 0) || a.z - b.z);   // north to south, west to east in a row
   D.points = pts.map(p => p.id);
   D.ptZ = pts.map(p => p.z);
   return D;
@@ -160,15 +163,23 @@ function placeXZ(p) { return { x: p.x !== undefined ? p.x : roadX(p.z) + (p.dx |
 
 // ---- the shape of the ground ----
 function floorH(x, z) {
-  const d = Math.abs(x - riverX(z));
-  let h = fbm(x / 260 + 7, z / 260, 4) * 7 + d / MAP.width(z) * 7 - (MAP.dry ? 1.5 : 4) * (1 - smooth(3, MAP.dry ? 30 : 16, d));   // a wet river is deep enough in the middle to swim
+  const d = Math.abs(x - riverX(z)), W = MAP.width(z);
+  let h = fbm(x / 260 + 7, z / 260, 4) * 7 + (MAP.big ? Math.min(d, W * 2) : d) / W * 7 - (MAP.dry ? 1.5 : 4) * (1 - smooth(3, MAP.dry ? 30 : 16, d));   // a wet river is deep enough in the middle to swim
+  if (MAP.big) h += (fbm(x / 1700 - 4, z / 1700 + 9, 3) * 38 + 20) * smooth(W * 0.5, W * 2.2, d);   // the open country rolls in long low swells
   if (MAP.dunes) h += (fbm(x / 140 + 3, z / 90, 3) * 10 + ridged(x / 300, z / 300, 2) * 4) * smooth(20, 80, d);
   return h;
 }
 function hillsAt(x, z) { let h = 0; for (const H of MAP._hills) { const dh = Math.hypot(x - H.x, z - H.z); if (dh < H.r) h += H.h * smooth(H.r, H.r * 0.25, dh); } return h; }
 function rawH(x, z) {
   const W = MAP.width(z), d = Math.abs(x - riverX(z));
-  let m = smooth(W * 0.45, W * 1.9, d);
+  let m;
+  if (MAP.big) {
+    // the big map is open country 25 km wide: mountain massifs stand apart with plains and passes between them,
+    // never on the river, never on a place; a wall of mountains only at the edge of the world
+    m = smooth(0.05, 0.3, fbm(x / 3100 + 11, z / 3100 - 5, 3)) * smooth(W * 0.6, W * 2.4, d);
+    if (m > 0) for (const F of MAP._flat) { const df = Math.hypot(x - F.x, z - F.z); if (df < F.r + 900) m *= smooth(F.r + 120, F.r + 900, df); }
+    m = Math.max(m, smooth(WORLD.play - 500, WORLD.play + 200, Math.max(Math.abs(x), Math.abs(z))));
+  } else m = smooth(W * 0.45, W * 1.9, d);
   m = Math.max(m, smooth(MAP.ends, MAP.ends + 300, Math.abs(z)));
   let h = floorH(x, z);
   if (m > 0) h += MAP.mount * (m ** 1.35 * (130 + 300 * ridged(x / 520 + 3, z / 520, 6)) + fbm(x / 70, z / 70, 4) * 20 * m);
@@ -745,16 +756,18 @@ function buildMap(id) {
     make(blob(2.2, 1), leafM, fruit, (t, d) => { const s = 0.8 + ((t[1] * 7.3) % 1 + 1) % 1 * 0.5; d.scale.set(s, s * 0.8, s); return 2.6 * s; }, true, blob(2.2, 0));
     _seed = def.seed * 13 + 5; const bushes = [], rocks = [], big = [], pines = [], lushB = def.biome === 'green' || def.look === 'trench';
     // a random spot: anywhere on a small map; on the big one in the valley and up its sides, where the fighting is
-    const spot = () => { const a = srand(), b = srand(); if (!def.big) return [(a - 0.5) * 3700, (b - 0.5) * 3700]; const z = (b - 0.5) * ZS; return [riverX(z) + (a - 0.5) * MAP.width(z) * 2.6, z]; };
+    // (on the big map: half in the valley, half anywhere in the open country)
+    const spot = () => { const a = srand(), b = srand(); if (!def.big) return [(a - 0.5) * 3700, (b - 0.5) * 3700]; const z = (b - 0.5) * ZS; return srand() < 0.5 ? [riverX(z) + (a - 0.5) * MAP.width(z) * 2.6, z] : [(a - 0.5) * ZS, z]; };
     const PL_ = Object.values(PLACES);
     for (let i = 0; i < (def.pines ? 9000 * def.pines * (def.big ? LEN * 0.6 : 1) : 0); i++) { const [x, z] = spot(), h = heightAt(x, z), sl = 1 - normalAt(x, z, _v1).y; if (h > 12 && h < 230 && sl < 0.55 && Math.abs(x - roadX(z)) > 12 && !PL_.some(P => Math.hypot(x - P.x, z - P.z) < P.r)) pines.push([x, z]); }
-    for (let i = 0; i < 9000 * LEN; i++) {
+    const lowH = def.big ? 150 : 60;   // the big map's open country lies higher than a valley floor
+    for (let i = 0; i < 9000 * LEN * (def.big ? 2 : 1); i++) {
       const [x, z] = spot(), h = heightAt(x, z), sl = 1 - normalAt(x, z, _v1).y;
       if (Math.abs(x - roadX(z)) < 7 || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.9)) continue;
       if (MAP.airfield && Math.abs(x - MAP.airfield.x - 50) < 200 && Math.abs(z - MAP.airfield.z) < MAP.airfield.len / 2 + 80) continue;
-      if (def.pines && h > 15 && h < 200 && sl > 0.06 && sl < 0.5 && srand() < 0.55) pines.push([x, z]);
-      else if (lushB && h < 60 && sl < 0.2 && srand() < 0.35) { bushes.push([x, z]); bushes.push([x + srand() * 3, z + srand() * 3]); }
-      else if (h < 60 && sl < 0.2 && srand() < (def.biome === 'green' ? 0.75 : 0.5)) bushes.push([x, z]);
+      if (def.pines && h > 15 && h < lowH + 140 && sl > 0.06 && sl < 0.5 && srand() < 0.55) pines.push([x, z]);
+      else if (lushB && h < lowH && sl < 0.2 && srand() < 0.35) { bushes.push([x, z]); bushes.push([x + srand() * 3, z + srand() * 3]); }
+      else if (h < lowH && sl < 0.2 && srand() < (def.biome === 'green' ? 0.75 : 0.5)) bushes.push([x, z]);
       else if (srand() < 0.5) (srand() < 0.07 ? big : rocks).push([x, z]);
     }
     if (pines.length) {   // conifers on the slopes, snowy in winter
