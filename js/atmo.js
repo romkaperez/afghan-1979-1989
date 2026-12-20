@@ -135,6 +135,7 @@ function buildWater(def) {
 
 function updateAtmo(dt) {
   AT.t += dt;
+  sky.position.copy(camera.position);   // the sky box is 5 km across: on the 25 km map it has to go with the camera
   cycleUpdate(dt);
   terrainLod(camera.position);
   if (AT.clouds) { const U = AT.clouds.material.uniforms; U.t.value = AT.t; U.cam.value.copy(camera.position); AT.clouds.position.set(camera.position.x, Math.max(1700, camera.position.y + 500), camera.position.z); AT.clouds.visible = CYC.on ? CYC.cloud > 0.05 : AT.cur && AT.cur.cloud > 0.05; }
