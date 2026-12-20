@@ -17,6 +17,8 @@ const STR = {
     cPlane: 'Мышь — курс · W/S газ · Shift форсаж · A/D крен · ЛКМ пушка · ПКМ выбранное (1–5) · R НУРС · Пробел бомбы (КАБ — на метку: земля под прицелом или враг впереди) · T Х-25 · Q Р-60 · G крылатая ракета · F ловушки · C обзор', cHeli: 'Мышь — курс · W/S/A/D · Пробел/Ctrl высота · ЛКМ пулемёт · ПКМ выбранное (1–4) · R НУРС · T ПТУР · X десант · F ловушки', cTank: 'Мышь — башня · ЛКМ пушка · Пробел пулемёт · ПКМ прицел · X десант · V камера',
     help: 'WASD — ходьба, Shift — бег, Пробел — прыжок, C — присесть, Z — лечь, ЛКМ — огонь, ПКМ — прицел, R — перезарядка, 1–5 — оружие (2 — РПГ: ЛКМ пуск; 3 — ПЗРК: держать ПКМ до писка захвата, потом ЛКМ), G — граната, H — аптечка, E — сесть/выйти, B — штурмовики, N — ковровая бомбардировка, Esc — пауза',  veh_zu23: 'ЗУ-23-2', foot: 'Пешком', ownVeh: 'Своя техника', loadout: 'Снаряжение', char: 'Персонаж', camo: 'Камуфляж', wPri: 'Основное оружие', wSec: 'Дополнительное', vehSel: 'Техника', sec_rpg: 'РПГ-7', sec_stinger: 'ПЗРК', sec_mines: 'Мины и растяжки', sec_none: 'Нет (+3 гранаты)',
     respawn: 'Вы погибли — снова в бой', toRespawn: 'В бой', camoFit: 'Маскировка на этой карте', fitGood: 'отличная', fitMid: 'средняя', fitBad: 'плохая', vehWait: 'через', ptTaken: 'Точка % наша!', ptLost: 'Мы потеряли точку %!', enemyBroken: 'Противник разбит — его резервы кончились!', weBroken: 'Наши резервы иссякли.',
+    warSect: '⚔ Большая война — 1000 на 1000, карта 25×25 км', warTag: '25 км, 1000 на 1000', loadBig: 'Строю большую карту 25×25 км…',
+    w_rain: 'Пошёл дождь', w_snow: 'Пошёл снег', w_dust: 'Поднимается пыльная буря', w_clear: 'Распогодилось', w_cloudy: 'Набегают облака', w_overcast: 'Небо затянуло', w_fog: 'Опускается туман', nightFall: 'Темнеет. Ночью видно хуже — и тебя, и врага', dawn: 'Светает',
     sideSovS: 'СССР', sideMujS: 'Моджахеды', point: 'Точка', fight: 'идёт бой', holdPts: 'Захватите и удерживайте точки', vis: 'Заметность', aam: 'Р-60', cm: 'Крылатые', kab: 'КАБ', cmGo: 'Крылатая ракета пошла — лазер держит цель, не теряй её из виду', kabLock: 'КАБ сброшен — лазер на цели, бомба идёт за ней', projDown: 'Сбит в воздухе!', kabGo: 'КАБ сброшен — лазер ведёт прицел, наведи на цель', kabNone: 'Нет цели: КАБ упадёт как обычная бомба', help2: 'Q — ракета «воздух-воздух» (держать цель в прицеле), M — карта, K — рация (сетевая игра, держать)', tickets: 'Резервы', noBomb: 'Бомбардировщиков нет', bombClose: 'Слишком близко к нам — нужно дальше 150 м', bombCalled: '«Береза», квадрат обозначен. Три «Ту-22» на подходе, ковёр через полминуты — всем в укрытие!', bombs3: 'Ту-22',
   },
   uk: {
@@ -35,6 +37,8 @@ const STR = {
     cPlane: 'Миша — курс · W/S газ · Shift форсаж · A/D крен · ЛКМ гармата · ПКМ вибране (1–5) · R НКРС · Пробіл бомби (КАБ — на мітку: земля під прицілом або ворог попереду) · T Х-25 · Q Р-60 · G крилата ракета · F пастки · C огляд', cHeli: 'Миша — курс · W/S/A/D · Пробіл/Ctrl висота · ЛКМ кулемет · ПКМ вибране (1–4) · R НКРС · T ПТКР · X десант · F пастки', cTank: 'Миша — башта · ЛКМ гармата · Пробіл кулемет · ПКМ приціл · X десант · V камера',
     help: 'WASD — ходьба, Shift — біг, Пробіл — стрибок, C — присісти, Z — лягти, ЛКМ — вогонь, ПКМ — приціл, R — перезарядка, 1–5 — зброя (2 — РПГ: ЛКМ пуск; 3 — ПЗРК: тримати ПКМ до писку захоплення, потім ЛКМ), G — граната, H — аптечка, E — сісти/вийти, B — штурмовики, N — килимове бомбардування, Esc — пауза',  veh_zu23: 'ЗУ-23-2', foot: 'Пішки', ownVeh: 'Своя техніка', loadout: 'Спорядження', char: 'Персонаж', camo: 'Камуфляж', wPri: 'Основна зброя', wSec: 'Додаткова', vehSel: 'Техніка', sec_rpg: 'РПГ-7', sec_stinger: 'ПЗРК', sec_mines: 'Міни й розтяжки', sec_none: 'Немає (+3 гранати)',
     respawn: 'Ви загинули — знову в бій', toRespawn: 'У бій', camoFit: 'Маскування на цій карті', fitGood: 'відмінне', fitMid: 'середнє', fitBad: 'погане', vehWait: 'за', ptTaken: 'Точка % наша!', ptLost: 'Ми втратили точку %!', enemyBroken: 'Противника розбито — його резерви скінчилися!', weBroken: 'Наші резерви вичерпано.',
+    warSect: '⚔ Велика війна — 1000 на 1000, мапа 25×25 км', warTag: '25 км, 1000 на 1000', loadBig: 'Будую велику мапу 25×25 км…',
+    w_rain: 'Пішов дощ', w_snow: 'Пішов сніг', w_dust: 'Здіймається пилова буря', w_clear: 'Розпогодилося', w_cloudy: 'Набігають хмари', w_overcast: 'Небо затягло', w_fog: 'Опускається туман', nightFall: 'Темніє. Уночі видно гірше — і тебе, і ворога', dawn: 'Світає',
     sideSovS: 'СРСР', sideMujS: 'Моджахеди', point: 'Точка', fight: 'йде бій', holdPts: 'Захопіть і утримуйте точки', vis: 'Помітність', aam: 'Р-60', cm: 'Крилаті', kab: 'КАБ', cmGo: 'Крилата ракета пішла — лазер тримає ціль, не втрачай її з виду', kabLock: 'КАБ скинуто — лазер на цілі, бомба йде за нею', projDown: 'Збито в повітрі!', kabGo: 'КАБ скинуто — лазер іде за прицілом, наведи на ціль', kabNone: 'Немає цілі: КАБ впаде як звичайна бомба', help2: 'Q — ракета «повітря-повітря» (тримати ціль у прицілі), M — карта, K — рація (мережева гра, тримати)', tickets: 'Резерви', noBomb: 'Бомбардувальників немає', bombClose: 'Задто близько до нас — треба далі 150 м', bombCalled: '«Береза», квадрат позначено. Три «Ту-22» на підході, килим за пів хвилини — всім в укриття!', bombs3: 'Ту-22',
   },
 };
@@ -176,6 +180,7 @@ function drawMap() {
     x.fillStyle = friend ? '#7fb2e0' : '#e05a45';
     if (u.kind === 'man') { x.beginPath(); x.arc(px, pz, 2.2, 0, 7); x.fill(); } else if (isAir(u)) { x.save(); x.translate(px, pz); x.rotate(-u.yaw); x.beginPath(); x.moveTo(0, -6); x.lineTo(4, 4); x.lineTo(-4, 4); x.fill(); x.restore(); } else x.fillRect(px - 3.5, pz - 3.5, 7, 7);
   }
+  warDrawMap(x, P, scale, R, big);   // the big war's squads
   // the objective
   const mk = MISSION ? battleMarker(MISSION) : null;
   if (mk) { let px = (mk.x - P.x) * scale, pz = (mk.z - P.z) * scale; const l = Math.hypot(px, pz); if (l > R - 8) { px *= (R - 8) / l; pz *= (R - 8) / l; } x.fillStyle = '#f2c94c'; x.save(); x.translate(px, pz); x.rotate(Math.PI / 4); x.fillRect(-4, -4, 8, 8); x.restore(); }
@@ -225,9 +230,12 @@ function mainMenu() {
 function missionMenu(side) {
   GAME.side = side; const box = $('mList'); box.innerHTML = '';
   $('mSide').textContent = tr(side === 'sov' ? 'sideSov' : 'sideMuj');
-  for (const d of BATTLES) {
-    const b = document.createElement('button'); b.className = 'mis';
-    b.innerHTML = `<b>${Lx(d.name[side])}</b>${CFG.done[d.id + '_' + side] ? ' <span class="ok">✓ ' + tr('done') + '</span>' : ''}<small>${Lx(MAPS[d.map].name)} — ${Lx(d.brief[side]).split('. ')[0]}.</small>`;
+  const head = t => { const h = document.createElement('div'); h.className = 'sect'; h.textContent = t; box.appendChild(h); };
+  for (const d of [...BATTLES, ...WAR_BATTLES]) {
+    if (d === WAR_BATTLES[0]) head(tr('warSect'));
+    const b = document.createElement('button'); b.className = 'mis' + (d.war ? ' war' : '');
+    const brief = Lx(d.brief[side]), first = d.war ? brief.slice(Lx(WAR_PRE).length).split('. ')[0] : brief.split('. ')[0];
+    b.innerHTML = `<b>${d.war ? '⚔ ' : ''}${Lx(d.name[side])}</b>${CFG.done[d.id + '_' + side] ? ' <span class="ok">✓ ' + tr('done') + '</span>' : ''}<small>${Lx(MAPS[d.map].name)}${d.war ? ' · ' + tr('warTag') : ''} — ${first}.</small>`;
     b.onclick = () => briefing(d); box.appendChild(b);
   }
   show('mMis');
@@ -318,7 +326,7 @@ function loadoutBack() {
 }
 function startGame() {
   initAudio(); const d = GAME.mission, L = Object.assign({}, curLoad());
-  $('loading').style.display = 'flex'; $('loading').textContent = tr('load');
+  $('loading').style.display = 'flex'; $('loading').textContent = tr(d.war ? 'loadBig' : 'load');
   setTimeout(() => {
     buildMap(d.map);
     startMission(d, GAME.side, L); GAME.state = 'play'; GAME.t = 0; HUD._o = HUD._w = HUD._p = null; $('feed').innerHTML = ''; $('obj').innerHTML = '';
@@ -439,7 +447,7 @@ function frame(now) {
     updateUnits(dt); updateProjectiles(dt); updateFx(dt); updateSonic(dt); demoCam(dt); followSun(camera.position);
   }
   if (MP.on && typeof netTick === 'function') netTick(dt);
-  RADIO.update(dt); updateGrass(dt, camera.position); updateAtmo(dt); autoRes(dt); renderFrame(dt);
+  RADIO.update(dt); updateGrass(dt, camera.position); updateAtmo(dt); warFrame(dt); autoRes(dt); renderFrame(dt);
 }
 function boot() {
   buildMap('pass');

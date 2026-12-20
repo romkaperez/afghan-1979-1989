@@ -4,6 +4,7 @@ const DIFF = { acc: 1, dmg: 1 };   // accuracy and damage of the enemy against t
 // the nearest enemy this unit can actually see
 function findTarget(u, range, filter) {
   const eye = unitEye(u, V3()), cands = [];
+  if (WVIS < 1 && !isAir(u)) range *= WVIS;   // night and fog in the big war (a pilot has his sights and radar)
   for (const t of UNITS) {
     if (!t.alive || !enemyOf(u, t) || t.inVeh || (t.kind === 'veh' && !t.crew && !t.player)) continue;
     if (filter && !filter(t)) continue;

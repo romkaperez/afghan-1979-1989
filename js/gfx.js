@@ -16,7 +16,7 @@ function grassTexture() {
 function initGrass() {
   if (GRASS.mesh) { WORLD.group.remove(GRASS.mesh); GRASS.mesh.geometry.dispose(); GRASS.mesh = null; }
   const T = { green: [0x8aa84c, 0.6], desert: [0xc4ad74, 0.18], snow: [0xa8a67a, 0.08], mountain: [0xaea660, 0.45], valley: [0x7fa648, 0.8], winter: [0xa8a890, 0.015], oasis: [0x9aa850, 0.32], forest: [0x6f9a3e, 0.95], trench: [0xa49a58, 0.75] }, tint = (T[MAP.look] || T[MAP.biome] || [0x8f8a4c, 0.4]).slice();
-  if (MAP.id === 'town') tint[1] = 0.55;
+  if ((MAP.base || MAP.id) === 'town') tint[1] = 0.55;
   GRASS.base = tint[1]; if (CFG.gfx === 'low') return;
   GRASS.R = CFG.gfx === 'high' ? 60 : 46;
   GRASS.dens = tint[1] * (CFG.gfx === 'high' ? 1.3 : 1);

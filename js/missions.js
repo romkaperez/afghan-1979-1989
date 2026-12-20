@@ -3,7 +3,7 @@
 // A mission is a combined-arms battle on its own map: infantry against infantry, armour, helicopters, attack aircraft
 // and fighters on both sides, anti-aircraft guns against the aircraft. Both sides fight for capture points;
 // every loss costs a side tickets, and holding fewer points bleeds them too. The side that runs out loses.
-const Lx = o => typeof o === 'string' ? enText(o) : GAME.lang === 'en' ? EN[o.ru] ?? o.ru : o[GAME.lang] || o.ru;
+const Lx = o => typeof o === 'string' ? enText(o) : GAME.lang === 'en' ? o.en ?? EN[o.ru] ?? o.ru : o[GAME.lang] || o.ru;
 const roadAt = z => V3(roadX(z), heightAt(roadX(z), z), z);
 const other = s => s === 'sov' ? 'muj' : 'sov';
 // a firing position up the slope beside the road: `rise` metres above it, on side s (+1 east, -1 west)
@@ -346,7 +346,23 @@ const BATTLES = [
     },
   },
 ];
-const LETTERS = ['A', 'B', 'C', 'D', 'E'];
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+// ---- the big war: every battle again on its map stretched to 25 km, a thousand men a side ----
+const WAR_PRE = {
+  ru: 'Большая война: 25×25 км, по 1000 бойцов с каждой стороны отделениями по 10 человек. Сутки проходят за 40 минут, погода меняется. ',
+  uk: 'Велика війна: 25×25 км, по 1000 бійців з кожного боку відділеннями по 10 людей. Доба минає за 40 хвилин, погода змінюється. ',
+  en: 'Total war: 25×25 km, a thousand men a side in squads of ten. A day passes in 40 minutes and the weather changes. ',
+};
+const WAR_BATTLES = BATTLES.map(b => {
+  const md = MAPS[b.map + '_war'], F = b.force;
+  const x3 = s => ({ inf: 30, veh: [...F[s].veh, ...F[s].veh, ...F[s].veh], air: [...F[s].air, ...F[s].air], aa: [...F[s].aa, ...F[s].aa] });
+  const nm = o => ({ ru: o.ru, uk: o.uk || o.ru, en: EN[o.ru] || o.ru });
+  const br = o => ({ ru: WAR_PRE.ru + o.ru, uk: WAR_PRE.uk + (o.uk || o.ru), en: WAR_PRE.en + (EN[o.ru] || o.ru) });
+  // who holds what at the start: the battle's own points as they were, the north for the Soviets, the south for the mujahideen
+  const own = md.points.map((id, i) => { const j = MAPS[b.map].points.indexOf(id); return j >= 0 ? b.own[j] : md.ptZ[i] < -2500 ? 'sov' : md.ptZ[i] > 2500 ? 'muj' : null; });
+  return { id: b.id + '_war', war: true, map: b.map + '_war', base: b.id, own, tickets: { sov: 2000, muj: 2000 }, force: { sov: x3('sov'), muj: x3('muj') }, name: { sov: nm(b.name.sov), muj: nm(b.name.muj) }, brief: { sov: br(b.brief.sov), muj: br(b.brief.muj) } };
+});
+const battleById = id => BATTLES.find(b => b.id === id) || WAR_BATTLES.find(b => b.id === id) || null;
 
 // ======================= THE BATTLE DIRECTOR =======================
 function placeR(P) { return P.kind === 'village' ? Math.min(P.r * 0.6, 60) : P.kind === 'post' ? P.r + 4 : P.r; }
@@ -366,12 +382,14 @@ function startMission(def, side, L) {
     // anti-aircraft guns stand by the points the side holds at the start, and at its base
     const spots = M.pts.filter(p => p.owner === s).concat([MAP.bases[s]]);
     F.aa.forEach((type, i) => { const p = spots[i % spots.length], a = rand(0, 6.28), r = (p.r || 30) * 0.6 + rand(5, 20), q = freeSpot(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r, 10); addVeh(type, s, q.x, q.z, rand(0, 6.28)); });
-    // a garrison at the points it holds
-    for (const p of M.pts.filter(p => p.owner === s)) for (let k = 0; k < Math.ceil(F.inf / 4); k++) { const q = freeSpot(p.x, p.z, p.r * 0.9); addMan(s, q.x, q.z, pick(INF_MIX[s]), { mode: 'hold' }); }
+    // a garrison at the points it holds (in the big war the squads stand there instead)
+    if (!def.war) for (const p of M.pts.filter(p => p.owner === s)) for (let k = 0; k < Math.ceil(F.inf / 4); k++) { const q = freeSpot(p.x, p.z, p.r * 0.9); addMan(s, q.x, q.z, pick(INF_MIX[s]), { mode: 'hold' }); }
   }
   updateFlags();
   GAME.side = side;
+  if (def.war) { warStart(M); cycleStart(MAP); }
   spawnPlayerBattle(L);
+  if (def.war) terrainLod(PL.body ? PL.body.pos : camera.position, true);   // the ground round the player at full detail before the first frame
 }
 // where a side's infantry comes in: its foremost safe point, or a rally point short of the nearest point it does not hold
 function frontSpawn(side) {
@@ -388,7 +406,8 @@ function frontSpawn(side) {
 // which point a unit should go for: points it does not hold and its own points under attack, the nearer the likelier
 function pickPoint(side, from) {
   const M = MISSION, sg = side === 'sov' ? 1 : -1; let tot = 0;
-  const w = M.pts.map(p => { const d = Math.hypot(p.x - from.x, p.z - from.z); let k = p.owner !== side ? 3 : p.contested || p.cap * sg < 0.9 ? 4 : 0.5; k /= 1 + d / 450; tot += k; return k; });
+  const D = MAP.big ? 2500 : 450;
+  const w = M.pts.map(p => { const d = Math.hypot(p.x - from.x, p.z - from.z); let k = p.owner !== side ? 3 : p.contested || p.cap * sg < 0.9 ? 4 : 0.5; k /= 1 + d / D; tot += k; return k; });
   let r = Math.random() * tot; for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return M.pts[i]; }
   return M.pts[0];
 }
@@ -413,7 +432,7 @@ function spawnSquad(side, n) {
   for (let i = 0; i < n; i++) { const q = freeSpot(sp.x, sp.z, sp.r + 8); const u = addMan(side, q.x, q.z, pick(INF_MIX[side]), { mode: 'hold' }); orderUnit(u); }
 }
 // how many more soldiers a side may have on the field
-const M_cap = side => MISSION.def.force[side].inf + 8 - UNITS.filter(u => u.kind === 'man' && u.alive && u.side === side).length;
+const M_cap = side => MISSION.def.force[side].inf + 8 - UNITS.filter(u => u.kind === 'man' && u.alive && u.side === side && !u.squad).length;   // (the big war's squads are counted apart)
 function spawnSlot(side, sl, noTroops) {
   const base = MAP.bases[side], eb = MAP.bases[other(side)], dx = base.x - eb.x, dz = base.z - eb.z, L = Math.hypot(dx, dz), bx = dx / L, bz = dz / L;
   const yaw = Math.atan2(bx, bz);   // facing the enemy
@@ -422,7 +441,9 @@ function spawnSlot(side, sl, noTroops) {
     const S = VSPEC[sl.type], back = S.cls === 'plane' ? 550 : 250, x = base.x + bx * back + rand(-200, 200), z = base.z + bz * back + rand(-100, 100);
     u = addVeh(sl.type, side, x, z, yaw, { alt: S.cls === 'plane' ? 380 : 90 }); u.speed = S.transport ? 120 : S.cls === 'plane' ? 180 : 35;
   } else {
-    const z = base.z - bz * 70 + rand(-25, 25), x = roadX(z) + rand(-8, 8);
+    // in the big war armour comes up the road a kilometre behind the front, not 10 km back at the base
+    const r = MISSION.def.war ? warRear(side, 1000 + rand(0, 500)) : null;
+    const z = r ? r.z : base.z - bz * 70 + rand(-25, 25), x = roadX(z) + rand(-8, 8);
     u = addVeh(sl.type, side, x, z, yaw);
   }
   applyArm(u, null);
@@ -484,6 +505,7 @@ function updateMission(dt) {
     if (M.tickets.sov <= 0 || M.tickets.muj <= 0) { if (M.tickets[PL.side] > 0) { HUD.radio(tr('enemyBroken')); M.win(); } else M.fail(tr('weBroken')); }
     return;
   }
+  if (M.def.war) warUpdate(dt);
   // capture
   if ((M.capT -= dt) <= 0) {
     M.capT = 0.5;
@@ -494,6 +516,7 @@ function updateMission(dt) {
         const dx = u.pos.x - p.x, dz = u.pos.z - p.z; if (dx * dx + dz * dz > p.r * p.r) continue;
         const w = u.kind === 'veh' ? 2 : 1; if (u.side === 'sov') ns += w; else if (u.side === 'muj') nm += w;
       }
+      if (WAR.on) { const c = warCount(p); ns += c.s; nm += c.m; }   // squads that are only spots on the map
       p.contested = ns > 0 && nm > 0; p.ns = ns; p.nm = nm;
       const old = p.owner;
       if (!p.contested && ns + nm > 0) {
@@ -512,12 +535,12 @@ function updateMission(dt) {
   // the side with fewer points bleeds tickets
   if ((M.bleedT -= dt) <= 0) {
     M.bleedT = 5;
-    const ns = M.pts.filter(p => p.owner === 'sov').length, nm = M.pts.filter(p => p.owner === 'muj').length;
-    if (ns > nm) M.tickets.muj -= ns - nm; else if (nm > ns) M.tickets.sov -= nm - ns;
+    const ns = M.pts.filter(p => p.owner === 'sov').length, nm = M.pts.filter(p => p.owner === 'muj').length, bk = M.def.war ? 0.3 : 1;   // the big war has many points and a long day
+    if (ns > nm) M.tickets.muj -= (ns - nm) * bk; else if (nm > ns) M.tickets.sov -= (nm - ns) * bk;
   }
-  // reinforcements: infantry in waves, machines when their slot is empty
+  // reinforcements: infantry in waves (the big war sends whole squads), machines when their slot is empty
   for (const s of ['sov', 'muj']) {
-    if ((M.waveT[s] -= dt) <= 0) {
+    if (!M.def.war && (M.waveT[s] -= dt) <= 0) {
       M.waveT[s] = 12;
       const alive = UNITS.filter(u => u.kind === 'man' && u.alive && u.side === s && !u.isPlayer).length, cap = M.def.force[s].inf;
       if (alive < cap) spawnSquad(s, Math.min(6, cap - alive));
@@ -537,7 +560,7 @@ function updateMission(dt) {
     M.aiT = 1;
     for (const u of UNITS) {
       if (!u.alive || u.isPlayer || u.player || u.remote || !u.ai || u.cls === 'static' || u.side === 'none' || u.type === 'depot') continue;
-      if (u.passenger) continue;
+      if (u.passenger || u.squad) continue;   // a squad's men take their orders from the squad
       const A = u.ai;
       // armour drops its troops near the point, or when it is hit hard or stuck
       if (u.cargo > 0 && !isAir(u)) { if (PL.ride === u) { const p = A.pt; if (!p || Math.hypot(p.x - u.pos.x, p.z - u.pos.z) < p.r + 70 || A.path && A.pi >= A.path.length) u.arrived = true; continue; } const p = A.pt, d = p ? Math.hypot(p.x - u.pos.x, p.z - u.pos.z) : 0; if (!p || d < p.r + 70 || u.hp < u.maxHp * 0.5 || A.path && A.pi >= A.path.length || (A.stuckN = (Math.abs(u.speed) < 0.5 ? (A.stuckN || 0) + 1 : 0)) > 8) unloadTroops(u); }
@@ -575,8 +598,8 @@ function spawnPlayerBattle(L) {
   if (L.veh && L.veh !== 'foot' && vehReady(L.veh)) {
     const S = VSPEC[L.veh]; let u;
     if (S.cls === 'plane') { const x = base.x + bx * 500, z = base.z + bz * 500, hi = !!S.high; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: hi ? 1000 : 380 }); u.speed = S.maxV * 0.6; u.thr = 0.7; }
-    else if (S.cls === 'heli') { const x = base.x - bx * 60, z = base.z - bz * 60; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: 25 }); u.vel.set(0, 0, 0); }
-    else { const z = base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }
+    else if (S.cls === 'heli') { const r = M.def.war ? warRear(side, 1500) : null, x = r ? r.x : base.x - bx * 60, z = r ? r.z : base.z - bz * 60; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: 25 }); u.vel.set(0, 0, 0); }
+    else { const r = M.def.war ? warRear(side, 700) : null, z = r ? r.z : base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }   // the big war: near the front, not 10 km back
     const arm = applyArm(u, L.arm && L.arm[L.veh]);
     if (u.S.seats && !(arm && arm.empty)) { if (MP.client) u.cargo = Math.min(u.S.seats, 8); else loadTroops(u, Math.min(u.S.seats, 8)); }   // a guest's troops: the host loads its AI into his machine
     u.playerVeh = true; u.own = true; PL.ownVeh = u; enterVeh(u); PL.camYaw = yaw; PL.camPitch = S.cls === 'plane' ? -0.1 : PL.camPitch;
@@ -605,6 +628,7 @@ function battleMarker(M) {
   return best ? V3(best.x, heightAt(best.x, best.z), best.z) : null;
 }
 function clearWorld() {
+  warStop(); cycleStop();
   for (const u of [...UNITS]) { if (u.chute && u.chute.g) scene.remove(u.chute.g); removeUnit(u); }
   for (const p of PROJ) scene.remove(p.mesh); PROJ.length = 0;
   for (const t of TRAPS) scene.remove(t.mesh); TRAPS.length = 0;

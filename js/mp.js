@@ -108,11 +108,12 @@ function netLost() {
 }
 function netGuestData(d) {
   if (d.k === 'w') {   // the host started a battle: choose the loadout and go
-    NET.ready = false; NET.metaQ.length = 0; GAME.side = NET.side; GAME.mission = BATTLES.find(b => b.id === d.b) || BATTLES[0];
+    NET.ready = false; NET.metaQ.length = 0; GAME.side = NET.side; GAME.mission = battleById(d.b) || BATTLES[0];
     if (document.pointerLockElement) document.exitPointerLock();
     clearWorld(); MISSION = null; GAME.state = 'wait'; openLoadout(false);
   } else if (d.k === 's') { for (const m of d.n) NET.metaQ.push(m); NET.snap = d; }   // the unit descriptions come once: keep every one
   else if (d.k === 'e') netEvents(d.e, null);
+  else if (d.k === 'wq') { warUnpack(d.s); cycUnpack(d.cy); }   // the big war: the squads far away, the hour and the weather
   else if (d.k === 'peers') { NET.peerIds = d.ids; voiceCallAll(); }
   else if (d.k === 'ptt') voicePtt(d);
 }
@@ -179,13 +180,21 @@ function netRowOf(u) {
 const netMetaOf = u => ({ i: u.id, m: u.kind === 'man' ? 1 : 0, t: u.kind === 'man' ? u.weapon : u.type, s: u.side, o: u.owner || '', l: u.lid || 0, p: u.isPlayer || u.player || u.remote ? 1 : 0 });
 function netSnapshot() {
   const M = MISSION, f = new Float32Array(UNITS.length * 10); let n = 0;
-  for (const u of UNITS) { if (u.gone || !u.root) continue; f[n++] = u.id; for (const v of netRowOf(u)) f[n++] = v; }
   const pts = M.pts.map(p => [p.owner === 'sov' ? 1 : p.owner === 'muj' ? 2 : 0, r2(p.cap), p.contested ? 1 : 0]);
-  const buf = f.slice(0, n).buffer;
+  // on the 25 km map each guest gets only what is within 3 km of him (and everything in the air); a unit that drops
+  // out is forgotten, so its description is sent again when it comes back in
+  const rows = new Map(); for (const u of UNITS) if (!u.gone && u.root) rows.set(u, netRowOf(u));
   for (const c of NET.conns) {
     if (!c.open || !c.side) continue;
-    const metas = []; for (const u of UNITS) if (!u.gone && u.root && !c.known.has(u.id)) { c.known.add(u.id); metas.push(netMetaOf(u)); }
-    try { c.send({ k: 's', tk: [M.tickets.sov, M.tickets.muj], pt: pts, n: metas, f: buf }); } catch (e) {}
+    const av = WAR.on ? netAvatarOf(c) : null; if (av) c.lastAv = { x: av.pos.x, z: av.pos.z };
+    const at = WAR.on ? c.lastAv : null;
+    const metas = []; n = 0;
+    for (const [u, r] of rows) {
+      if (at && !isAir(u) && !u.remote && (u.pos.x - at.x) ** 2 + (u.pos.z - at.z) ** 2 > 9e6) { c.known.delete(u.id); continue; }
+      if (!c.known.has(u.id)) { c.known.add(u.id); metas.push(netMetaOf(u)); }
+      f[n++] = u.id; for (const v of r) f[n++] = v;
+    }
+    try { c.send({ k: 's', tk: [M.tickets.sov, M.tickets.muj], pt: pts, n: metas, f: f.slice(0, n).buffer }); } catch (e) {}
   }
 }
 // the guest: put the host's units where the host says they are
@@ -365,6 +374,10 @@ function netTick(dt) {
     NET.ev.length = NET.rel.length = NET.direct.length = 0;
   }
   if (MP.host && (NET.snapT -= dt) <= 0) { NET.snapT = 0.1; netSnapshot(); }
+  if (MP.host && WAR.on && (NET.wqT = (NET.wqT || 0) - dt) <= 0) {   // the big war: squads, hour and weather twice a second
+    NET.wqT = 0.5; const s = warPack(), cy = cycPack();
+    for (const c of NET.conns) if (c.open && c.side) try { c.send({ k: 'wq', s, cy }); } catch (e) {}
+  }
   if (MP.client && (NET.stT -= dt) <= 0) { NET.stT = 0.066; netOwnState(); }
 }
 

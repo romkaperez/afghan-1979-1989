@@ -5,7 +5,13 @@
 // buildMap() throws the old landscape away and makes the new one; everything else asks heightAt() and MAP.
 const WORLD = { size: 4000, n: 400, play: 1850, group: null, ground: null };
 WORLD.cell = WORLD.size / WORLD.n;
-const HN = WORLD.n + 1, HG = new Float32Array(HN * HN);
+let HN = WORLD.n + 1, HG = new Float32Array(HN * HN);
+// a map sets the size of the world: 4 km for a battle, 26 km for the big war
+function worldSize(size, n, play) {
+  WORLD.play = play;
+  if (WORLD.size === size && WORLD.n === n) return;
+  WORLD.size = size; WORLD.n = n; WORLD.cell = size / n; HN = n + 1; HG = new Float32Array(HN * HN);
+}
 const bump = (v, c, w) => Math.exp(-(((v - c) / w) ** 2));
 let MAP = null;
 const riverX = z => MAP.river(z), roadX = z => MAP.road(z);
@@ -98,6 +104,40 @@ const MAPS = {
     points: ['t0', 't1', 't2'],
   },
 };
+// ---- the big war: every valley stretched to 25 x 25 km ----
+// The places of the battle stay in the middle; up and down the valley new kishlaks, outposts, ruins, hill forts and
+// trench lines stand every 1.7 km or so, each one a capture point. The bases sit at the two far ends.
+const WAR_SIZE = 26000, WAR_N = 2048, WAR_PLAY = 12400;
+function warMapDef(id) {
+  const B = MAPS[id];
+  let s = B.seed * 7919 + 17; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const cp = a => (a || []).map(o => Object.assign({}, o));
+  const D = Object.assign({}, B, { base: id, atmo: id, big: true, size: WAR_SIZE, n: WAR_N, play: WAR_PLAY, ends: WAR_PLAY - 400, width: z => B.width(z) * 2.2,
+    villages: cp(B.villages), posts: cp(B.posts), ruins: cp(B.ruins), forts: cp(B.forts), hills: cp(B.hills), quarters: cp(B.quarters), trenches: cp(B.trenches),
+    bases: { sov: { z: -(WAR_PLAY - 900), dx: B.bases.sov.dx }, muj: { z: WAR_PLAY - 900, dx: B.bases.muj.dx } } });
+  // where the battle's own points are, to keep them in order from north to south
+  const zOf = pid => { for (const k of ['villages', 'posts', 'ruins', 'forts', 'quarters', 'trenches']) { const o = (B[k] || []).find(o => o.id === pid); if (o) return o.z; } return B.airfield ? B.airfield.z + 20 : 0; };
+  const pts = B.points.map(pid => ({ id: pid, z: zOf(pid) }));
+  let n = 0;
+  for (const sg of [-1, 1]) for (let k = 1; k <= 6; k++) {
+    const z = sg * (1750 + (k - 1) * 1750 + rnd() * 400), side = (k + (sg > 0 ? 1 : 0)) % 2 ? 1 : -1, id = 'w' + n++;
+    const kind = B.trenches ? (k % 2 ? 'trench' : 'village') : id === 'w0' && B.airfield ? 'post'
+      : (B.forts || B.hills) && k % 3 === 1 ? 'fort' : B.villages && B.villages.some(v => v.dense) && k % 3 === 0 ? 'town' : ['village', 'post', 'ruins'][k % 3];
+    if (kind === 'trench') D.trenches.push({ id, z, dx: 0, len: 160 });
+    else if (kind === 'fort') { const dx = side * (150 + rnd() * 80); D.hills.push({ id, z, dx, r: 300, h: 40 }); D.forts.push({ id, z, dx, r: 32 }); }
+    else if (kind === 'town') D.villages.push({ id, z, dx: side * 40, r: 170, dense: 1 });
+    else if (kind === 'village') D.villages.push({ id, z, dx: side * (130 + rnd() * 140), r: 75 + rnd() * 30 });
+    else if (kind === 'post') D.posts.push({ id, z, dx: side * (80 + rnd() * 90), r: 30, side: sg < 0 ? 'sov' : 'muj' });
+    else D.ruins.push({ id, z, dx: side * (30 + rnd() * 60), r: 28 });
+    pts.push({ id, z });
+  }
+  pts.sort((a, b) => a.z - b.z);
+  D.points = pts.map(p => p.id);
+  D.ptZ = pts.map(p => p.z);
+  return D;
+}
+for (const id of Object.keys(MAPS)) MAPS[id + '_war'] = warMapDef(id);
+
 // ---- vegetation that hides a man: bushes, trees, pines; asked by the player's concealment ----
 const VEG = new Map(), VEGS = 8, VEGM = [];   // VEGM: the vegetation tiles, hidden when far away
 function vegAdd(x, z, r, w) { const k = Math.floor(x / VEGS) * 10007 + Math.floor(z / VEGS); if (!VEG.has(k)) VEG.set(k, []); VEG.get(k).push([x, z, r, w]); }
@@ -385,10 +425,20 @@ function buildCamp(B, id) {
   FLAGS.push({ x, z, y: heightAt(x, z) + 7.4, green: true }); addGeo(MAT.wood, boxM(0.12, 8, 0.12, x, heightAt(x, z) + 4, z));
 }
 // merge everything built of the same material into one mesh
+// (on the big map one mesh per material per square kilometre, so the far kishlaks are not drawn at all)
 function flushBuildings() {
   for (const [m, gs] of geoBatch) {
-    const g = THREE.BufferGeometryUtils.mergeBufferGeometries(gs.map(x => x.index ? x.toNonIndexed() : x));
-    const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; WORLD.group.add(mesh);
+    const parts = gs.map(x => x.index ? x.toNonIndexed() : x);
+    let groups = [parts];
+    if (MAP && MAP.big) {
+      const T = new Map();
+      for (const g of parts) { g.computeBoundingSphere(); const c = g.boundingSphere.center, k = Math.floor(c.x / 1000) * 1000 + Math.floor(c.z / 1000); if (!T.has(k)) T.set(k, []); T.get(k).push(g); }
+      groups = [...T.values()];
+    }
+    for (const list of groups) {
+      const g = THREE.BufferGeometryUtils.mergeBufferGeometries(list);
+      const mesh = new THREE.Mesh(g, m); mesh.castShadow = mesh.receiveShadow = true; WORLD.group.add(mesh);
+    }
   }
   geoBatch.clear();
 }
@@ -484,9 +534,81 @@ const FLAG_TEX = {
   white: canvasTex(64, 40, (c, w, h) => { c.fillStyle = '#ddd8cc'; c.fillRect(0, 0, w, h); }),
 };
 
+// the look of one ground vertex: earth, rock and gravel weights (splat) and a tint for fields, sand and snow
+function groundAttr(x, z, h, def, sp, ti, k) {
+  const B = def.biome;
+  const sl = 1 - normalAt(x, z, _v1).y, rv = 1 - smooth(4, def.dry ? 30 : 15, Math.abs(x - riverX(z)));
+  let rock = smooth(0.12, 0.32, sl + fbm(x / 40, z / 40, 2) * 0.12); rock = Math.max(rock, smooth(60, 140, h) * 0.8);
+  const gr = rv * (1 - rock);
+  sp[k * 3] = Math.max(0, 1 - rock - gr); sp[k * 3 + 1] = rock; sp[k * 3 + 2] = gr;
+  let r = 1, gg = 1, b = 1, snow = 0;
+  if (B === 'green') { const f = (1 - rock) * smooth(0.55, 0.15, Math.abs(x - riverX(z)) / MAP.width(z)) * (0.7 + 0.3 * fbm(x / 50, z / 50, 2)); r = lerp(1, 0.62, f); gg = lerp(1, 0.86, f); b = lerp(1, 0.45, f); }
+  if (B === 'desert') { const f = 1 - rock * 0.7; r = lerp(1, 1.18, f); gg = lerp(1, 1.02, f); b = lerp(1, 0.78, f); }
+  if (B === 'snow' && def.look !== 'winter') snow = smooth(150, 230, h + fbm(x / 80, z / 80, 3) * 40) * (1 - smooth(0.5, 0.75, sl));
+  if (def.look === 'valley') { const f = Math.max((1 - rock * 0.85) * smooth(1.6, 0.2, Math.abs(x - riverX(z)) / MAP.width(z)), 0.55 * (1 - rock * 0.5) * (1 - smooth(300, 420, h))) * (0.75 + 0.25 * fbm(x / 60, z / 60, 2)); r = lerp(1, 0.5, f); gg = lerp(1, 0.86, f); b = lerp(1, 0.36, f); snow = smooth(260, 340, h + fbm(x / 80, z / 80, 3) * 50) * (1 - smooth(0.5, 0.75, sl)); }
+  if (def.look === 'winter') { snow = clamp((1 - smooth(0.42, 0.68, sl + fbm(x / 30, z / 30, 2) * 0.1)) * (0.82 + 0.25 * fbm(x / 45, z / 45, 2)) * (1 - rv * 0.7), 0, 1); r = 0.85; gg = 0.88; b = 0.95; }
+  if (def.look === 'forest') { const f = (1 - rock * 0.35) * (1 - smooth(380, 520, h)) * (0.8 + 0.2 * fbm(x / 40, z / 40, 2)); r = lerp(1, 0.48, f); gg = lerp(1, 0.8, f); b = lerp(1, 0.34, f); }
+  if (def.look === 'trench') { const f = (1 - rock) * (0.6 + 0.4 * fbm(x / 70, z / 70, 2)); r = lerp(1, 0.72, f); gg = lerp(1, 0.8, f); b = lerp(1, 0.46, f); }
+  if (def.look === 'oasis') { const f = (1 - rock) * (1 - smooth(25, 110, Math.abs(x - riverX(z)) + fbm(x / 40, z / 40, 2) * 30)); r = lerp(1.18, 0.55, f); gg = lerp(1.03, 0.85, f); b = lerp(0.76, 0.38, f); }
+  ti[k * 4] = r; ti[k * 4 + 1] = gg; ti[k * 4 + 2] = b; ti[k * 4 + 3] = snow;
+}
+// ---- the big map's ground: square chunks of 64 cells (800 m); every cell near the camera, every 2nd or 4th further
+// off, none past the haze. Each chunk hangs a skirt down its edges so a fine chunk beside a coarse one shows no crack.
+const TERR = { on: false, list: [], CH: 64, cand: [] };
+function terrainChunks() {
+  TERR.on = true; TERR.list.length = 0;
+  const nc = WORLD.n / TERR.CH, w = TERR.CH * WORLD.cell;
+  for (let j = 0; j < nc; j++) for (let i = 0; i < nc; i++) TERR.list.push({ i0: i * TERR.CH, j0: j * TERR.CH, cx: -WORLD.size / 2 + (i + 0.5) * w, cz: -WORLD.size / 2 + (j + 0.5) * w, mesh: null, step: 0 });
+}
+function chunkMesh(c, step) {
+  const m = TERR.CH / step, V = m + 1, half = WORLD.size / 2, nv = V * V + 4 * V, drop = 3 + step * 5;
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), sp = new Float32Array(nv * 3), ti = new Float32Array(nv * 4), idx = [];
+  for (let jj = 0; jj < V; jj++) for (let ii = 0; ii < V; ii++) {
+    const gi = c.i0 + ii * step, gj = c.j0 + jj * step, x = -half + gi * WORLD.cell, z = -half + gj * WORLD.cell, h = HG[gj * HN + gi], k = jj * V + ii;
+    pos[k * 3] = x; pos[k * 3 + 1] = h; pos[k * 3 + 2] = z; normalAt(x, z, _v1); nor[k * 3] = _v1.x; nor[k * 3 + 1] = _v1.y; nor[k * 3 + 2] = _v1.z;
+    uv[k * 2] = x / 9; uv[k * 2 + 1] = z / 9; groundAttr(x, z, h, MAP, sp, ti, k);
+  }
+  // the same diagonal as the height grid, so the drawn ground is the ground heightAt() answers
+  for (let jj = 0; jj < m; jj++) for (let ii = 0; ii < m; ii++) { const a = jj * V + ii, b = a + V, d = a + 1, e = b + 1; idx.push(a, b, d, b, e, d); }
+  // skirts
+  const edges = [[0, 1], [m * V, 1], [0, V], [m, V]];   // start vertex and stride along each edge
+  edges.forEach(([s0, st], ei) => {
+    const base = V * V + ei * V;
+    for (let t = 0; t < V; t++) {
+      const src = s0 + t * st, k = base + t;
+      for (let q = 0; q < 3; q++) { pos[k * 3 + q] = pos[src * 3 + q]; nor[k * 3 + q] = nor[src * 3 + q]; sp[k * 3 + q] = sp[src * 3 + q]; }
+      pos[k * 3 + 1] -= drop; uv[k * 2] = uv[src * 2]; uv[k * 2 + 1] = uv[src * 2 + 1]; for (let q = 0; q < 4; q++) ti[k * 4 + q] = ti[src * 4 + q];
+      if (t) { const e0 = src - st, e1 = src, s0_ = k - 1, s1 = k; idx.push(e0, s0_, e1, e1, s0_, s1, e0, e1, s0_, e1, s1, s0_); }
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setAttribute('splat', new THREE.BufferAttribute(sp, 3)); g.setAttribute('tint', new THREE.BufferAttribute(ti, 4)); g.setIndex(idx); g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, groundMat); mesh.receiveShadow = true; return mesh;
+}
+// every frame: which chunks the camera needs and how fine; a hole is filled at once, refinement two chunks a frame
+function terrainLod(cam, all = false) {
+  if (!TERR.on || !WORLD.group) return;
+  const w = TERR.CH * WORLD.cell, C = TERR.cand; C.length = 0;
+  for (const c of TERR.list) {
+    const d = Math.hypot(c.cx - cam.x, c.cz - cam.z) - w * 0.71;
+    const want = d < 1100 ? 1 : d < 2600 ? 2 : d < 6500 ? 4 : 0;
+    if (want === c.step) continue;
+    if (!want) { WORLD.group.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = null; c.step = 0; continue; }
+    if (!c.mesh) { c.mesh = chunkMesh(c, all ? want : 4); c.step = all ? want : 4; WORLD.group.add(c.mesh); if (c.step === want) continue; }
+    C.push([d, c, want]);
+  }
+  C.sort((a, b) => a[0] - b[0]);
+  for (let i = 0; i < Math.min(all ? C.length : 2, C.length); i++) {
+    const [, c, want] = C[i], m = chunkMesh(c, want);
+    WORLD.group.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = m; c.step = want; WORLD.group.add(m);
+  }
+}
+
 function buildMap(id) {
   const def = MAPS[id];
   if (MAP && MAP.id === id) return;
+  worldSize(def.size || 4000, def.n || 400, def.play || 1850);
   // throw the old map away
   if (WORLD.group) { WORLD.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); scene.remove(WORLD.group); }
   WORLD.group = new THREE.Group(); scene.add(WORLD.group);
@@ -512,34 +634,23 @@ function buildMap(id) {
   for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) HG[j * HN + i] = rawH(-WORLD.size / 2 + i * WORLD.cell, -WORLD.size / 2 + j * WORLD.cell);
 
   // ---- the ground mesh: earth, rock on the slopes, gravel in the riverbed; green fields, sand or snow by tint ----
-  {
+  TERR.on = false; TERR.list.length = 0;
+  if (def.big) terrainChunks();   // 25 km of ground is drawn in chunks, fine near the camera and coarse further off
+  else {
     const g = new THREE.PlaneGeometry(WORLD.size, WORLD.size, WORLD.n, WORLD.n); g.rotateX(-Math.PI / 2);
     const P = g.attributes.position, UV = g.attributes.uv, sp = new Float32Array(P.count * 3), ti = new Float32Array(P.count * 4);
-    const B = def.biome;
     for (let k = 0; k < P.count; k++) {
       const x = P.getX(k), z = P.getZ(k), i = Math.round((x + WORLD.size / 2) / WORLD.cell), j = Math.round((z + WORLD.size / 2) / WORLD.cell);
       const h = HG[j * HN + i]; P.setY(k, h); UV.setXY(k, x / 9, z / 9);
-      const sl = 1 - normalAt(x, z, _v1).y, rv = 1 - smooth(4, def.dry ? 30 : 15, Math.abs(x - riverX(z)));
-      let rock = smooth(0.12, 0.32, sl + fbm(x / 40, z / 40, 2) * 0.12); rock = Math.max(rock, smooth(60, 140, h) * 0.8);
-      const gr = rv * (1 - rock);
-      sp[k * 3] = Math.max(0, 1 - rock - gr); sp[k * 3 + 1] = rock; sp[k * 3 + 2] = gr;
-      let r = 1, gg = 1, b = 1, snow = 0;
-      if (B === 'green') { const f = (1 - rock) * smooth(0.55, 0.15, Math.abs(x - riverX(z)) / MAP.width(z)) * (0.7 + 0.3 * fbm(x / 50, z / 50, 2)); r = lerp(1, 0.62, f); gg = lerp(1, 0.86, f); b = lerp(1, 0.45, f); }
-      if (B === 'desert') { const f = 1 - rock * 0.7; r = lerp(1, 1.18, f); gg = lerp(1, 1.02, f); b = lerp(1, 0.78, f); }
-      if (B === 'snow' && def.look !== 'winter') snow = smooth(150, 230, h + fbm(x / 80, z / 80, 3) * 40) * (1 - smooth(0.5, 0.75, sl));
-      if (def.look === 'valley') { const f = Math.max((1 - rock * 0.85) * smooth(1.6, 0.2, Math.abs(x - riverX(z)) / MAP.width(z)), 0.55 * (1 - rock * 0.5) * (1 - smooth(300, 420, h))) * (0.75 + 0.25 * fbm(x / 60, z / 60, 2)); r = lerp(1, 0.5, f); gg = lerp(1, 0.86, f); b = lerp(1, 0.36, f); snow = smooth(260, 340, h + fbm(x / 80, z / 80, 3) * 50) * (1 - smooth(0.5, 0.75, sl)); }
-      if (def.look === 'winter') { snow = clamp((1 - smooth(0.42, 0.68, sl + fbm(x / 30, z / 30, 2) * 0.1)) * (0.82 + 0.25 * fbm(x / 45, z / 45, 2)) * (1 - rv * 0.7), 0, 1); r = 0.85; gg = 0.88; b = 0.95; }
-      if (def.look === 'forest') { const f = (1 - rock * 0.35) * (1 - smooth(380, 520, h)) * (0.8 + 0.2 * fbm(x / 40, z / 40, 2)); r = lerp(1, 0.48, f); gg = lerp(1, 0.8, f); b = lerp(1, 0.34, f); }
-      if (def.look === 'trench') { const f = (1 - rock) * (0.6 + 0.4 * fbm(x / 70, z / 70, 2)); r = lerp(1, 0.72, f); gg = lerp(1, 0.8, f); b = lerp(1, 0.46, f); }
-      if (def.look === 'oasis') { const f = (1 - rock) * (1 - smooth(25, 110, Math.abs(x - riverX(z)) + fbm(x / 40, z / 40, 2) * 30)); r = lerp(1.18, 0.55, f); gg = lerp(1.03, 0.85, f); b = lerp(0.76, 0.38, f); }
-      ti[k * 4] = r; ti[k * 4 + 1] = gg; ti[k * 4 + 2] = b; ti[k * 4 + 3] = snow;
+      groundAttr(x, z, h, def, sp, ti, k);
     }
     g.setAttribute('splat', new THREE.BufferAttribute(sp, 3)); g.setAttribute('tint', new THREE.BufferAttribute(ti, 4)); g.computeVertexNormals();
     const mesh = new THREE.Mesh(g, groundMat); mesh.receiveShadow = true; WORLD.group.add(mesh); WORLD.ground = mesh;
   }
   // ---- the road: a gravel ribbon laid on the ground ----
   {
-    const pts = []; for (let z = -1900; z <= 1900; z += 3) pts.push([roadX(z), z]);
+    const RZ = def.big ? WORLD.play + 60 : 1900;
+    const pts = []; for (let z = -RZ; z <= RZ; z += 3) pts.push([roadX(z), z]);
     const pos = [], uv = [], idx = [], W = 3.6;
     let L = 0;
     pts.forEach(([x, z], i) => {
@@ -553,7 +664,7 @@ function buildMap(id) {
     roadMat.color.setHex(def.look === 'winter' ? 0xf0f2f6 : 0xd8c8b0); linMat(roadMat, true);
     const r = new THREE.Mesh(g, roadMat); r.receiveShadow = true; WORLD.group.add(r);
   }
-  ROAD.length = 0; for (let z = 1850; z >= -1850; z -= 6) ROAD.push(V3(roadX(z), 0, z));
+  ROAD.length = 0; for (let z = WORLD.play; z >= -WORLD.play; z -= 6) ROAD.push(V3(roadX(z), 0, z));
   ROAD.forEach(p => p.y = heightAt(p.x, p.z));
 
   // ---- places ----
@@ -567,11 +678,14 @@ function buildMap(id) {
   MAP.bases = {};
   { const b = bases.sov; buildPost({ id: 'base_sov', x: b.x, z: b.z, r: 36 }, true); MAP.bases.sov = PLACES.base_sov; }
   { const b = bases.muj; buildCamp({ x: b.x, z: b.z }, 'base_muj'); MAP.bases.muj = PLACES.base_muj; }
+  // the big map is the same valley six times as long: six times the trees, along the valley instead of a square
+  const big = !!def.big, LEN = big ? 6 : 1, ZS = big ? 2 * (WORLD.play - 300) : 0;
   // poplars along the river, and orchards in the green zone
-  for (let z = -1700; z < 1700; z += 14 + srand() * 20) if (srand() < (def.dry ? 0.08 : 0.55)) TREES.push([riverX(z) + (srand() < 0.5 ? -1 : 1) * (9 + srand() * 6), z, 0]);
+  const PZ = big ? WORLD.play - 150 : 1700;
+  for (let z = -PZ; z < PZ; z += 14 + srand() * 20) if (srand() < (def.dry ? 0.08 : 0.55)) TREES.push([riverX(z) + (srand() < 0.5 ? -1 : 1) * (9 + srand() * 6), z, 0]);
   if (def.orchards) {
-    for (let k = 0; k < 90 * def.orchards; k++) {
-      const z = (srand() - 0.5) * 3000, x = riverX(z) + (srand() - 0.5) * MAP.width(z) * 0.9;
+    for (let k = 0; k < 90 * def.orchards * LEN; k++) {
+      const z = (srand() - 0.5) * (big ? ZS : 3000), x = riverX(z) + (srand() - 0.5) * MAP.width(z) * 0.9;
       if (Math.abs(x - roadX(z)) < 25 || Math.abs(x - riverX(z)) < 20) continue;
       const rows = 3 + Math.floor(srand() * 5), cols = 4 + Math.floor(srand() * 6);
       for (let a = 0; a < rows; a++) for (let b = 0; b < cols; b++) TREES.push([x + a * 7, z + b * 7, 1]);
@@ -579,8 +693,8 @@ function buildMap(id) {
     }
   }
   if (def.forest) {
-    for (let k = 0; k < 7000; k++) {
-      const z = (srand() - 0.5) * 3400, x = riverX(z) + (srand() - 0.5) * MAP.width(z) * 1.6;
+    for (let k = 0; k < 7000 * LEN; k++) {
+      const z = (srand() - 0.5) * (big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * MAP.width(z) * 1.6;
       if (Math.abs(x - roadX(z)) < 12 || Math.abs(x - riverX(z)) < 16 || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.8)) continue;
       TREES.push([x, z, 1]);
     }
@@ -630,9 +744,12 @@ function buildMap(id) {
     fruit.forEach(t => vegAdd(t[0], t[1], 1.4, 0.45)); pops.forEach(t => vegAdd(t[0], t[1], 0.9, 0.3));
     make(blob(2.2, 1), leafM, fruit, (t, d) => { const s = 0.8 + ((t[1] * 7.3) % 1 + 1) % 1 * 0.5; d.scale.set(s, s * 0.8, s); return 2.6 * s; }, true, blob(2.2, 0));
     _seed = def.seed * 13 + 5; const bushes = [], rocks = [], big = [], pines = [], lushB = def.biome === 'green' || def.look === 'trench';
-    for (let i = 0; i < (def.pines ? 9000 * def.pines : 0); i++) { const x = (srand() - 0.5) * 3700, z = (srand() - 0.5) * 3700, h = heightAt(x, z), sl = 1 - normalAt(x, z, _v1).y; if (h > 12 && h < 230 && sl < 0.55 && Math.abs(x - roadX(z)) > 12 && !Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r)) pines.push([x, z]); }
-    for (let i = 0; i < 9000; i++) {
-      const x = (srand() - 0.5) * 3700, z = (srand() - 0.5) * 3700, h = heightAt(x, z), sl = 1 - normalAt(x, z, _v1).y;
+    // a random spot: anywhere on a small map; on the big one in the valley and up its sides, where the fighting is
+    const spot = () => { const a = srand(), b = srand(); if (!def.big) return [(a - 0.5) * 3700, (b - 0.5) * 3700]; const z = (b - 0.5) * ZS; return [riverX(z) + (a - 0.5) * MAP.width(z) * 2.6, z]; };
+    const PL_ = Object.values(PLACES);
+    for (let i = 0; i < (def.pines ? 9000 * def.pines * (def.big ? LEN * 0.6 : 1) : 0); i++) { const [x, z] = spot(), h = heightAt(x, z), sl = 1 - normalAt(x, z, _v1).y; if (h > 12 && h < 230 && sl < 0.55 && Math.abs(x - roadX(z)) > 12 && !PL_.some(P => Math.hypot(x - P.x, z - P.z) < P.r)) pines.push([x, z]); }
+    for (let i = 0; i < 9000 * LEN; i++) {
+      const [x, z] = spot(), h = heightAt(x, z), sl = 1 - normalAt(x, z, _v1).y;
       if (Math.abs(x - roadX(z)) < 7 || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.9)) continue;
       if (MAP.airfield && Math.abs(x - MAP.airfield.x - 50) < 200 && Math.abs(z - MAP.airfield.z) < MAP.airfield.len / 2 + 80) continue;
       if (def.pines && h > 15 && h < 200 && sl > 0.06 && sl < 0.5 && srand() < 0.55) pines.push([x, z]);
@@ -652,7 +769,7 @@ function buildMap(id) {
     }
     if (def.palms) {   // date palms in the oasis
       const pl = []; _seed = def.seed * 5 + 3;
-      for (let i = 0; i < 2600; i++) { const z = (srand() - 0.5) * 3400, x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < 14 || Math.abs(x - roadX(z)) < 8 || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
+      for (let i = 0; i < 2600 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < 14 || Math.abs(x - roadX(z)) < 8 || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
       const tk = new THREE.CylinderGeometry(0.2, 0.3, 1, 7); tk.translate(0, 0.5, 0);
       make(tk, MAT.palmT || (MAT.palmT = new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 })), pl, (t, d) => { d.scale.set(1, 7 + ((t[1] * 5.3) % 1 + 1) % 1 * 4, 1); d.rotation.set(0, 0, (((t[0] * 9.1) % 1 + 1) % 1 - 0.5) * 0.18); return 0; });
       const fr = []; for (let k = 0; k < 9; k++) { const f = new THREE.BoxGeometry(0.5, 0.06, 3.4); f.translate(0, 0, 1.7); f.rotateX(0.45); f.rotateY(k * Math.PI * 2 / 9); fr.push(f.toNonIndexed()); }
@@ -668,7 +785,7 @@ function buildMap(id) {
   }
   hashBuildings();
   const fg = FOG[def.look] || FOG[def.biome] || FOG.mountain; scene.fog.color.setHex(fg[0]); scene.fog.density = fg[1];
-  if (typeof setAtmo === 'function') setAtmo(id);
+  if (typeof setAtmo === 'function') setAtmo(def.atmo || id);
   if (typeof buildWater === 'function') buildWater(def);
   // linear colours for the materials made here (boot() does this once for the rest)
   WORLD.group.traverse(o => { if (o.material) [].concat(o.material).forEach(m => typeof linMat === 'function' && linMat(m)); });
