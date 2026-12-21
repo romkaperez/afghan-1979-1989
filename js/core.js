@@ -155,6 +155,13 @@ function audioWatch() {
   if (bad) audioChain();
 }
 const anow = () => AU.ctx.currentTime;
+// left and right swapped in the settings (headphones or a sound card that has them the other way round)
+const lrSign = () => typeof CFG !== 'undefined' && CFG.stereo === 'swap' ? -1 : 1;
+const AUDIO_STR = {
+  ru: { stereo: 'Стерео', stNorm: 'обычно', stSwap: 'поменять левый и правый' },
+  uk: { stereo: 'Стерео', stNorm: 'звичайно', stSwap: 'поміняти лівий і правий' },
+  en: { stereo: 'Stereo', stNorm: 'normal', stSwap: 'swap left and right' },
+};
 // a node that places a sound in the world: panned, delayed by distance, quieter and duller far away
 function spot(pos, vol = 1, maxD = 2000) {
   if (!AU.ctx || !pos) return null;
@@ -171,7 +178,7 @@ function spot(pos, vol = 1, maxD = 2000) {
   g.gain.value = gv;
   _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y);
   const side = d > 0.5 ? (_v1.x * rx + _v1.z * rz) / d : 0;
-  g.connect(f); if (p) { p.pan.value = clamp(side * 0.8, -0.8, 0.8); f.connect(p); p.connect(AU.master); } else f.connect(AU.master);
+  g.connect(f); if (p) { p.pan.value = clamp(side * 0.8 * lrSign(), -0.8, 0.8); f.connect(p); p.connect(AU.master); } else f.connect(AU.master);
   return { n: g, t: anow() + Math.min(d / 343, 3) };
 }
 function burst(dst, t, filt, freq, q, dur, vol, att = 0.002) {
@@ -242,7 +249,7 @@ function setVoice(v, pos, vol, rate) {
   const d = camera.position.distanceTo(pos), t = anow();
   v.g.gain.setTargetAtTime(vol / (1 + d / 30) ** 1.1, t, 0.1);
   v.f.frequency.setTargetAtTime(clamp(9000 / (1 + d / 80), 300, 9000), t, 0.1);
-  if (v.p) { _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y); v.p.pan.setTargetAtTime(d > 1 ? clamp((_v1.x * rx + _v1.z * rz) / d, -0.8, 0.8) : 0, t, 0.1); }
+  if (v.p) { _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y); v.p.pan.setTargetAtTime(d > 1 ? clamp((_v1.x * rx + _v1.z * rz) / d * lrSign(), -0.8, 0.8) : 0, t, 0.1); }
   if (v.kind === 'rotor') { v.rate.setTargetAtTime(15 + rate * 6, t, 0.2); v.pitch.setTargetAtTime(90 + rate * 40, t, 0.2); }
   else if (v.kind === 'jet') v.pitch.setTargetAtTime(700 + rate * 1400, t, 0.2);
   else { v.pitch.setTargetAtTime(32 + rate * 45, t, 0.15); v.pitch2.setTargetAtTime(33 + rate * 46, t, 0.15); }

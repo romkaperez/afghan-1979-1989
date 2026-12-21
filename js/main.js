@@ -47,11 +47,11 @@ const STR = {
   },
 };
 STR.en = STR_EN; STR_EN.lmb = 'LMB';
-for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l]);   // js/arty.js
+for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], AUDIO_STR[l]);   // js/arty.js
 const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 
 // ======================= SETTINGS =======================
-const CFG = Object.assign({ sens: 1, vol: 0.55, gfx: 'mid', diff: 'norm', mode: 'arcade', lang: 'en', done: {}, load: {} }, (() => { try { return JSON.parse(localStorage.getItem('afgan_cfg')) || {}; } catch (e) { return {}; } })());
+const CFG = Object.assign({ sens: 1, vol: 0.55, gfx: 'mid', diff: 'norm', mode: 'arcade', lang: 'en', stereo: 'norm', done: {}, load: {} }, (() => { try { return JSON.parse(localStorage.getItem('afgan_cfg')) || {}; } catch (e) { return {}; } })());
 const saveCfg = () => { try { localStorage.setItem('afgan_cfg', JSON.stringify(CFG)); } catch (e) {} };
 function applyCfg() {
   if (!CFG.langV) { CFG.langV = 1; CFG.lang = 'en'; } if (CFG.lang !== 'ru' && CFG.lang !== 'uk') CFG.lang = 'en';   // English by default, Russian or Ukrainian on request
@@ -378,7 +378,7 @@ function endMission(win, why) {
 function settingsMenu(from) {
   HUD._from = from;
   $('sSens').value = CFG.sens; $('sSensV').textContent = CFG.sens.toFixed(2); $('sVol').value = CFG.vol; $('sVolV').textContent = Math.round(CFG.vol * 100) + '%';
-  for (const [id, key] of [['sGfx', 'gfx'], ['sDiff', 'diff'], ['sMode', 'mode'], ['sLang', 'lang']]) for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === CFG[key]);
+  for (const [id, key] of [['sGfx', 'gfx'], ['sDiff', 'diff'], ['sMode', 'mode'], ['sLang', 'lang'], ['sStereo', 'stereo']]) for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === CFG[key]);
   show('mSet');
 }
 // a slow flight over the gorge behind the menu, with a convoy and helicopters
@@ -424,7 +424,7 @@ function bindUI() {
   $('sBack').onclick = () => { saveCfg(); applyCfg(); i18n(); show(HUD._from); if (HUD._from === 'mPause') $('pObj').innerHTML = $('obj').innerHTML; };
   $('sVol').oninput = e => { CFG.vol = +e.target.value; $('sVolV').textContent = Math.round(CFG.vol * 100) + '%'; if (AU.out) AU.out.gain.value = CFG.vol; };
   $('sSens').oninput = e => { CFG.sens = +e.target.value; $('sSensV').textContent = CFG.sens.toFixed(2); };
-  for (const [id, key] of [['sGfx', 'gfx'], ['sDiff', 'diff'], ['sMode', 'mode'], ['sLang', 'lang']]) for (const b of $(id).children) b.onclick = () => { CFG[key] = b.dataset.v; for (const c of $(id).children) c.classList.toggle('on', c === b); if (key === 'lang') { GAME.lang = CFG.lang; i18n(); } };
+  for (const [id, key] of [['sGfx', 'gfx'], ['sDiff', 'diff'], ['sMode', 'mode'], ['sLang', 'lang'], ['sStereo', 'stereo']]) for (const b of $(id).children) b.onclick = () => { CFG[key] = b.dataset.v; for (const c of $(id).children) c.classList.toggle('on', c === b); if (key === 'lang') { GAME.lang = CFG.lang; i18n(); } };
   addEventListener('contextmenu', e => e.preventDefault());
   // the desktop (exe) build: a button to quit the game, in the main menu and the pause menu
   if (window.desktop) { for (const id of ['bQuit', 'pQuit', 'eQuit']) { $(id).style.display = ''; $(id).onclick = () => window.desktop.quit(); } }
