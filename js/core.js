@@ -49,6 +49,9 @@ const sky = new THREE.Sky(); sky.scale.setScalar(5000); scene.add(sky);
 Object.assign(sky.material.uniforms.turbidity, { value: 6 });
 sky.material.uniforms.rayleigh.value = 1.3; sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
 sky.material.uniforms.sunPosition.value.copy(SUN_DIR).multiplyScalar(1000);
+// skyK dims the sky: the big war's high noon sun and grey weather would otherwise wash it out to white
+sky.material.uniforms.skyK = { value: 1 };
+sky.material.fragmentShader = sky.material.fragmentShader.replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float skyK;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor *= skyK;\ngl_FragColor = vec4( retColor, 1.0 );');
 const sun = new THREE.DirectionalLight(0xfff0d6, 3.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });

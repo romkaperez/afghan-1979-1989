@@ -34,7 +34,7 @@ function setAtmo(id) {
   U.sunPosition.value.copy(SUN_DIR).multiplyScalar(1000); U.turbidity.value = A.turb; U.rayleigh.value = A.ray; U.mieCoefficient.value = A.mie; U.mieDirectionalG.value = A.mieG;
   sun.color.setHex(A.col); sun.intensity = A.int;
   hemi.color.setHex(A.hs); hemi.groundColor.setHex(A.hg); hemi.intensity = A.hi;
-  renderer.toneMappingExposure = A.exp;
+  renderer.toneMappingExposure = A.exp; U.skyK.value = 1;
   AT.fogC0 = scene.fog.color.getHex(); AT.fogD0 = scene.fog.density;   // the day and the weather of the big war start from these
   if (typeof FOGD !== 'undefined') FOGD.value = scene.fog.density;
   skyEnv();
@@ -164,6 +164,7 @@ const W_NEXT = { clear: ['cloudy', 'cloudy', 'fog'], cloudy: ['clear', 'overcast
 const W_IDS = Object.keys(WEATHER);
 const CYC = { on: false, p: 0.28, len: 2400, from: 'clear', to: 'clear', k: 1, next: 300, envT: 0, cloud: 0.3, rain: null, stars: null, snd: null, tw: 1, kind: 'rain' };
 let WVIS = 1;
+const SKYK = { base: 0.75, noon: 0.4, grey: 0.55 };   // how much the big war's sky is dimmed (see cycleUpdate)
 const _cs = V3(), _cm = V3(), _cc = new THREE.Color(), _cc2 = new THREE.Color();
 function cycleStart(def) {
   CYC.on = true; CYC.p = 0.27; CYC.k = 1; CYC.next = rand(240, 420); CYC.envT = 0; CYC.tw = 1;
@@ -215,6 +216,7 @@ function cycleUpdate(dt) {
   else { sun.color.setHex(0x8ea6d8); sun.intensity = 0.42 * night * (1 - W.dim * 0.7); }
   const U = sky.material.uniforms;
   U.sunPosition.value.copy(_cs).multiplyScalar(1000); U.turbidity.value = A.turb + W.dim * 8; U.rayleigh.value = A.ray * (1 + W.dim * 0.8);
+  U.skyK.value = SKYK.base * (1 - SKYK.noon * smooth(0.3, 0.95, y)) * (1 - SKYK.grey * W.dim);   // no white-out at noon or under cloud
   hemi.intensity = A.hi * (0.14 + 0.86 * tw) * (1 - W.dim * 0.3);
   hemi.color.setHex(A.hs).lerp(_cc2.setHex(0x1c2742), 1 - tw); hemi.groundColor.setHex(A.hg).lerp(_cc2.setHex(0x0e0e12), 1 - tw);
   renderer.toneMappingExposure = A.exp * (1 + 0.9 * (1 - tw)) * (1 + 0.2 * W.dim);
