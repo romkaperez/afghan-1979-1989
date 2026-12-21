@@ -317,6 +317,8 @@ function netEvent(e, c) {
   } else if (t === 'rd') {   // somebody climbed into or onto a machine another player drives: tell the driver
     if (c) { const u = netUnit(e[1]); if (u && PL.veh === u) HUD.radio(tr(e[2] ? 'friendTop' : 'friendIn')); else if (u && u.remote) { const o = NET.conns.find(q => q.peer === u.owner); if (o) NET.direct.push([o, ['rd', u.lid, e[2]]]); } }
     else if (PL.veh && PL.veh.id === e[1]) HUD.radio(tr(e[2] ? 'friendTop' : 'friendIn'));
+  } else if (t === 'tw' && c) {   // a guest hitched one of our guns behind his machine, or set it down
+    towNet(c, e);
   } else if (t === 'kf' && !c) { HUD.kill({ kind: e[1] ? 'veh' : 'man', side: e[2], type: e[3] }); GAME.kills = (GAME.kills || 0) + 1; }
 }
 

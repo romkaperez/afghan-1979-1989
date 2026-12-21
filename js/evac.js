@@ -191,10 +191,12 @@ function evacMapOpen(kind) {
   if (!PL.body || !PL.body.alive) return;
   if (PL.veh || PL.ride || PL.armor) { HUD.msg(tr('evacInVeh')); return; }
   if (PL.evacMap === kind) { PL.evacMap = null; SND.click(); return; }
-  if (kind !== 'rein' && EVAC.u) { HUD.msg(tr('evacBusy')); return; }
+  const tr8 = kind === 'ground' || kind === 'air';
+  if (tr8 && EVAC.u) { HUD.msg(tr('evacBusy')); return; }
   const now = GAME.t || 0;
-  if (kind !== 'rein' && EVAC.cd > now) { HUD.msg(tr('evacCd').replace('%', Math.ceil(EVAC.cd - now))); return; }
+  if (tr8 && EVAC.cd > now) { HUD.msg(tr('evacCd').replace('%', Math.ceil(EVAC.cd - now))); return; }
   if (kind === 'rein' && REIN.cd > now) { HUD.msg(tr('reinCd').replace('%', Math.ceil(REIN.cd - now))); return; }
+  if (kind === 'arty' && !artyCan()) return;
   const s = 640 / (WORLD.play * 2.1);
   PL.evacMap = kind; PL.mapCur = { x: clamp(320 + PL.body.pos.x * s, 0, 640), y: clamp(320 + PL.body.pos.z * s, 0, 640) };
   PL.emapL = true; PL.emapR = true;   // a button already down does not count
@@ -211,7 +213,8 @@ updatePlayer = function (dt) {
       if (L || R) {
         const sc = 640 / (WORLD.play * 2.1), x = (PL.mapCur.x - 320) / sc, z = (PL.mapCur.y - 320) / sc, pick = L ? { x, z } : null;
         PL.evacMap = null;
-        if (k === 'rein') reinCall(pick); else evacCall(k === 'air', pick);
+        if (k === 'arty') { if (pick) artyCall(pick); else SND.click(); }   // RMB: never mind
+        else if (k === 'rein') reinCall(pick); else evacCall(k === 'air', pick);
       }
       MOUSE.l = MOUSE.r = false;   // the map has the buttons, not the rifle
     }
@@ -222,6 +225,6 @@ updatePlayer = function (dt) {
 // U, I and O on foot
 const _evacKey = playerKey;
 playerKey = function (code) {
-  if ((code === 'KeyU' || code === 'KeyI' || code === 'KeyO') && GAME.state === 'play' && PL.body && PL.body.alive && !PL.ride) { evacMapOpen(code === 'KeyU' ? 'ground' : code === 'KeyI' ? 'air' : 'rein'); return; }
+  if ((code === 'KeyU' || code === 'KeyI' || code === 'KeyO' || code === 'KeyP') && GAME.state === 'play' && PL.body && PL.body.alive && !PL.ride) { evacMapOpen(code === 'KeyU' ? 'ground' : code === 'KeyI' ? 'air' : code === 'KeyO' ? 'rein' : 'arty'); return; }
   return _evacKey(code);
 };

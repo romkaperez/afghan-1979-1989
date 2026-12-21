@@ -637,7 +637,7 @@ function battleMarker(M) {
   return best ? V3(best.x, heightAt(best.x, best.z), best.z) : null;
 }
 function clearWorld() {
-  warStop(); cycleStop(); digClear(); evacClear(); reinClear(); PL.evacMap = null;
+  warStop(); cycleStop(); digClear(); evacClear(); reinClear(); artyClear(); PL.evacMap = null;
   for (const u of [...UNITS]) { if (u.chute && u.chute.g) scene.remove(u.chute.g); removeUnit(u); }
   for (const p of PROJ) scene.remove(p.mesh); PROJ.length = 0;
   for (const t of TRAPS) scene.remove(t.mesh); TRAPS.length = 0;
