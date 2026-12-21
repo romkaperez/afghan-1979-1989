@@ -342,14 +342,14 @@ function jumpOut(force) {
 const _ct = V3(), _cq = new THREE.Quaternion();
 function updateRide(dt) {
   const v = PL.ride, B = PL.body, cab = PL.cab;
-  if (!v.alive || v.gone) {   // the transport is hit: out of the burning box, or down with the helicopter
+  if (!v.alive || v.gone || !UNITS.includes(v)) {   // the transport is hit (or a friend's machine dropped off the network): out of the burning box, or down with the helicopter
     const high = !rideLow(v); jumpOut(true);
     if (!v.alive && !high) damage(B, 35, 'blast', null); return;
   }
   B.pos.copy(v.pos);
   if (PL.rideT > 0) { PL.rideT -= dt; if (PL.rideT <= 0) endCine(); }
-  if (!PL.arrived && (v.arrived || PL.rideT <= 0 && !PL.doorOpen && rideLow(v) && Math.abs(v.speed) < 1)) { PL.arrived = true; if (isAir(v) && !rideLow(v)) { HUD.radio(tr('arrivedAir')); cab.lampM.color.setHex(0x30ff50); PL.doorOpen = true; PL.rideView = 'in'; PL.introT = 0; endCine(); if (typeof RADIO !== 'undefined') RADIO.jump(); } else { HUD.radio(tr('arrived')); RADIO.shout('Приехали! Открывай, к бою!'); } }
-  if (v.cargo === 0 && (!v.fakeCargo || PL.door > 0.7) && (PL.outT -= dt) <= 0) { const g = cab.men.find(g => g.m.root.visible); if (g) { g.m.root.visible = false; PL.outT = 0.45; } }
+  if (!PL.arrived && (v.arrived || !v.evac && PL.rideT <= 0 && !PL.doorOpen && rideLow(v) && Math.abs(v.speed) < 1)) { PL.arrived = true; if (isAir(v) && !rideLow(v)) { HUD.radio(tr('arrivedAir')); cab.lampM.color.setHex(0x30ff50); PL.doorOpen = true; PL.rideView = 'in'; PL.introT = 0; endCine(); if (typeof RADIO !== 'undefined') RADIO.jump(); } else { HUD.radio(tr('arrived')); RADIO.shout('Приехали! Открывай, к бою!'); } }
+  if (v.cargo === 0 && !v.mirror && !v.remote && !v.evac && (!v.fakeCargo || PL.door > 0.7) && (PL.outT -= dt) <= 0) { const g = cab.men.find(g => g.m.root.visible); if (g) { g.m.root.visible = false; PL.outT = 0.45; } }
   if (PL.introT > 0 && (PL.introT -= dt) <= 0) PL.rideView = 'in';
   if (PL.lookTo != null) { if (Math.abs(MOUSE.dx) > 2 || Math.abs(PL.lookY - PL.lookTo) < 0.02) PL.lookTo = null; else { PL.lookY = lerp(PL.lookY, PL.lookTo, Math.min(1, dt * 3.5)); PL.lookP = lerp(PL.lookP, -0.15, Math.min(1, dt * 3.5)); } }
   // the cabin rides with the hull; inside, the hull itself is hidden
@@ -395,22 +395,39 @@ function updateRide(dt) {
 // ======================= A LIFT IN THE MIDDLE OF A BATTLE =======================
 // a friendly vehicle with its own crew: F into the troop compartment (BTR, BMP, M113), T up on the armour (any of them,
 // a tank too). The crew drives on; on the armour you sit in the open with your own weapon. E or Space — jump off
-const canLift = u => !!u && u.kind === 'veh' && u.alive && !isAir(u) && u.cls !== 'static' && u.side === PL.side && u.crew && !u.player && !u.mirror && !u.remote && u.type !== 'fuel' && u.type !== 'depot' && !u.S.arty;
-const canRideIn = u => canLift(u) && (u.S.seats || 0) > 0 && (u.cargo || 0) < u.S.seats;
+// another player's machine (or the host's on a guest's screen) is crewed when its flags say so; a helicopter only on the ground
+const netCrewed = u => !!(u.net && u.net.fl & 256);
+const canLift = u => !!u && u.kind === 'veh' && u.alive && u.cls !== 'static' && u.cls !== 'plane' && u.side === PL.side && (u.mirror || u.remote ? netCrewed(u) : u.crew && !u.player) && u.type !== 'fuel' && u.type !== 'depot' && !u.S.arty
+  && (u.cls !== 'heli' || (u.S.seats || 0) > 0 && rideLow(u) && Math.abs(u.speed) < 4);
+const canRideIn = u => canLift(u) && (u.S.seats || 0) > 0 && (u.mirror || u.remote || (u.cargo || 0) < u.S.seats);
+// the nearest machine to climb into or onto, a friend's too (nearestUse leaves those out: you cannot drive them)
+function nearLift() {
+  const p = PL.body.pos; let best = null, bd = 2.5;
+  for (const u of UNITS) {
+    if (u.kind !== 'veh' || !u.alive || u.cls === 'plane' || u.cls === 'static' || u === PL.veh || !u.m || !u.m.half) continue;
+    const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
+    if (d < bd && Math.abs(u.pos.y + (u.m.cy || 0) - p.y) < (u.cls === 'heli' ? 8 : 6)) { bd = d; best = u; }
+  }
+  return best;
+}
 function liftKey(code) {
-  const n = nearestUse(), u = n && n.kind === 'veh' ? n.u : null;
-  if (!u) return false;
-  if (code === 'KeyF' && (u.S.seats || 0) > 0) {
-    if (!canLift(u)) { HUD.msg(tr('noDriver')); return true; }
+  const u = nearLift();
+  if (!u || u.side !== PL.side) return false;
+  if (!canLift(u)) { HUD.msg(tr(u.cls === 'heli' && u.alive && u.side === PL.side && !rideLow(u) ? 'tooHigh' : 'noDriver')); return true; }
+  const seats = (u.S.seats || 0) > 0;
+  if (code === 'KeyF' && seats || u.cls === 'heli') {   // into the troop compartment (a helicopter has no armour to sit on)
     if (!canRideIn(u)) { HUD.msg(tr('noSeats')); return true; }
     startRide(u); endCine(); PL.introT = 0; PL.rideView = 'in'; PL.lookY = 0; PL.arrived = true;   // no "we're here" call: you jump when you want
-    HUD.msg(tr('inTroop')); return true;
+    if (u.evac) PL.arrived = false;   // the transport you called: it says when it is there
+    HUD.msg(tr('inTroop')); rideNotice(u, false); return true;
   }
-  if (code === 'KeyT') {
-    if (!canLift(u)) { HUD.msg(tr('noDriver')); return true; }
-    mountArmor(u); return true;
-  }
-  return false;
+  mountArmor(u); rideNotice(u, true); return true;   // T, or F on a tank or a car: up on the armour
+}
+// tell the friend who drives the machine that somebody climbed in or onto it
+function rideNotice(u, top) {
+  if (!(u.mirror || u.remote) || typeof netLive !== 'function' || !netLive()) return;
+  if (MP.client) NET.ev.push(['rd', u.hid || 0, top ? 1 : 0]);
+  else { const c = NET.conns.find(q => q.peer === u.owner); if (c) NET.direct.push([c, ['rd', u.lid || 0, top ? 1 : 0]]); }
 }
 function mountArmor(v) {
   // a seat on the roof, over the rear half of the hull, on a free side

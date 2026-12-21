@@ -569,7 +569,7 @@ function updateMission(dt) {
     M.aiT = 1;
     for (const u of UNITS) {
       if (!u.alive || u.isPlayer || u.player || u.remote || !u.ai || u.cls === 'static' || u.side === 'none' || u.type === 'depot') continue;
-      if (u.passenger || u.squad) continue;   // a squad's men take their orders from the squad
+      if (u.passenger || u.squad || u.evac) continue;   // (a transport the player called goes where evac.js sends it)   // a squad's men take their orders from the squad
       const A = u.ai;
       // armour drops its troops near the point, or when it is hit hard or stuck
       if (u.cargo > 0 && !isAir(u)) { if (PL.ride === u) { const p = A.pt; if (!p || Math.hypot(p.x - u.pos.x, p.z - u.pos.z) < p.r + 70 || A.path && A.pi >= A.path.length) u.arrived = true; continue; } const p = A.pt, d = p ? Math.hypot(p.x - u.pos.x, p.z - u.pos.z) : 0; if (!p || d < p.r + 70 || u.hp < u.maxHp * 0.5 || A.path && A.pi >= A.path.length || (A.stuckN = (Math.abs(u.speed) < 0.5 ? (A.stuckN || 0) + 1 : 0)) > 8) unloadTroops(u); }
@@ -637,7 +637,7 @@ function battleMarker(M) {
   return best ? V3(best.x, heightAt(best.x, best.z), best.z) : null;
 }
 function clearWorld() {
-  warStop(); cycleStop(); digClear();
+  warStop(); cycleStop(); digClear(); evacClear();
   for (const u of [...UNITS]) { if (u.chute && u.chute.g) scene.remove(u.chute.g); removeUnit(u); }
   for (const p of PROJ) scene.remove(p.mesh); PROJ.length = 0;
   for (const t of TRAPS) scene.remove(t.mesh); TRAPS.length = 0;
