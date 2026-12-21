@@ -21,7 +21,7 @@ const STR = {
     netRetry: 'Нет связи с сервером соединения — пробую снова (%/6)…', netTimeout: 'Не удаётся соединиться с другом напрямую. Попробуйте ещё раз; если не выйдет — пусть игру создаст другой из вас.',
     warSect: '⚔ Большая война — 1000 на 1000, карта 25×25 км', warTag: '25 км, 1000 на 1000', loadBig: 'Строю большую карту 25×25 км…',
     w_rain: 'Пошёл дождь', w_snow: 'Пошёл снег', w_dust: 'Поднимается пыльная буря', w_clear: 'Распогодилось', w_cloudy: 'Набегают облака', w_overcast: 'Небо затянуло', w_fog: 'Опускается туман', nightFall: 'Темнеет. Ночью видно хуже — и тебя, и врага', dawn: 'Светает',
-    sideSovS: 'СССР', sideMujS: 'Моджахеды', point: 'Точка', fight: 'идёт бой', holdPts: 'Захватите и удерживайте точки', vis: 'Заметность', aam: 'Р-60', cm: 'Крылатые', kab: 'КАБ', cmGo: 'Крылатая ракета пошла — лазер держит цель, не теряй её из виду', kabLock: 'КАБ сброшен — лазер на цели, бомба идёт за ней', projDown: 'Сбит в воздухе!', kabGo: 'КАБ сброшен — лазер ведёт прицел, наведи на цель', kabNone: 'Нет цели: КАБ упадёт как обычная бомба', help2: 'Q — ракета «воздух-воздух» (держать цель в прицеле), M — карта, K — рация (сетевая игра, держать)', tickets: 'Резервы', noBomb: 'Бомбардировщиков нет', bombClose: 'Слишком близко к нам — нужно дальше 150 м', bombCalled: '«Береза», квадрат обозначен. Три «Ту-22» на подходе, ковёр через полминуты — всем в укрытие!', bombs3: 'Ту-22',
+    sideSovS: 'СССР', sideMujS: 'Моджахеды', point: 'Точка', fight: 'идёт бой', holdPts: 'Захватите и удерживайте точки', vis: 'Заметность', aam: 'Р-60', cm: 'Крылатые', kab: 'КАБ', cmGo: 'Крылатая ракета пошла — лазер держит цель, не теряй её из виду', kabLock: 'КАБ сброшен — лазер на цели, бомба идёт за ней', projDown: 'Сбит в воздухе!', kabGo: 'КАБ сброшен — лазер ведёт прицел, наведи на цель', kabNone: 'Нет цели: КАБ упадёт как обычная бомба', help2: 'Q — ракета «воздух-воздух» (держать цель в прицеле), M — карта (держи M: ЛКМ — метка, ПКМ — убрать), K — рация (сетевая игра, держать)', tickets: 'Резервы', noBomb: 'Бомбардировщиков нет', bombClose: 'Слишком близко к нам — нужно дальше 150 м', bombCalled: '«Береза», квадрат обозначен. Три «Ту-22» на подходе, ковёр через полминуты — всем в укрытие!', bombs3: 'Ту-22',
   },
   uk: {
     bandaging: 'Аптечка…', bandaged: 'Підлікувався — здоров’я повне', grenadeOut: 'Граната!', noAir: 'Авіапідтримки немає', airWait: 'Авіація буде за ', airNoPoint: 'Не бачу точки — наведи на землю',
@@ -43,11 +43,11 @@ const STR = {
     netRetry: 'Немає зв\'язку з сервером з\'єднання — пробую знову (%/6)…', netTimeout: 'Не вдається з\'єднатися з другом напряму. Спробуйте ще раз; якщо не вийде — нехай гру створить інший із вас.',
     warSect: '⚔ Велика війна — 1000 на 1000, мапа 25×25 км', warTag: '25 км, 1000 на 1000', loadBig: 'Будую велику мапу 25×25 км…',
     w_rain: 'Пішов дощ', w_snow: 'Пішов сніг', w_dust: 'Здіймається пилова буря', w_clear: 'Розпогодилося', w_cloudy: 'Набігають хмари', w_overcast: 'Небо затягло', w_fog: 'Опускається туман', nightFall: 'Темніє. Уночі видно гірше — і тебе, і ворога', dawn: 'Світає',
-    sideSovS: 'СРСР', sideMujS: 'Моджахеди', point: 'Точка', fight: 'йде бій', holdPts: 'Захопіть і утримуйте точки', vis: 'Помітність', aam: 'Р-60', cm: 'Крилаті', kab: 'КАБ', cmGo: 'Крилата ракета пішла — лазер тримає ціль, не втрачай її з виду', kabLock: 'КАБ скинуто — лазер на цілі, бомба йде за нею', projDown: 'Збито в повітрі!', kabGo: 'КАБ скинуто — лазер іде за прицілом, наведи на ціль', kabNone: 'Немає цілі: КАБ впаде як звичайна бомба', help2: 'Q — ракета «повітря-повітря» (тримати ціль у прицілі), M — карта, K — рація (мережева гра, тримати)', tickets: 'Резерви', noBomb: 'Бомбардувальників немає', bombClose: 'Задто близько до нас — треба далі 150 м', bombCalled: '«Береза», квадрат позначено. Три «Ту-22» на підході, килим за пів хвилини — всім в укриття!', bombs3: 'Ту-22',
+    sideSovS: 'СРСР', sideMujS: 'Моджахеди', point: 'Точка', fight: 'йде бій', holdPts: 'Захопіть і утримуйте точки', vis: 'Помітність', aam: 'Р-60', cm: 'Крилаті', kab: 'КАБ', cmGo: 'Крилата ракета пішла — лазер тримає ціль, не втрачай її з виду', kabLock: 'КАБ скинуто — лазер на цілі, бомба йде за нею', projDown: 'Збито в повітрі!', kabGo: 'КАБ скинуто — лазер іде за прицілом, наведи на ціль', kabNone: 'Немає цілі: КАБ впаде як звичайна бомба', help2: 'Q — ракета «повітря-повітря» (тримати ціль у прицілі), M — мапа (тримай M: ЛКМ — мітка, ПКМ — прибрати), K — рація (мережева гра, тримати)', tickets: 'Резерви', noBomb: 'Бомбардувальників немає', bombClose: 'Задто близько до нас — треба далі 150 м', bombCalled: '«Береза», квадрат позначено. Три «Ту-22» на підході, килим за пів хвилини — всім в укриття!', bombs3: 'Ту-22',
   },
 };
 STR.en = STR_EN; STR_EN.lmb = 'LMB';
-for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l]);   // js/arty.js
+for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l]);   // js/arty.js
 const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 
 // ======================= SETTINGS =======================
@@ -132,7 +132,7 @@ const HUD = {
       updateObjectives();
     }
     if (PL.useT > 0 && PL.useWhat) { $('prog').style.display = 'block'; const T = PL.useWhat.kind === 'trap' ? 2.5 : PL.useWhat.time || 2; $('progBar').style.width = (100 * (1 - PL.useT / T)) + '%'; } else $('prog').style.display = 'none';
-    drawCompass(); drawMap(); drawMarker(); vehMarks();
+    drawCompass(); drawMap(); drawMarker(); markWorld(); vehMarks();
   },
 };
 const _sv = V3();
@@ -191,6 +191,7 @@ function drawMap() {
   // the objective
   const mk = MISSION ? battleMarker(MISSION) : null;
   if (mk) { let px = (mk.x - P.x) * scale, pz = (mk.z - P.z) * scale; const l = Math.hypot(px, pz); if (l > R - 8) { px *= (R - 8) / l; pz *= (R - 8) / l; } x.fillStyle = '#f2c94c'; x.save(); x.translate(px, pz); x.rotate(Math.PI / 4); x.fillRect(-4, -4, 8, 8); x.restore(); }
+  markDrawMap(x, P, scale, R, big, h);   // js/marks.js
   x.restore();
   if (big) { x.save(); x.translate(R + P0.x * scale, R + P0.z * scale); x.rotate(-heading()); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -8); x.lineTo(6, 6); x.lineTo(0, 3); x.lineTo(-6, 6); x.fill(); x.restore(); }
   else { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(R, R - 7); x.lineTo(R + 5, R + 5); x.lineTo(R, R + 2); x.lineTo(R - 5, R + 5); x.fill(); }
@@ -222,6 +223,7 @@ function drawMap() {
     x.fillStyle = ok ? '#fff' : '#e05a45'; x.font = 'bold 13px sans-serif'; x.textAlign = 'left'; x.fillText(dd.toFixed(0) + ' ' + tr('u_m'), c.x + rr + 6, c.y - rr - 4);
     x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, 0, S, 24); x.fillStyle = '#f2c94c'; x.font = 'bold 13px sans-serif'; x.textAlign = 'center'; x.fillText(tr('emap_' + PL.evacMap), R, 16);
   }
+  if (big) markDrawCursor(x, S, R);
   if (!big) { x.strokeStyle = 'rgba(230,225,205,0.5)'; x.lineWidth = 1.5; x.beginPath(); x.arc(R, R, R - 1, 0, 7); x.stroke(); }
 }
 function drawMarker() {
