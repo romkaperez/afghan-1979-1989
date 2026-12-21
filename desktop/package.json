@@ -1,7 +1,7 @@
 {
   "name": "afghan-desktop",
   "productName": "AFGHAN 1979-1989",
-  "version": "1.7.6",
+  "version": "1.7.7",
   "description": "Desktop build of the AFGHAN game",
   "main": "main.js",
   "private": true,
