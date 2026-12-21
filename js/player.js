@@ -637,8 +637,8 @@ function updateInVeh(dt) {
   if (PL.callMap && fb) PL.callMap = null;
   if (PL.callMap) {
     PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0;
-    if (MOUSE.l) { const sc = 640 / (WORLD.play * 2.1), x = (PL.mapCur.x - 320) / sc, z = (PL.mapCur.y - 320) / sc, p = V3(x, heightAt(x, z), z), m = PL.callMap; PL.callMap = null; if (m === 'bomb') callBomb(p); else callAir(p); }
-    if (MOUSE.r) PL.callMap = null;
+    if (MOUSE.l) { const sc = 640 / (WORLD.play * 2.1), x = (PL.mapCur.x - 320) / sc, z = (PL.mapCur.y - 320) / sc, p = V3(x, heightAt(x, z), z), m = PL.callMap; PL.callMap = null; if (m === 'bomb') callBomb(p); else if (m === 'tow') towCall(p); else callAir(p); }
+    if (MOUSE.r) { if (PL.callMap === 'tow') towCall(null); PL.callMap = null; }
     MOUSE.l = MOUSE.r = false;
   }
   if (PL.artyMap) { PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0; }

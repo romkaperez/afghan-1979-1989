@@ -127,7 +127,7 @@ function towKey() {
 // the gun follows the hook on a rigid bar, like a trailer
 function towStep(t) {
   const v = t.v, g = t.g, H = HOW[g.type];
-  if (!v.alive || !g.alive || g.player || !UNITS.includes(v) || !UNITS.includes(g)) { unhitch(t); if (v === PL.veh) HUD.msg(tr('towOff')); return; }
+  if (!v.alive || !g.alive || g.player && !t.ride || !UNITS.includes(v) || !UNITS.includes(g)) { unhitch(t); if (v === PL.veh) HUD.msg(tr('towOff')); return; }
   if (t.net) return;
   const R = towHook(v, _hk), L = Math.abs(H.hitch), dx = R.x - g.pos.x, dz = R.z - g.pos.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
   g.pos.x = R.x - ux * L; g.pos.z = R.z - uz * L;
@@ -144,13 +144,123 @@ function towNet(c, e) {
   else if (cur) unhitch(cur);
 }
 function towPrompt(V) {
+  if (HOW[V.type] && V.player) return ' · U — ' + tr(TC.u && TC.g === V ? (TC.stage === 'go' ? 'towStopKey' : 'towCancelKey') : 'towCallKey');
   if (!canTow(V)) return '';
   return towOf(V) ? ' · H — ' + tr('towOffKey') : towFind(V) ? ' · H — ' + tr('towOnKey') : '';
 }
 const _artyKey = playerKey;
 playerKey = function (code) {
   if (code === 'KeyH' && GAME.state === 'play' && PL.body && PL.body.alive && PL.veh && canTow(PL.veh)) { towKey(); return; }
+  if (code === 'KeyU' && GAME.state === 'play' && PL.body && PL.body.alive && PL.veh && HOW[PL.veh.type]) { towCallKey(); return; }
   return _artyKey(code);
+};
+
+// ======================= CALLING A TRACTOR (U at the gun) =======================
+// Sitting at a D-30 (or an M101) U opens the map: LMB — where to take the gun, RMB — to the nearest friendlies. A ZIL
+// (the mujahideen get a pickup) drives up, backs onto the gun, hooks it with you on it and tows it there, then sets it
+// down and goes back to the battle. U on the way — unhitch right here; U before it hooks — never mind.
+const TC = { u: null, g: null, stage: '', t: 0, cd: 0, dest: null, end: null, best: 1e9, bestT: 0, k: 0 };
+const TC_CD = 60;
+const tcName = s => tr(s === 'muj' ? 'towPick' : 'towZil');
+function towCallKey() {
+  const g = PL.veh;
+  if (TC.u && TC.g === g) {
+    if (TC.stage === 'go') { const t = TOW.find(t => t.g === g); if (t) unhitch(t); SND.clank(g.pos); HUD.radio(tr('towStop')); }
+    else HUD.msg(tr('towCancel'));
+    tcRelease(); return;
+  }
+  if (MP.client) { HUD.msg(tr('towNotGuest')); return; }
+  if (PL.callMap === 'tow') { PL.callMap = null; SND.click(); return; }
+  if (TC.u) { HUD.msg(tr('towBusy')); return; }
+  const now = GAME.t || 0;
+  if (TC.cd > now) { HUD.msg(tr('towCdM').replace('%', Math.ceil(TC.cd - now))); return; }
+  if (g.towBy) return;
+  const s = 640 / (WORLD.play * 2.1);
+  PL.callMap = 'tow'; PL.artyMap = false; PL.mapCur = { x: clamp(320 + g.pos.x * s, 0, 640), y: clamp(320 + g.pos.z * s, 0, 640) };
+  SND.click();
+}
+// where the truck's back must stand to hook the gun: on its towing eye, facing away from it
+function tcPose(g, extra) {
+  const H = HOW[g.type], ux = -Math.sin(g.yaw) * Math.sign(-H.hitch), uz = -Math.cos(g.yaw) * Math.sign(-H.hitch), L = Math.abs(H.hitch);
+  const k = L + (TC.u ? TC.u.m.half.z : 3) + 0.4 + extra;
+  return { x: g.pos.x + ux * k, z: g.pos.z + uz * k, yaw: Math.atan2(-ux, -uz) };
+}
+function towCall(pick) {
+  const g = PL.veh; if (!g || !HOW[g.type] || TC.u) return;
+  const side = PL.side, p = g.pos;
+  let D = evacDest(p, side);
+  if (pick) {
+    if (Math.hypot(pick.x - p.x, pick.z - p.z) < 100) { HUD.msg(tr('towNear')); return; }
+    if (evacWet(pick.x, pick.z)) { HUD.msg(tr('evacWater')); return; }
+    D = { x: pick.x, z: pick.z, r: 20, name: tr('evacPoint'), pick: true };
+  }
+  if (!D) { HUD.msg(tr('evacNone')); return; }
+  const F = evacDest(p, side) || D, dx = F.x - p.x, dz = F.z - p.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+  let s = null;
+  for (const k of [320, 240, 420, 180, 120]) { const kk = Math.min(k, L * 0.9), q = freeSpot(p.x + ux * kk, p.z + uz * kk, 25); if (!evacWet(q.x, q.z)) { s = q; break; } }
+  if (!s) s = freeSpot(p.x + ux * 150, p.z + uz * 150, 40);
+  const u = addVeh(side === 'muj' ? 'tech' : 'zil', side, s.x, s.z, Math.atan2(ux, uz));
+  u.evac = true; u.crew = true;
+  Object.assign(TC, { u, g, stage: 'come', t: 0, dest: D, end: null, best: 1e9, bestT: 0, k: 0, cd: (GAME.t || 0) + TC_CD });
+  const P = tcPose(g, 10), A = u.ai; A.path = [V3(P.x, 0, P.z)]; A.pi = 0; A.go = true; A.spd = 0.9; A.bt = 999; A.halt = false;
+  HUD.radio(tr('towComing').replace('%', tcName(side))); SND.click();
+}
+function tcRelease() {
+  const u = TC.u; TC.u = null; TC.g = null; TC.stage = '';
+  if (!u || !u.alive || !UNITS.includes(u)) return;
+  const t = TOW.find(t => t.v === u); if (t) unhitch(t);
+  u.ai.halt = false; u.evac = false;
+  if (MISSION && MISSION.pts && MISSION.pts.length) { u.ai.bt = 0; orderUnit(u); } else u.ai.go = false;
+}
+function tcUpdate(dt) {
+  const u = TC.u; if (!u) return;
+  const g = TC.g, A = u.ai; TC.t += dt;
+  if (!u.alive || !UNITS.includes(u)) { HUD.radio(tr('towLost')); tcRelease(); return; }
+  if (!g.alive || !UNITS.includes(g)) { tcRelease(); return; }
+  if (TC.stage === 'come') {
+    if (g.towBy) { tcRelease(); return; }
+    const P = tcPose(g, 10), d = Math.hypot(P.x - u.pos.x, P.z - u.pos.z);
+    if (d < TC.best - 3) { TC.best = d; TC.bestT = TC.t; }
+    else if (TC.t - TC.bestT > 20 && d > 30) {   // stuck in the hills: it finds another way round
+      const q = freeSpot(P.x + (u.pos.x - P.x) * 25 / d, P.z + (u.pos.z - P.z) * 25 / d, 12);
+      if (!evacWet(q.x, q.z)) { u.pos.set(q.x, q.y, q.z); u.speed = 0; A.stuckT = 0; A.revT = 0; TC.best = 25; TC.bestT = TC.t; }
+    }
+    if (d < 10 || A.pi >= A.path.length && d < 40) {   // there: it backs onto the gun
+      A.halt = true; TC.stage = 'back'; TC.k = 0; TC.from = { x: u.pos.x, z: u.pos.z, yaw: u.yaw };
+      HUD.radio(tr('towHooking').replace('%', tcName(u.side)));
+    } else if (TC.t > EVAC_COME) { HUD.radio(tr('towLeft')); tcRelease(); }
+    return;
+  }
+  if (TC.stage === 'back') {
+    TC.k = Math.min(1, TC.k + dt / 3.5); const e = TC.k * TC.k * (3 - 2 * TC.k), F = TC.from, P = tcPose(g, 0);
+    u.pos.x = lerp(F.x, P.x, e); u.pos.z = lerp(F.z, P.z, e); u.yaw = F.yaw + wrapA(P.yaw - F.yaw) * e; u.speed = -1.2 * (1 - e); placeVeh(u, dt);
+    if (TC.k >= 1) {
+      u.speed = 0; const t = hitch(u, g); t.ride = true; SND.clank(g.pos);
+      const D = TC.dest, p = u.pos, dx = p.x - D.x, dz = p.z - D.z, L = Math.hypot(dx, dz) || 1, k = Math.min(L, D.pick ? 0 : D.r * 0.6 + 8), e2 = V3(D.x + dx / L * k, 0, D.z + dz / L * k);
+      TC.end = e2; A.halt = false; A.go = true; A.spd = 0.8; A.path = []; A.pi = 0; A.stuckT = 0;
+      if (Math.abs(e2.z - p.z) > 220 && Math.abs(p.x - roadX(p.z)) < 160) { const rp = roadPath(p.z, e2.z + Math.sign(p.z - e2.z) * 60); for (let i = 3; i < rp.length; i += 5) A.path.push(rp[i]); }
+      A.path.push(e2); TC.stage = 'go'; TC.t = 0;
+      HUD.radio(tr('towGo').replace('%', D.name || ''));
+    }
+    return;
+  }
+  if (TC.stage === 'go') {
+    if (!TOW.some(t => t.v === u && t.g === g)) { tcRelease(); return; }
+    const e = TC.end, d = Math.hypot(e.x - u.pos.x, e.z - u.pos.z);
+    if (d < 12 || A.pi >= A.path.length) {
+      A.halt = true; u.speed = 0; const t = TOW.find(t => t.g === g); if (t) unhitch(t); SND.clank(g.pos);
+      HUD.radio(tr('towThere')); tcRelease();
+    }
+  }
+}
+// the gun on the hook does not fire
+const _tcPlayer = updatePlayer;
+updatePlayer = function (dt) {
+  if (PL.veh && HOW[PL.veh.type] && PL.veh.towBy) {
+    if (MOUSE.l && !PL.tcHeld) HUD.msg(tr('towNoFire')); PL.tcHeld = MOUSE.l;
+    MOUSE.l = false; PL.artyMap = false; PL.artyTgt = null;
+  }
+  _tcPlayer(dt);
 };
 
 // ======================= THE FIRE MISSION (P on foot) =======================
@@ -201,10 +311,11 @@ function artyShell(p) {
 function artyUpdate(dt) {
   if (GAME.state !== 'play') return;
   for (let i = ARTY.q.length - 1; i >= 0; i--) { const s = ARTY.q[i]; if ((s.t -= dt) <= 0) { ARTY.q.splice(i, 1); artyShell(s.p); } }
+  tcUpdate(dt);
   for (const t of [...TOW]) towStep(t);
   if (ARTY.gTow) { const t = ARTY.gTow; if (!t.v.alive || !t.g.alive || !UNITS.includes(t.g)) unhitch(t); }
 }
-function artyClear() { ARTY.q.length = 0; ARTY.cd = 0; ARTY.gTow = null; TOW.length = 0; }
+function artyClear() { ARTY.q.length = 0; ARTY.cd = 0; ARTY.gTow = null; TOW.length = 0; TC.u = null; TC.g = null; TC.stage = ''; TC.cd = 0; }
 
 // ======================= TEXT =======================
 const ARTY_STR = {
@@ -215,6 +326,12 @@ const ARTY_STR = {
     emap_arty: 'Мышь — куда бить · ЛКМ — огонь · ПКМ или P — отмена', artyCd: 'Артиллерия занята: ещё % с',
     artyClose: 'Слишком близко — ближе 80 м накроет и тебя', artyCalled: 'Батарея Д-30 приняла цель. Снаряды в пути — держись подальше от дыма',
     artyCalledM: 'Наши пушки приняли цель. Снаряды в пути — держись подальше от дыма', artyGuns: 'Орудий у цели: %. Выстрел! Подлёт # с',
+    towCallKey: 'вызвать тягач', towStopKey: 'отцепить здесь', towCancelKey: 'отменить тягач', towZil: 'ЗИЛ-131', towPick: 'Пикап',
+    towMap: 'ТЯГАЧ: мышь — куда везти · ЛКМ — туда · ПКМ — к ближайшим своим · U — отмена',
+    towComing: '% едет за пушкой — жди на месте', towHooking: '% сдаёт задом и цепляет пушку', towGo: 'Пушка на крюке — везём: %',
+    towThere: 'Приехали. Пушка отцеплена — к бою!', towStop: 'Пушку отцепили здесь', towLost: 'Тягач уничтожен', towLeft: 'Тягач не смог доехать',
+    towCancel: 'Тягач отменён', towNotGuest: 'Тягач вызывает только хост', towCdM: 'Тягач будет через % с', towBusy: 'Тягач уже в пути',
+    towNoFire: 'Пушка на крюке — стрелять нельзя (U — отцепить)', towNear: 'Слишком близко — выбери место дальше 100 м',
   },
   uk: {
     veh_d30: 'гаубиця Д-30 (122 мм)', veh_m101: 'гаубиця M101 (105 мм)',
@@ -223,6 +340,12 @@ const ARTY_STR = {
     emap_arty: 'Миша — куди бити · ЛКМ — вогонь · ПКМ або P — скасувати', artyCd: 'Артилерія зайнята: ще % с',
     artyClose: 'Занадто близько — ближче 80 м накриє і тебе', artyCalled: 'Батарея Д-30 прийняла ціль. Снаряди в дорозі — тримайся подалі від диму',
     artyCalledM: 'Наші гармати прийняли ціль. Снаряди в дорозі — тримайся подалі від диму', artyGuns: 'Гармат по цілі: %. Постріл! Підліт # с',
+    towCallKey: 'викликати тягач', towStopKey: 'відчепити тут', towCancelKey: 'скасувати тягач', towZil: 'ЗІЛ-131', towPick: 'Пікап',
+    towMap: 'ТЯГАЧ: миша — куди везти · ЛКМ — туди · ПКМ — до найближчих своїх · U — скасувати',
+    towComing: '% їде по гармату — чекай на місці', towHooking: '% здає задом і чіпляє гармату', towGo: 'Гармата на гаку — веземо: %',
+    towThere: 'Приїхали. Гармату відчеплено — до бою!', towStop: 'Гармату відчепили тут', towLost: 'Тягач знищено', towLeft: 'Тягач не зміг доїхати',
+    towCancel: 'Тягач скасовано', towNotGuest: 'Тягач викликає лише хост', towCdM: 'Тягач буде через % с', towBusy: 'Тягач уже в дорозі',
+    towNoFire: 'Гармата на гаку — стріляти не можна (U — відчепити)', towNear: 'Занадто близько — обери місце далі 100 м',
   },
   en: {
     veh_d30: 'D-30 howitzer (122 mm)', veh_m101: 'M101 howitzer (105 mm)',
@@ -231,5 +354,11 @@ const ARTY_STR = {
     emap_arty: 'Mouse — where to hit · LMB — fire · RMB or P — cancel', artyCd: 'Artillery busy: % s more',
     artyClose: 'Too close — under 80 m it hits you too', artyCalled: 'D-30 battery has the target. Shells on the way — keep clear of the smoke',
     artyCalledM: 'Our guns have the target. Shells on the way — keep clear of the smoke', artyGuns: 'Guns on target: %. Shot out! Impact in # s',
+    towCallKey: 'call a tractor', towStopKey: 'unhitch here', towCancelKey: 'cancel the tractor', towZil: 'ZIL-131', towPick: 'Pickup',
+    towMap: 'TRACTOR: mouse — where to · LMB — there · RMB — to the nearest friendlies · U — cancel',
+    towComing: '% is coming for the gun — wait here', towHooking: '% backs up and hooks the gun', towGo: 'Gun on the hook — moving out: %',
+    towThere: 'We are there. Gun unhitched — fight!', towStop: 'Gun unhitched here', towLost: 'Tractor destroyed', towLeft: 'The tractor could not get through',
+    towCancel: 'Tractor cancelled', towNotGuest: 'Only the host can call the tractor', towCdM: 'Tractor available in % s', towBusy: 'The tractor is already on its way',
+    towNoFire: 'The gun is on the hook — cannot fire (U — unhitch)', towNear: 'Too close — pick a place over 100 m away',
   },
 };
