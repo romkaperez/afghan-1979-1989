@@ -164,7 +164,8 @@ const W_NEXT = { clear: ['cloudy', 'cloudy', 'fog'], cloudy: ['clear', 'overcast
 const W_IDS = Object.keys(WEATHER);
 const CYC = { on: false, p: 0.28, len: 2400, from: 'clear', to: 'clear', k: 1, next: 300, envT: 0, cloud: 0.3, rain: null, stars: null, snd: null, tw: 1, kind: 'rain' };
 let WVIS = 1;
-const SKYK = { base: 1, noon: 0.2, grey: 0.5 };   // how much the big war's sky is dimmed (see cycleUpdate)
+const SKYK = { base: 1, noon: 0.2, grey: 0.5 };
+const NIGHT = { moon: 0.12, amb: 0.05, exp: 0.2 };   // how dark the night is: moonlight, the ambient floor, the eye's adjustment   // how much the big war's sky is dimmed (see cycleUpdate)
 const _cs = V3(), _cm = V3(), _cc = new THREE.Color(), _cc2 = new THREE.Color();
 function cycleStart(def) {
   CYC.on = true; CYC.p = 0.27; CYC.k = 1; CYC.next = rand(240, 420); CYC.envT = 0; CYC.tw = 1;
@@ -213,17 +214,17 @@ function cycleUpdate(dt) {
   const sunUp = y > -0.02;
   SUN_DIR.copy(sunUp ? _cs : _cm);
   if (sunUp) { _cc.setHex(A.col).lerp(_cc2.setHex(0xff7a3c), dusk * 0.85); sun.color.copy(_cc); sun.intensity = A.int * day * (1 - W.dim * 0.85); }
-  else { sun.color.setHex(0x8ea6d8); sun.intensity = 0.42 * night * (1 - W.dim * 0.7); }
+  else { sun.color.setHex(0x8ea6d8); sun.intensity = NIGHT.moon * night * (1 - W.dim * 0.7); }
   const U = sky.material.uniforms;
   U.sunPosition.value.copy(_cs).multiplyScalar(1000); U.turbidity.value = A.turb + W.dim * 8; U.rayleigh.value = A.ray * (1 + W.dim * 0.8);
   U.skyK.value = SKYK.base * (1 - SKYK.noon * smooth(0.5, 0.78, y)) * (1 - SKYK.grey * W.dim);   // no white-out at noon or under cloud
-  hemi.intensity = A.hi * (0.14 + 0.86 * tw) * (1 - W.dim * 0.3);
+  hemi.intensity = A.hi * (NIGHT.amb + (1 - NIGHT.amb) * tw) * (1 - W.dim * 0.3);
   hemi.color.setHex(A.hs).lerp(_cc2.setHex(0x1c2742), 1 - tw); hemi.groundColor.setHex(A.hg).lerp(_cc2.setHex(0x0e0e12), 1 - tw);
-  renderer.toneMappingExposure = A.exp * (1 + 0.9 * (1 - tw)) * (1 + 0.2 * W.dim);
+  renderer.toneMappingExposure = A.exp * (1 + NIGHT.exp * (1 - tw)) * (1 + 0.2 * W.dim);
   // fog: greyer in bad weather, sandy in a dust storm, red at sunset, near black at night
   _cc.setHex(AT.fogC0).lerp(_cc2.setHex(0x9aa0a6), W.dim * 0.5);
   if (dust) _cc.lerp(_cc2.setHex(0xc4a070), dust * 0.8);
-  _cc.lerp(_cc2.setHex(0xc98a62), dusk * 0.35).lerp(_cc2.setHex(0x0b0e16), (1 - tw) * 0.92);
+  _cc.lerp(_cc2.setHex(0xc98a62), dusk * 0.35).lerp(_cc2.setHex(0x05070c), (1 - tw) * 0.97);
   scene.fog.color.copy(_cc); scene.fog.density = AT.fogD0 * W.fog * (1 + 0.4 * (1 - tw));
   if (typeof FOGD !== 'undefined') FOGD.value = scene.fog.density;
   if (AT.clouds) { const C = AT.clouds.material.uniforms; C.cover.value = W.cloud; C.col.value.setHex(A.cc).lerp(_cc2.setHex(0x8a8e94), W.dim).multiplyScalar(0.12 + 0.88 * tw); C.sunC.value.copy(sun.color); }

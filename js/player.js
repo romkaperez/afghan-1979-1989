@@ -145,7 +145,7 @@ function playerKey(code) {
       else if (isAir(PL.veh) && alt > 4) HUD.msg(tr('tooHigh')); else { const inLZ = LZ.inside, n = unloadTroops(PL.veh); if (n) RADIO.shout('Десант, на выход! Пошли, пошли!'); if (n && inLZ) HUD.radio(tr('lzDone')); HUD.msg(n ? tr('troopsOut') : tr('noTroops')); } }
     return;
   }
-  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
+  const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].indexOf(code);
   if (i >= 0 && PL.weapons[WSLOT[i]] && PL.w !== WSLOT[i]) { PL.w = WSLOT[i]; PL.reloadT = 0; PL.switchT = 0.5; SND.click(); }
   if (code === 'KeyR') reload();
   if (code === 'KeyG') throwGrenade();
@@ -313,7 +313,7 @@ function rideKey(code) {
   if (code === 'KeyV') { PL.rideView = PL.rideView === 'in' ? 'out' : 'in'; PL.introT = 0; return; }
   if (code === 'Space' && PL.rideT > 0) { endCine(); return; }
   if (PL.gunMode) {   // shooting from the open door: the usual weapon keys
-    const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
+    const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'].indexOf(code);
     if (i >= 0 && PL.weapons[WSLOT[i]] && PL.w !== WSLOT[i]) { PL.w = WSLOT[i]; PL.reloadT = 0; PL.switchT = 0.5; SND.click(); }
     if (code === 'KeyR') reload(); if (code === 'KeyG') throwGrenade();
   }
@@ -561,6 +561,7 @@ function updateOnFoot(dt, seat = null) {
     const t = PL.w === 'tm62' ? addTrap('tm62', px, pz, PL.side) : addTrap('wire', px - rx * 2, pz - rz * 2, PL.side, px + rx * 2, pz + rz * 2);
     t.owner = B; SND.clank(t.pos); HUD.msg(tr(PL.w === 'tm62' ? 'minePlaced' : 'wirePlaced'));
   }
+  digUpdate(dt, B, busy, fx, fz, moving);   // the shovel and the lamps (dig.js)
   // holding E: clearing a trap or a mission task
   if (PL.useT > 0) {
     if (!KEY.KeyE || moving > 0.5) { PL.useT = 0; HUD.msg(tr('useStop')); }
@@ -590,13 +591,15 @@ function updateOnFoot(dt, seat = null) {
   $('rdot').style.display = isPri && SG.dot && PL.zoom && camera.fov < 56 && PL.reloadT <= 0 ? 'block' : 'none';
   for (const k of ['pri', 'rpg', 'stinger']) VIEW[k].g.visible = PL.w === k && !scoped && !swimming;
   VIEW.mine.visible = PL.w === 'tm62' && !swimming; VIEW.wire.visible = PL.w === 'wire' && !swimming;
+  if (VIEW.shovel) { VIEW.shovel.visible = PL.w === 'shovel' && !swimming; VIEW.lamp.visible = PL.w === 'lamp' && !swimming; }
   if (VIEW.swim) { VIEW.swim.visible = swimming; if (swimming) poseSwimArms(swP, moving); }
-  const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : VIEW.wire);
+  const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : PL.w === 'shovel' ? VIEW.shovel : PL.w === 'lamp' ? VIEW.lamp : VIEW.wire);
   const aimP = PL.w === 'pri' ? [0, -0.083, -0.3] : PL.w === 'rpg' ? [0, -0.06, -0.15] : PL.w === 'stinger' ? [-0.05, -0.08, -0.1] : [0.2, -0.25, -0.5];
   const hipP = PL.w === 'pri' ? [0.17, -0.2, -0.42] : PL.w === 'rpg' ? [0.2, -0.17, -0.2] : PL.w === 'stinger' ? [0.2, -0.18, -0.15] : [0.25, -0.3, -0.5];
   const P0 = PL.zoom ? aimP : hipP, low = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint ? 1 : 0;
   g.position.set(lerp(g.position.x, P0[0] + bobX * 0.6, Math.min(1, dt * 14)), lerp(g.position.y, P0[1] + bobY * 0.6 - low * 0.18, Math.min(1, dt * 14)), lerp(g.position.z, P0[2] + PL.recoil * 0.05, Math.min(1, dt * 20)));
   g.rotation.set(lerp(g.rotation.x, low * -0.6 + PL.recoil * 0.05, Math.min(1, dt * 10)), lerp(g.rotation.y, sprint ? 0.6 : 0, Math.min(1, dt * 8)), 0);
+  digPose(g, dt);
   if (VIEW.rpg.head) VIEW.rpg.head.visible = PL.weapons.rpg ? PL.weapons.rpg.mag > 0 : false;
 }
 

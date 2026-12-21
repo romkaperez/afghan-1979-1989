@@ -311,6 +311,9 @@ function netEvent(e, c) {
     kill(a, netUnit(e[2]), KINDS[e[3]] || 'bullet');
   } else if (t === 'c' && c) {   // a guest called for support: the host sends the aircraft or the shells
     const fn = [callAirstrike, callBombers, callMortars, callRockets][e[1]]; if (fn) fn(V3(e[2], e[3], e[4]), e[5] === 'muj' ? 'muj' : 'sov');
+  } else if (t === 'dg') {   // someone dug a parapet or a dugout, or set a lamp down
+    digBuild(e[1] | 0, +e[2], +e[3], +e[4], +e[5] || 0, true);
+    if (c) NET.rel.push([c, e]);
   } else if (t === 'kf' && !c) { HUD.kill({ kind: e[1] ? 'veh' : 'man', side: e[2], type: e[3] }); GAME.kills = (GAME.kills || 0) + 1; }
 }
 
