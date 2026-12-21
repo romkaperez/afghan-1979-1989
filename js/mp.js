@@ -162,7 +162,7 @@ function netSetState(u, x, y, z, yaw, pitch, roll, a, b, fl) {
   if (N.t) { const dt = Math.max(0.04, now - N.t); N.v.set((x - N.p.x) / dt, (y - N.p.y) / dt, (z - N.p.z) / dt); }
   N.t = now; N.p.set(x, y, z); N.yaw = yaw; N.pitch = pitch; N.roll = roll; N.a = a; N.b = b; N.fl = fl;
   if (!N.init) { N.init = true; u.pos.set(x, y, z); u.yaw = yaw; u.pitch = pitch; u.roll = roll; }
-  u.crouch = !!(fl & 2); u.prone = !!(fl & 4); u.vel.copy(N.v); u.speed = Math.hypot(N.v.x, N.v.z);
+  u.crouch = !!(fl & 2); u.prone = !!(fl & 4); if (u.kind === 'veh') u.lights = !!(fl & 512); u.vel.copy(N.v); u.speed = Math.hypot(N.v.x, N.v.z);
 }
 const _np = V3();
 function netPose(u, dt) {
@@ -195,6 +195,7 @@ function netFlags(u) {
   if (u.inVeh) f |= 16; if (u.falling) f |= 32; if (u.chute || u.isPlayer && PL.chute) f |= 64;
   if (u.kind === 'man' && (u.isPlayer ? PL.zoom || PL.lastShot < 1 : u.ai && u.ai.target) || u.remote && u.net && u.net.fl & 128) f |= 128;
   if (u.kind === 'veh' && (u.crew || u.player)) f |= 256;
+  if (u.lights) f |= 512;
   return f;
 }
 function netRowOf(u) {
