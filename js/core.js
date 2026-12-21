@@ -50,8 +50,11 @@ Object.assign(sky.material.uniforms.turbidity, { value: 6 });
 sky.material.uniforms.rayleigh.value = 1.3; sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
 sky.material.uniforms.sunPosition.value.copy(SUN_DIR).multiplyScalar(1000);
 // skyK dims the sky: the big war's high noon sun and grey weather would otherwise wash it out to white
+// (not round the sun itself: its glow is what the eye reads as the sun, the disc is only a few pixels)
 sky.material.uniforms.skyK = { value: 1 };
-sky.material.fragmentShader = sky.material.fragmentShader.replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float skyK;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor *= skyK;\ngl_FragColor = vec4( retColor, 1.0 );');
+// and the sky looks out from the camera, not from the map's centre: the box goes with the camera (atmo.js), and on
+// the 25 km map a view from the centre turned the whole sky into one white horizon with no sun
+sky.material.fragmentShader = sky.material.fragmentShader.replace('vWorldPosition - cameraPos )', 'vWorldPosition - cameraPosition )').replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float skyK;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor *= mix( skyK, 1.0, smoothstep( 0.96, 0.9998, cosTheta ) );\ngl_FragColor = vec4( retColor, 1.0 );');
 const sun = new THREE.DirectionalLight(0xfff0d6, 3.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
