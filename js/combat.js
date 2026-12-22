@@ -621,6 +621,40 @@ function laserStep(p, dt) {
   p.aim.copy(L.spot); if (L.u && L.vis) p.aim.addScaledVector(L.v, tgo);
   p.aim.y = L.u && L.vis ? Math.max(heightAt(p.aim.x, p.aim.z), L.spot.y) : heightAt(p.aim.x, p.aim.z);
 }
+// ---- flares against a heat seeker ----
+// Every burst of flares gets one try at pulling the missile off. A hot engine stays brighter than the flare: on
+// afterburner or full power a burst seldom works; idle throttle (S in a jet) helps a lot, a helicopter can only drop
+// the collective. The seeker keeps the target if it flies straight away from it: turning hard across the missile's
+// path (beaming) lets the flare fall out of its view with the target gone from it. Too early (far out) or too late
+// (a few metres) works badly. AI crews are taken to fly the evasive turn themselves.
+const _ht = V3();
+function heatTrack(p, tg, dt) {
+  // the target's velocity and turn rate as the seeker sees them
+  if (p.htP && dt > 0) {
+    _ht.copy(tg.pos).sub(p.htP).divideScalar(dt);
+    if (p.htV) { const a = p.htV.lengthSq() > 1 && _ht.lengthSq() > 1 ? p.htV.angleTo(_ht) / dt : 0; p.htW = lerp(p.htW || 0, Math.min(a, 2), Math.min(1, dt * 4)); p.htV.lerp(_ht, Math.min(1, dt * 6)); }
+    else p.htV = _ht.clone();
+    p.htP.copy(tg.pos);
+  } else p.htP = tg.pos.clone();
+  const ft = tg.flareT || 0, burst = ft > (p.htF ?? 0) + 0.5; p.htF = ft;
+  if (!burst || !p.htV) return;
+  const P = flareChance(p, tg);
+  if (Math.random() < P) {
+    p.target = null;
+    p.decoy = { pos: tg.pos.clone(), vel: p.htV.clone().multiplyScalar(0.6), t: 0 };
+    if (tg.player) HUD.msg(tr('flareOk'));
+  } else if (tg.player) HUD.msg(tr(P < 0.15 ? 'flareHot' : 'flareMiss'));
+}
+function flareChance(p, tg) {
+  const toT = _v1.copy(tg.pos).sub(p.pos), d = toT.length() || 1, v = p.htV, sp = v.length();
+  const beam = sp > 3 ? Math.sqrt(Math.max(0, 1 - (toT.dot(v) / (d * sp)) ** 2)) : 0;   // 1 flying across the missile's line, 0 straight away or at it
+  const man = clamp(0.6 * beam + 0.4 * clamp((p.htW || 0) / 0.45, 0, 1), 0, 1);
+  const heat = tg.player && tg.heat != null ? tg.heat : 0.8;
+  const tim = d < 120 ? 0.35 : d > 3000 ? 0.4 : d > 2000 ? 0.75 : 1;
+  let P = (0.15 + 0.75 * man) * clamp(1.15 - heat * 0.85, 0.02, 1.1) * tim;
+  if (!tg.player) P = Math.max(P, 0.5 * tim);
+  return clamp(P, 0.01, 0.92);
+}
 function updateProjectiles(dt) {
   updateFibers(dt);
   for (let i = PROJ.length - 1; i >= 0; i--) {
@@ -633,9 +667,15 @@ function updateProjectiles(dt) {
     if (p.lase && p.aim) laserStep(p, dt);
     // guidance: the Stinger chases the hottest aircraft in front of it (a flare can fool it), the ATGM follows the gunner's aim
     if (S.guided === 'heat' && p.target) {
-      const tg = p.target.flareT > 0 && Math.random() < dt * 3 ? null : p.target;
-      if (!tg || !p.target.alive && !p.target.falling) { if (!tg) p.target = null; }
-      else { _v1.copy(unitCenter(tg, _v2)).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * (S.turn || 2.8))); }
+      const tg = p.target;
+      if (!tg.alive && !tg.falling) p.target = null;
+      else {
+        heatTrack(p, tg, dt);
+        if (p.target) { _v1.copy(unitCenter(tg, _v2)).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * (S.turn || 2.8))); }
+      }
+    } else if (S.guided === 'heat' && p.decoy) {   // gone for a flare: it chases the burning flare as it falls behind
+      const D = p.decoy; D.t += dt; D.vel.multiplyScalar(Math.max(0, 1 - dt * 1.5)); D.vel.y -= 3 * dt; D.pos.addScaledVector(D.vel, dt);
+      if (D.t < 4 && _v1.copy(D.pos).sub(p.pos).dot(p.vel) > 0) { _v1.normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * (S.turn || 2.8))); }
     } else if (S.guided === 'fpv' && p.steer) { _v1.copy(p.steer()).multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 3.2)); }   // the operator flies it through the fibre
     else if (S.guided === 'los' && p.aim) { _v1.copy(p.aim()).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 2)); }
     else if (S.guided === 'kab' && p.aim) {

@@ -769,6 +769,7 @@ function flyHeli(u, dt) {
   const fwd = (KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0), side = (KEY.KeyD ? 1 : 0) - (KEY.KeyA ? 1 : 0);
   const up = (KEY.Space ? 1 : 0) - (KEY.ControlLeft || KEY.KeyC ? 1 : 0);
   const onGround = u.pos.y - ground < 2.2;
+  u.heat = up > 0 ? 1 : up < 0 ? 0.55 : 0.75;   // the collective down takes power off the engines: cooler exhaust
   u.yaw = angLerp(u.yaw, PL.camYaw, Math.min(1, dt * (onGround ? 0.3 : 1.3)));
   const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), rx = Math.cos(u.yaw), rz = -Math.sin(u.yaw);
   const want = V3(fx * fwd * 62 + rx * side * 22, up * 12, fz * fwd * 62 + rz * side * 22);
@@ -795,6 +796,7 @@ function flyPlane(u, dt) {
   const aimY = PL.fl ? PL.fl.y : PL.camYaw, aimP = PL.fl ? PL.fl.p : PL.camPitch;
   const heavy = !!u.S.high || !!u.S.transport, wep = KEY.ShiftLeft || KEY.ShiftRight;
   u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, 0.25, 1);
+  u.heat = wep ? 1.4 : u.thr ** 1.5;   // how bright the engine is to a heat seeker (flares)
   const swK = u.m.wings ? u.sweep || 0 : -1;
   // the real top speed of the type (S.vmax) on full throttle and afterburner; without the afterburner a jet fighter
   // gets about 55% of it, a subsonic aircraft 90%; with the wings spread a swing-wing jet cannot reach it

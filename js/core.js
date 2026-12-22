@@ -157,10 +157,10 @@ function audioWatch() {
 const anow = () => AU.ctx.currentTime;
 // left and right swapped in the settings (headphones or a sound card that has them the other way round)
 const lrSign = () => typeof CFG !== 'undefined' && CFG.stereo === 'swap' ? -1 : 1;
-const AUDIO_STR = {
-  ru: { stereo: 'Стерео', stNorm: 'обычно', stSwap: 'поменять левый и правый' },
-  uk: { stereo: 'Стерео', stNorm: 'звичайно', stSwap: 'поміняти лівий і правий' },
-  en: { stereo: 'Stereo', stNorm: 'normal', stSwap: 'swap left and right' },
+const MISC_STR = {
+  ru: { flareOk: 'Ракета ушла на ловушку!', flareMiss: 'Ловушки не помогли — ракета на хвосте! Отворачивай', flareHot: 'Двигатель горячее ловушек — сбрось газ!', stereo: 'Стерео', stNorm: 'обычно', stSwap: 'поменять левый и правый' },
+  uk: { flareOk: 'Ракета пішла на пастку!', flareMiss: 'Пастки не допомогли — ракета на хвості! Відвертай', flareHot: 'Двигун гарячіший за пастки — скинь газ!', stereo: 'Стерео', stNorm: 'звичайно', stSwap: 'поміняти лівий і правий' },
+  en: { flareOk: 'The missile went for a flare!', flareMiss: 'Flares did not work — missile still on you! Break away', flareHot: 'Your engine is hotter than the flares — cut the throttle!', stereo: 'Stereo', stNorm: 'normal', stSwap: 'swap left and right' },
 };
 // a node that places a sound in the world: panned, delayed by distance, quieter and duller far away
 function spot(pos, vol = 1, maxD = 2000) {
