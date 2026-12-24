@@ -219,7 +219,7 @@ function drawMap() {
     x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, 0, S, 24); x.fillStyle = '#f2c94c'; x.font = 'bold 13px sans-serif'; x.textAlign = 'center'; x.fillText(tr(tow ? 'towMap' : bomb ? 'callMapB' : 'callMapA'), R, 16);
   }
   if (big && PL.evacMap && PL.mapCur && PL.body) {   // where the transport or the reinforcements should go
-    const c = PL.mapCur, wx = (c.x - R) / scale, wz = (c.y - R) / scale, dd = Math.hypot(wx - PL.body.pos.x, wz - PL.body.pos.z), art = PL.evacMap === 'arty', ok = art ? dd >= ARTY_MIN : dd >= (PL.evacMap === 'rein' ? 0 : 100) && !evacWet(wx, wz), rr = art ? Math.max(7, ARTY_SPREAD * scale) : 7;
+    const c = PL.mapCur, wx = (c.x - R) / scale, wz = (c.y - R) / scale, dd = Math.hypot(wx - PL.body.pos.x, wz - PL.body.pos.z), art = PL.evacMap === 'arty', ok = PL.evacMap === 'bomb' ? dd >= strikeMin() : art ? dd >= ARTY_MIN : dd >= (PL.evacMap === 'rein' ? 0 : 100) && !evacWet(wx, wz), rr = art ? Math.max(7, ARTY_SPREAD * scale) : 7;
     x.strokeStyle = ok ? '#7fe08a' : '#e05a45'; x.lineWidth = 2; x.beginPath(); x.arc(c.x, c.y, rr, 0, 7); x.moveTo(c.x - rr - 8, c.y); x.lineTo(c.x + rr + 8, c.y); x.moveTo(c.x, c.y - rr - 8); x.lineTo(c.x, c.y + rr + 8); x.stroke();
     x.fillStyle = ok ? '#fff' : '#e05a45'; x.font = 'bold 13px sans-serif'; x.textAlign = 'left'; x.fillText(dd.toFixed(0) + ' ' + tr('u_m'), c.x + rr + 6, c.y - rr - 4);
     x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, 0, S, 24); x.fillStyle = '#f2c94c'; x.font = 'bold 13px sans-serif'; x.textAlign = 'center'; x.fillText(tr('emap_' + PL.evacMap), R, 16);

@@ -9,24 +9,40 @@ const strikeBox = document.createElement('div');
 strikeBox.style.cssText = 'position:absolute;left:58%;top:34%;display:none;padding:10px 16px;background:rgba(20,18,14,.78);border:1px solid rgba(242,201,76,.5);border-radius:6px;color:#eee6d0;font:15px/1.7 sans-serif;white-space:nowrap;pointer-events:none';
 $('hud').appendChild(strikeBox);
 function strikeShow(on) {
-  STRIKE.open = on; STRIKE.t = 8; strikeBox.style.display = on ? 'block' : 'none'; if (!on) return;
+  STRIKE.open = on; STRIKE.t = 8; strikeBox.style.display = on ? 'block' : 'none'; if (on) strikeDraw();
+}
+function strikeDraw() {
+  const w = strikeWait(); STRIKE.w = w;
   const muj = PL.side === 'muj', fast = PL.char && PL.char.fastSupport, l = [tr(fast ? 'stR' : muj ? 'st0M' : 'st0'), tr(muj ? 'st1M' : 'st1'), tr(muj ? 'st2M' : 'st2')];
-  strikeBox.innerHTML = `<b style="color:#f2c94c">${tr('stTitle')}</b>` + l.map((s, i) => `<br><b style="color:#f2c94c">${i + 1}</b> — ${s}`).join('') + `<br><small>${tr(PL.veh ? 'stHintV' : 'stHint')}</small>`;
+  strikeBox.innerHTML = `<b style="color:#f2c94c">${tr('stTitle')}</b>` + l.map((s, i) => `<br><b style="color:#f2c94c">${i + 1}</b> — ${s}`).join('') + `<br><small>${w ? '<span style="color:#e8836f">' + tr('stWait').replace('%', w) + '</span>' : tr(PL.veh ? 'stHintV' : 'stHint')}</small>`;
 }
 const _strikeKey = playerKey;
 playerKey = function (code) {
-  if (GAME.state === 'play' && PL.body && PL.body.alive && !PL.ride && !PL.evacMap) {
+  if (GAME.state === 'play' && PL.body && PL.body.alive) {
+    if (!PL.veh) PL.callMap = null;   // a call map left open in a vehicle that was left or lost
+    if (PL.evacMap === 'bomb' && code === 'KeyN') { PL.evacMap = null; SND.click(); return; }
+    if (PL.evacMap) return _strikeKey(code);
     if (STRIKE.open) {
       const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(code);
-      if (k >= 0) { strikeShow(false); PL.strike = k; SND.click(); if (PL.veh) { PL.callMap = null; _strikeKey('KeyN'); } else callBomb(); return; }
+      if (k >= 0 && strikeWait()) { STRIKE.t = 8; SND.click(); return; }   // not ready: the menu shows how long
+      if (k >= 0) { strikeShow(false); PL.strike = k; SND.click(); if (PL.veh) { PL.callMap = null; _strikeKey('KeyN'); } else if (strikeSees()) callBomb(); else strikeMap(); return; }
       strikeShow(false); if (code === 'KeyN') { SND.click(); return; }
     } else if (code === 'KeyN' && MISSION && PL.callMap !== 'bomb') {
-      const w = strikeWait(); if (w) { HUD.msg(tr('airWait') + w + ' ' + tr('u_s')); return; }
       strikeShow(true); SND.click(); return;
     }
   }
   return _strikeKey(code);
 };
+// on foot: is there a point far enough away under the crosshair? If not, the big map opens to choose it there
+function strikeSees() {
+  const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 2500, PL.body);
+  return !!r && V3().copy(camera.position).addScaledVector(d, r.t).distanceTo(PL.body.pos) >= strikeMin();
+}
+function strikeMap() {
+  if (PL.ride || PL.armor) { callBomb(); return; }   // no hands for the map up there: the usual message
+  const s = 640 / (WORLD.play * 2.1);
+  PL.evacMap = 'bomb'; PL.mapCur = { x: clamp(320 + PL.body.pos.x * s, 0, 640), y: clamp(320 + PL.body.pos.z * s, 0, 640) }; PL.emapL = PL.emapR = true;
+}
 const _strikeBomb = callBomb;
 callBomb = function (mp) {
   const k = PL.strike || 0; if (!k) return _strikeBomb(mp);
@@ -93,14 +109,14 @@ function bigStrike(u, dt, tp, alt) {     // units.js calls it for a bomber with 
   if (u.ammoB <= 0 && u.ammoC <= 0 || d < 60) { A.done = true; A.away = V3(u.pos.x - Math.sin(u.yaw) * 6000, 0, u.pos.z - Math.cos(u.yaw) * 6000); }
 }
 const _strikeSonic = updateSonic;
-updateSonic = function (dt) { _strikeSonic(dt); if (STRIKE.open && ((STRIKE.t -= dt) <= 0 || GAME.state !== 'play' || !PL.body || !PL.body.alive)) strikeShow(false); };
+updateSonic = function (dt) { _strikeSonic(dt); if (STRIKE.open && STRIKE.w !== strikeWait()) strikeDraw(); if (STRIKE.open && ((STRIKE.t -= dt) <= 0 || GAME.state !== 'play' || !PL.body || !PL.body.alive)) strikeShow(false); };
 
 // ======================= TEXT =======================
 const STRIKE_STR = {
-  ru: { bombs3: 'бомбардировщики', bombs3M: 'бомбардировщики', stTitle: 'Кого вызвать?', st0: 'три Ту-22: ковёр бомб', st1: 'один Ту-160: 12 крылатых ракет Х-55', st2: 'один Ту-160: 2 бомбы ФАБ-9000', st0M: 'три B-52: ковёр бомб', st1M: 'один B-1B: 8 крылатых ракет AGM-86', st2M: 'один B-1B: 24 бомбы Mk-84', stR: 'залп реактивных снарядов', stHint: 'Наведи прицел на цель и нажми 1, 2 или 3 · N — отмена', stHintV: 'Нажми 1, 2 или 3, потом укажи точку на карте · N — отмена', stClose: 'Слишком близко к нам: нужно дальше % м',
+  ru: { bombs3: 'бомбардировщики', bombs3M: 'бомбардировщики', stTitle: 'Кого вызвать?', st0: 'три Ту-22: ковёр бомб', st1: 'один Ту-160: 12 крылатых ракет Х-55', st2: 'один Ту-160: 2 бомбы ФАБ-9000', st0M: 'три B-52: ковёр бомб', st1M: 'один B-1B: 8 крылатых ракет AGM-86', st2M: 'один B-1B: 24 бомбы Mk-84', stR: 'залп реактивных снарядов', emap_bomb: 'БОМБАРДИРОВЩИКИ: мышь — точка · ЛКМ — вызвать · ПКМ / N — отмена', stWait: 'Будут готовы через % с', stHint: 'Наведи прицел на цель и нажми 1, 2 или 3 · N — отмена', stHintV: 'Нажми 1, 2 или 3, потом укажи точку на карте · N — отмена', stClose: 'Слишком близко к нам: нужно дальше % м',
     stGo1: 'Ту-160 с крылатыми ракетами вышел на цель!', stGo2: 'Ту-160 несёт две ФАБ-9000. Всем уйти от цели дальше 350 метров!', stGo1M: 'B-1B с крылатыми ракетами вышел на цель!', stGo2M: 'B-1B на подходе, 24 бомбы Mk-84 — всем в укрытие!', stAway: 'Ракеты пошли!', stDrop: 'Две ФАБ-9000 сброшены!', stCover: 'В УКРЫТИЕ! ФАБ-9000' },
-  uk: { bombs3: 'бомбардувальники', bombs3M: 'бомбардувальники', stTitle: 'Кого викликати?', st0: 'три Ту-22: килим бомб', st1: 'один Ту-160: 12 крилатих ракет Х-55', st2: 'один Ту-160: 2 бомби ФАБ-9000', st0M: 'три B-52: килим бомб', st1M: 'один B-1B: 8 крилатих ракет AGM-86', st2M: 'один B-1B: 24 бомби Mk-84', stR: 'залп реактивних снарядів', stHint: 'Наведи приціл на ціль і натисни 1, 2 або 3 · N — скасувати', stHintV: 'Натисни 1, 2 або 3, потім вкажи точку на карті · N — скасувати', stClose: 'Надто близько до нас: треба далі % м',
+  uk: { bombs3: 'бомбардувальники', bombs3M: 'бомбардувальники', stTitle: 'Кого викликати?', st0: 'три Ту-22: килим бомб', st1: 'один Ту-160: 12 крилатих ракет Х-55', st2: 'один Ту-160: 2 бомби ФАБ-9000', st0M: 'три B-52: килим бомб', st1M: 'один B-1B: 8 крилатих ракет AGM-86', st2M: 'один B-1B: 24 бомби Mk-84', stR: 'залп реактивних снарядів', emap_bomb: 'БОМБАРДУВАЛЬНИКИ: миша — точка · ЛКМ — викликати · ПКМ / N — скасувати', stWait: 'Будуть готові через % с', stHint: 'Наведи приціл на ціль і натисни 1, 2 або 3 · N — скасувати', stHintV: 'Натисни 1, 2 або 3, потім вкажи точку на карті · N — скасувати', stClose: 'Надто близько до нас: треба далі % м',
     stGo1: 'Ту-160 з крилатими ракетами вийшов на ціль!', stGo2: 'Ту-160 несе дві ФАБ-9000. Усім відійти від цілі далі 350 метрів!', stGo1M: 'B-1B з крилатими ракетами вийшов на ціль!', stGo2M: 'B-1B на підході, 24 бомби Mk-84 — всім в укриття!', stAway: 'Ракети пішли!', stDrop: 'Дві ФАБ-9000 скинуто!', stCover: 'В УКРИТТЯ! ФАБ-9000' },
-  en: { bombs3: 'bombers', bombs3M: 'bombers', stTitle: 'Who to call?', st0: 'three Tu-22s: a carpet of bombs', st1: 'one Tu-160: 12 Kh-55 cruise missiles', st2: 'one Tu-160: 2 FAB-9000 bombs', st0M: 'three B-52s: a carpet of bombs', st1M: 'one B-1B: 8 AGM-86 cruise missiles', st2M: 'one B-1B: 24 Mk-84 bombs', stR: 'a salvo of rockets', stHint: 'Aim at the target and press 1, 2 or 3 · N — cancel', stHintV: 'Press 1, 2 or 3, then pick the point on the map · N — cancel', stClose: 'Too close to us: must be over % m away',
+  en: { bombs3: 'bombers', bombs3M: 'bombers', stTitle: 'Who to call?', st0: 'three Tu-22s: a carpet of bombs', st1: 'one Tu-160: 12 Kh-55 cruise missiles', st2: 'one Tu-160: 2 FAB-9000 bombs', st0M: 'three B-52s: a carpet of bombs', st1M: 'one B-1B: 8 AGM-86 cruise missiles', st2M: 'one B-1B: 24 Mk-84 bombs', stR: 'a salvo of rockets', emap_bomb: 'BOMBERS: mouse — point · LMB — call · RMB / N — cancel', stWait: 'Ready in % s', stHint: 'Aim at the target and press 1, 2 or 3 · N — cancel', stHintV: 'Press 1, 2 or 3, then pick the point on the map · N — cancel', stClose: 'Too close to us: must be over % m away',
     stGo1: 'A Tu-160 with cruise missiles is inbound!', stGo2: 'A Tu-160 is bringing two FAB-9000s. Everyone get over 350 metres from the target!', stGo1M: 'A B-1B with cruise missiles is inbound!', stGo2M: 'A B-1B is inbound with 24 Mk-84s — everyone take cover!', stAway: 'Missiles away!', stDrop: 'Two FAB-9000s dropped!', stCover: 'TAKE COVER! FAB-9000' },
 };

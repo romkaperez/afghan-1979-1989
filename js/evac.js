@@ -213,7 +213,8 @@ updatePlayer = function (dt) {
       if (L || R) {
         const sc = 640 / (WORLD.play * 2.1), x = (PL.mapCur.x - 320) / sc, z = (PL.mapCur.y - 320) / sc, pick = L ? { x, z } : null;
         PL.evacMap = null;
-        if (k === 'arty') { if (pick) artyCall(pick); else SND.click(); }   // RMB: never mind
+        if (k === 'bomb') { if (pick) callBomb(V3(x, heightAt(x, z), z)); else SND.click(); }
+        else if (k === 'arty') { if (pick) artyCall(pick); else SND.click(); }   // RMB: never mind
         else if (k === 'rein') reinCall(pick); else evacCall(k === 'air', pick);
       }
       MOUSE.l = MOUSE.r = false;   // the map has the buttons, not the rifle
