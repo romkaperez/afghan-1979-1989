@@ -53,7 +53,7 @@ input[type=range]{width:300px}
 #sub{position:absolute;left:50%;bottom:17%;transform:translateX(-50%);max-width:62%;text-align:center;font-size:19px;line-height:1.35;color:#ece4cc;background:rgba(10,10,8,0.5);padding:6px 14px;border-radius:4px;opacity:0;transition:opacity .3s;z-index:2}#sub.shout{font-size:30px;font-weight:700;color:#ffd36a;background:none;text-shadow:0 2px 6px #000;letter-spacing:1px}#cine{display:none;position:absolute;inset:0}#cine:before,#cine:after{content:"";position:absolute;left:0;right:0;height:11vh;background:#000}#cine:before{top:0}#cine:after{bottom:0}#cineTxt{position:absolute;left:0;right:0;bottom:3.5vh;text-align:center;font-size:20px;letter-spacing:3px;color:#e3c27a;z-index:1}
 #prompt{position:absolute;left:50%;top:57%;transform:translateX(-50%);font-size:16px;color:#f2d48a}
 #radio{position:absolute;left:24px;top:24px;max-width:460px;font-size:15px;background:rgba(20,17,12,.5);padding:8px 12px;border-left:3px solid #7fb2e0;transition:opacity .5s;opacity:0}
-#fpv{display:none;position:absolute;inset:0;pointer-events:none;border:2px solid rgba(220,240,220,.35);box-shadow:inset 0 0 140px rgba(0,0,0,.7)}#fpv .x{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border:1px solid rgba(230,255,230,.8);border-radius:50%}#fpv .x:before,#fpv .x:after{content:'';position:absolute;background:rgba(230,255,230,.8)}#fpv .x:before{left:-30px;right:-30px;top:34px;height:1px}#fpv .x:after{top:-30px;bottom:-30px;left:34px;width:1px}#fpvT{position:absolute;left:30px;top:76px;font:15px monospace;color:#dfe;text-shadow:0 0 4px #000}
+#fpv{display:none;position:absolute;inset:0;pointer-events:none;border:2px solid rgba(220,240,220,.35);box-shadow:inset 0 0 140px rgba(0,0,0,.7)}#fpv .x{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;border:1px solid rgba(230,255,230,.8);border-radius:50%}#fpv .x:before,#fpv .x:after{content:'';position:absolute;background:rgba(230,255,230,.8)}#fpv .x:before{left:-30px;right:-30px;top:34px;height:1px}#fpv .x:after{top:-30px;bottom:-30px;left:34px;width:1px}#fpvT{position:absolute;left:30px;top:96px;font:15px monospace;color:#dfe;text-shadow:0 0 4px #000}
 #hud.fpv #prompt,#hud.fpv #map,#hud.fpv #cross,#hud.fpv #marker,#hud.fpv #compass,#hud.fpv #obj{visibility:hidden}
 #warn{position:absolute;left:50%;top:28%;transform:translateX(-50%);font-size:28px;font-weight:700;color:#ff5a3c;letter-spacing:2px;opacity:0}
 #feed{position:absolute;right:24px;top:150px;text-align:right;font-size:14px;color:#f0c9a0}
@@ -116,7 +116,7 @@ input[type=range]{width:300px}
   <button id="bSet" data-t="settings"></button>
   <button id="bQuit" data-t="quitGame" style="display:none"></button>
   <div class="credits" data-t="credits"></div>
-  <div id="ver">v1.7.21</div>
+  <div id="ver">v1.7.22</div>
 </div>
 <div class="screen" id="mMis"><h2 id="mSide"></h2><div id="mList"></div><button class="back" data-t="back"></button></div>
 <div class="screen" id="mBrief"><h2 id="bName"></h2><div id="bText"></div><div id="bHelp"></div>
@@ -153,31 +153,32 @@ input[type=range]{width:300px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
-<script src="js/tex.js?v=lite1229"></script>
-<script src="js/lang_en.js?v=lite1229"></script>
-<script src="js/core.js?v=lite1229"></script>
-<script src="js/terrain.js?v=lite1229"></script>
-<script src="js/models.js?v=lite1229"></script>
-<script src="js/fx.js?v=lite1229"></script>
-<script src="js/gfx.js?v=lite1229"></script>
-<script src="js/atmo.js?v=lite1229"></script>
-<script src="js/voice.js?v=lite1229"></script>
-<script src="js/radio.js?v=lite1229"></script>
-<script src="js/combat.js?v=lite1229"></script>
-<script src="js/units.js?v=lite1229"></script>
-<script src="js/player.js?v=lite1229"></script>
-<script src="js/missions.js?v=lite1229"></script>
-<script src="js/war.js?v=lite1229"></script>
-<script src="js/dig.js?v=lite1229"></script>
-<script src="js/evac.js?v=lite1229"></script>
-<script src="js/kit.js?v=lite1229"></script>
-<script src="js/arty.js?v=lite1229"></script>
-<script src="js/sam.js?v=lite1229"></script>
-<script src="js/bombers.js?v=lite1229"></script>
-<script src="js/aero.js?v=lite1229"></script>
-<script src="js/marks.js?v=lite1229"></script>
-<script src="js/lights.js?v=lite1229"></script>
-<script src="js/strike.js?v=lite1229"></script>
-<script src="js/main.js?v=lite1229"></script>
-<script src="js/mp.js?v=lite1229"></script>
+<script src="js/tex.js?v=lite1230"></script>
+<script src="js/lang_en.js?v=lite1230"></script>
+<script src="js/core.js?v=lite1230"></script>
+<script src="js/terrain.js?v=lite1230"></script>
+<script src="js/models.js?v=lite1230"></script>
+<script src="js/fx.js?v=lite1230"></script>
+<script src="js/gfx.js?v=lite1230"></script>
+<script src="js/atmo.js?v=lite1230"></script>
+<script src="js/voice.js?v=lite1230"></script>
+<script src="js/radio.js?v=lite1230"></script>
+<script src="js/combat.js?v=lite1230"></script>
+<script src="js/units.js?v=lite1230"></script>
+<script src="js/player.js?v=lite1230"></script>
+<script src="js/missions.js?v=lite1230"></script>
+<script src="js/war.js?v=lite1230"></script>
+<script src="js/dig.js?v=lite1230"></script>
+<script src="js/evac.js?v=lite1230"></script>
+<script src="js/kit.js?v=lite1230"></script>
+<script src="js/arty.js?v=lite1230"></script>
+<script src="js/sam.js?v=lite1230"></script>
+<script src="js/bombers.js?v=lite1230"></script>
+<script src="js/aero.js?v=lite1230"></script>
+<script src="js/marks.js?v=lite1230"></script>
+<script src="js/lights.js?v=lite1230"></script>
+<script src="js/strike.js?v=lite1230"></script>
+<script src="js/atgm.js?v=lite1230"></script>
+<script src="js/main.js?v=lite1230"></script>
+<script src="js/mp.js?v=lite1230"></script>
 </body></html>

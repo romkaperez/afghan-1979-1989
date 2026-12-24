@@ -613,7 +613,7 @@ function updateOnFoot(dt, seat = null) {
   if (VIEW.swim) { VIEW.swim.visible = swimming; if (swimming) poseSwimArms(swP, moving); }
   const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : PL.w === 'shovel' ? VIEW.shovel : PL.w === 'lamp' ? VIEW.lamp : VIEW.wire);
   const aimP = PL.w === 'pri' ? [0, -0.083, -0.3] : PL.w === 'rpg' ? [0, -0.06, -0.15] : PL.w === 'stinger' ? [-0.05, -0.08, -0.1] : [0.2, -0.25, -0.5];
-  const hipP = PL.w === 'pri' ? [0.17, -0.2, -0.42] : PL.w === 'rpg' ? [0.2, -0.17, -0.2] : PL.w === 'stinger' ? [0.2, -0.18, -0.15] : [0.25, -0.3, -0.5];
+  const hipP = PL.w === 'pri' ? [0.17, -0.2, -0.42] : PL.w === 'rpg' ? [0.2, -0.17, -0.2] : PL.w === 'stinger' ? [0.2, -0.18, -0.15] : PL.w === 'atgm' ? [0.23, -0.2, -0.38] : [0.25, -0.3, -0.5];
   const P0 = PL.zoom ? aimP : hipP, low = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint ? 1 : 0;
   g.position.set(lerp(g.position.x, P0[0] + bobX * 0.6, Math.min(1, dt * 14)), lerp(g.position.y, P0[1] + bobY * 0.6 - low * 0.18, Math.min(1, dt * 14)), lerp(g.position.z, P0[2] + PL.recoil * 0.05, Math.min(1, dt * 20)));
   g.rotation.set(lerp(g.rotation.x, low * -0.6 + PL.recoil * 0.05, Math.min(1, dt * 10)), lerp(g.rotation.y, sprint ? 0.6 : 0, Math.min(1, dt * 8)), 0);
