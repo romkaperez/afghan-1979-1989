@@ -47,7 +47,7 @@ const STR = {
   },
 };
 STR.en = STR_EN; STR_EN.lmb = 'LMB';
-for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], BOMBER_STR[l]);   // js/arty.js
+for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], BOMBER_STR[l], AERO_STR[l]);   // js/arty.js
 const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 
 // ======================= SETTINGS =======================
@@ -92,7 +92,7 @@ const HUD = {
     let w = '';
     if (V) {
       w = `<b>${tr('veh_' + V.type)}</b> <span class="bar"><i style="width:${(V.hp / V.maxHp * 100).toFixed(0)}%"></i></span>`;
-      if (isAir(V)) w += `<br>${tr('alt')} ${Math.max(0, V.pos.y - heightAt(V.pos.x, V.pos.z)).toFixed(0)} ${tr('u_m')} · ${tr('spd')} ${(V.speed * 3.6).toFixed(0)} ${tr('u_kmh')}${V.cls === 'plane' ? ' · M ' + (V.speed / SOUND_V).toFixed(2) : ''}${V.m.wings ? ' · ' + tr('wingL') + ' ' + Math.round(20 + (V.sweep || 0) * 48) + '°' + (PL.wingMode ? '' : ' (' + tr('wingAuto') + ')') : ''}<br>${tr('rockets')} ${V.ammoR}${V.S.bombs || V.ammoB ? ' · ' + tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') + ' ' + V.ammoB : ''}${V.ammoA ? ' · Q ' + tr('aam') + ' ' + V.ammoA : ''}${V.ammoG ? ' · T ' + tr('ammoG') + ' ' + V.ammoG : ''}${V.ammoC ? ' · G ' + tr('cm') + ' ' + V.ammoC : ''} · ${tr('flares')} ${PL.flares}<br>${tr('sel')}: <b>${PL.sel === 'rocket' ? tr('rockets') : PL.sel === 'bomb' ? tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') : PL.sel === 'agm' ? tr('ammoG') : PL.sel === 'cm' ? tr('cm') : tr('aam')}</b>${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
+      if (isAir(V)) w += `<br>${tr('alt')} ${Math.max(0, V.pos.y - heightAt(V.pos.x, V.pos.z)).toFixed(0)} ${tr('u_m')} · ${tr('spd')} ${(V.speed * 3.6).toFixed(0)} ${tr('u_kmh')}${V.cls === 'plane' ? ' · M ' + (V.speed / SOUND_V).toFixed(2) + gearHud(V) : ''}${V.m.wings ? ' · ' + tr('wingL') + ' ' + Math.round(20 + (V.sweep || 0) * 48) + '°' + (PL.wingMode ? '' : ' (' + tr('wingAuto') + ')') : ''}<br>${tr('rockets')} ${V.ammoR}${V.S.bombs || V.ammoB ? ' · ' + tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') + ' ' + V.ammoB : ''}${V.ammoA ? ' · Q ' + tr('aam') + ' ' + V.ammoA : ''}${V.ammoG ? ' · T ' + tr('ammoG') + ' ' + V.ammoG : ''}${V.ammoC ? ' · G ' + tr('cm') + ' ' + V.ammoC : ''} · ${tr('flares')} ${PL.flares}<br>${tr('sel')}: <b>${PL.sel === 'rocket' ? tr('rockets') : PL.sel === 'bomb' ? tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') : PL.sel === 'agm' ? tr('ammoG') : PL.sel === 'cm' ? tr('cm') : tr('aam')}</b>${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
       else w += `<br>${tr('spd')} ${(Math.abs(V.speed) * 3.6).toFixed(0)} ${tr('u_kmh')}${V.reload > 0 ? ' · ' + tr('reloading') : ''}${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}${V.S.arty && PL.artyInfo ? '<br>' + tr('artyDist') + ' ' + PL.artyInfo.dist.toFixed(0) + ' ' + tr('u_m') + (PL.artyInfo.ok ? '' : ' (' + tr('artyMax') + ' ' + V.S.arty.range + ')') + ' · ' + (V.salvo > 0 ? tr('artyFiring') : V.reload > 0 ? tr('reloading') + ' ' + Math.ceil(V.reload) + ' ' + tr('u_s') : tr('artyReady')) : ''}`;
     } else {
       const W = PL.weapons[PL.w];
@@ -127,12 +127,12 @@ const HUD = {
       else if (!V && B.alive) { const n = nearestUse(), fl = !n || n.kind !== 'veh' ? nearLift() : null;
         if (fl && canLift(fl)) p = tr('veh_' + fl.type) + ': ' + ((fl.S.seats || 0) > 0 ? 'F — ' + tr('rideIn') + (fl.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : 'F / T — ' + tr('rideTop'));
         else if (n) p =n.kind === 'veh' ? 'E — ' + tr('enter') + tr('veh_' + n.u.type) + (n.u.kit ? ' · F — ' + tr('kitFold') : '') + (canLift(n.u) ? (canRideIn(n.u) ? ' · F — ' + tr('rideIn') : '') + (n.u.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : '') : n.kind === 'trap' ? 'E ' + tr('hold') + ' — ' + tr('clear') : 'E ' + tr('hold') + ' — ' + (n.label || ''); }
-      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? 'cPlane' : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : 'cTank') + (V.S.fiber ? ' · G ' + tr('fiberKey') : '') + (isAir(V) ? ' · J ' + tr('ejKey') : '') + tr('callKeys') + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
+      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? (V.onGear ? 'cRoll' : 'cPlane') : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : 'cTank') + (V.S.fiber ? ' · G ' + tr('fiberKey') : '') + (isAir(V) && !V.onGear ? ' · J ' + tr('ejKey') : '') + (V.cls === 'plane' && !V.onGear ? ' · L ' + tr('gearKey') : '') + tr('callKeys') + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
       $('prompt').textContent = p;
       updateObjectives();
     }
     if (PL.useT > 0 && PL.useWhat) { $('prog').style.display = 'block'; const T = PL.useWhat.kind === 'trap' ? 2.5 : PL.useWhat.time || 2; $('progBar').style.width = (100 * (1 - PL.useT / T)) + '%'; } else $('prog').style.display = 'none';
-    drawCompass(); drawMap(); drawMarker(); markWorld(); vehMarks();
+    drawCompass(); drawMap(); drawMarker(); aeroMark(); markWorld(); vehMarks();
   },
 };
 const _sv = V3();
@@ -174,6 +174,7 @@ function drawMap() {
   for (let z = P.z - span; z < P.z + span; z += 20) { const px = (riverX(z) - P.x) * scale, pz = (z - P.z) * scale; z === P.z - span ? x.moveTo(px, pz) : x.lineTo(px, pz); } x.stroke();
   // places, and the capture points in the colour of their owner
   for (const q of Object.values(PLACES)) { x.strokeStyle = 'rgba(220,210,180,0.3)'; x.beginPath(); x.arc((q.x - P.x) * scale, (q.z - P.z) * scale, Math.max(3, q.r * scale), 0, 7); x.stroke(); }
+  aeroDrawMap(x, P, scale);   // js/aero.js
   if (MISSION) for (const p of MISSION.pts) {
     const px = (p.x - P.x) * scale, pz = (p.z - P.z) * scale; x.fillStyle = p.owner === PL.side ? 'rgba(127,178,224,0.45)' : p.owner ? 'rgba(224,90,69,0.45)' : 'rgba(230,225,205,0.3)';
     x.beginPath(); x.arc(px, pz, Math.max(big ? 12 : 6, p.r * scale), 0, 7); x.fill(); x.save(); x.translate(px, pz); x.rotate(-h); x.fillStyle = '#fff'; x.font = 'bold ' + (big ? 16 : 11) + 'px sans-serif'; x.textAlign = 'center'; x.fillText(p.name, 0, 4); x.restore();
@@ -319,6 +320,8 @@ function renderLoadout() {
   if (!seats || L.role !== 'ride') L.role = seats ? L.role || 'drive' : 'drive';
   if (seats) for (const r of ['drive', 'ride']) optBtn(rb, tr(r === 'drive' ? 'roleDrive' : 'roleRide'), L.role === r, () => { L.role = r; renderLoadout(); });
   const ride = L.role === 'ride';
+  const jet = VSPEC[L.veh] && VSPEC[L.veh].cls === 'plane' && !ride, fb = $('lStart'); fb.innerHTML = ''; $('lStartL').style.display = jet ? 'block' : 'none';
+  if (jet) for (const r of ['field', 'air']) optBtn(fb, tr(r === 'field' ? 'stField' : 'stAir'), (L.start || 'field') === r, () => { L.start = r; renderLoadout(); });
   const ab = $('lArm'); ab.innerHTML = ''; $('lArmL').style.display = ARMS[L.veh] && !ride ? 'block' : 'none';
   L.arm = L.arm || {};
   if (ARMS[L.veh] && !ride) { if (!ARMS[L.veh].find(x => x.id === L.arm[L.veh])) L.arm[L.veh] = ARMS[L.veh][0].id; for (const A of ARMS[L.veh]) optBtn(ab, Lx(A.name), A.id === L.arm[L.veh], () => { L.arm[L.veh] = A.id; renderLoadout(); }); }

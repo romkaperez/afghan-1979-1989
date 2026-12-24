@@ -140,8 +140,8 @@ function playerKey(code) {
     if (code === 'KeyF' && isAir(PL.veh) && PL.flares > 0 && PL.flareCd <= 0) { PL.flares--; PL.flareCd = 2; PL.veh.flareT = 3; SND.whoosh(PL.veh.pos); }
     const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
     if (k >= 0 && isAir(PL.veh) && airHas(PL.veh, AIRW[k])) { PL.sel = AIRW[k]; SND.click(); }
-    if (code === 'KeyX') { const alt = PL.veh.pos.y - heightAt(PL.veh.pos.x, PL.veh.pos.z);
-      if (isAir(PL.veh) && (PL.veh.S.transport || alt > 30) && PL.veh.cargo > 0) { if (alt < 60) HUD.msg(tr('tooLowJump')); else { const inLZ = LZ.inside; paraTroops(PL.veh); HUD.msg(tr('paraOut')); RADIO.shout('Пошёл! Прыгай, прыгай!'); if (inLZ) HUD.radio(tr('lzDone')); } }
+    if (code === 'KeyX') { const alt = PL.veh.onGear ? 0 : PL.veh.pos.y - heightAt(PL.veh.pos.x, PL.veh.pos.z);
+      if (isAir(PL.veh) && !PL.veh.onGear && (PL.veh.S.transport || alt > 30) && PL.veh.cargo > 0) { if (alt < 60) HUD.msg(tr('tooLowJump')); else { const inLZ = LZ.inside; paraTroops(PL.veh); HUD.msg(tr('paraOut')); RADIO.shout('Пошёл! Прыгай, прыгай!'); if (inLZ) HUD.radio(tr('lzDone')); } }
       else if (isAir(PL.veh) && alt > 4) HUD.msg(tr('tooHigh')); else { const inLZ = LZ.inside, n = unloadTroops(PL.veh); if (n) RADIO.shout('Десант, на выход! Пошли, пошли!'); if (n && inLZ) HUD.radio(tr('lzDone')); HUD.msg(n ? tr('troopsOut') : tr('noTroops')); } }
     return;
   }
@@ -198,7 +198,7 @@ function callBomb(mp) {
 function nearestUse() {
   const p = PL.body.pos; let best = null, bd = 1e9;
   for (const u of UNITS) {
-    if (u.kind !== 'veh' || !u.alive || isAir(u) && u.cls === 'plane' || u.type === 'depot' || u.mirror || u.remote) continue;
+    if (u.kind !== 'veh' || !u.alive || u.cls === 'plane' && !u.onGear || u.type === 'depot' || u.mirror || u.remote) continue;
     if (u.side !== PL.side && u.crew) continue;
     const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
     if (d < 2.5 && d < bd && Math.abs(u.pos.y + u.m.cy - p.y) < 6) { bd = d; best = { kind: 'veh', u }; }
@@ -222,7 +222,7 @@ function enterVeh(u) {
 }
 function exitVeh() {
   const u = PL.veh; if (!u) return;
-  if (isAir(u) && u.pos.y - heightAt(u.pos.x, u.pos.z) > 4) { if (u.cls === 'plane' && u.alive) climbOut(); else HUD.msg(tr('tooHigh')); return; }
+  if (isAir(u) && aloft(u)) { if (u.cls === 'plane' && u.alive) climbOut(); else HUD.msg(tr('tooHigh')); return; }
   if (u.m.cock) u.m.cock.visible = false; if (u.m.ws) u.m.ws.visible = true;
   u.player = false; if (u.cls !== 'static') u.crew = false;
   PL.veh = null; PL.body.inVeh = null; VIEW.root.visible = true; PL.fiber = null; $('fpv').style.display = 'none'; $('hud').classList.remove('fpv'); POST.mat.uniforms.mono.value = 0;
@@ -235,7 +235,7 @@ function exitVeh() {
 // the ejection seat: the pilot is shot up out of the cockpit, the canopy opens, the abandoned aircraft goes down
 function eject() {
   const u = PL.veh; if (!u || !isAir(u) || !u.alive) return;
-  if (u.pos.y - heightAt(u.pos.x, u.pos.z) < 4) { exitVeh(); return; }
+  if (!aloft(u)) { exitVeh(); return; }
   u.player = false; u.crew = false;
   PL.veh = null; PL.body.inVeh = null; VIEW.root.visible = true; PL.fiber = null; $('fpv').style.display = 'none'; $('hud').classList.remove('fpv'); POST.mat.uniforms.mono.value = 0;
   const up = V3(0, 1, 0).applyEuler(u.root.rotation);
@@ -795,13 +795,13 @@ function flyPlane(u, dt) {
   else if (PL.fl) { PL.camYaw = PL.fl.y; PL.camPitch = PL.fl.p; PL.fl = null; }
   const aimY = PL.fl ? PL.fl.y : PL.camYaw, aimP = PL.fl ? PL.fl.p : PL.camPitch;
   const heavy = !!u.S.high || !!u.S.transport, wep = KEY.ShiftLeft || KEY.ShiftRight;
-  u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, 0.25, 1);
+  u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, u.gear > 0.5 ? 0 : 0.25, 1);
   u.heat = wep ? 1.4 : u.thr ** 1.5;   // how bright the engine is to a heat seeker (flares)
   const swK = u.m.wings ? u.sweep || 0 : -1;
   // the real top speed of the type (S.vmax) on full throttle and afterburner; without the afterburner a jet fighter
   // gets about 55% of it, a subsonic aircraft 90%; with the wings spread a swing-wing jet cannot reach it
   const pf = u.pf || { bank: 0, lift: 1, power: 1, pitch: 1 };   // damage by part (combat.js)
-  const top = pf.power * (swK < 0 ? 1 : lerp(0.8, 1, swK)) * (u.S.vmax || u.S.maxV) * (0.32 + 0.68 * u.thr) * (wep ? 1 : u.S.mach ? 0.55 : 0.9);
+  const top = pf.power * (swK < 0 ? 1 : lerp(0.8, 1, swK)) * (u.S.vmax || u.S.maxV) * (0.32 + 0.68 * u.thr) * (wep ? 1 : u.S.mach ? 0.55 : 0.9) * (1 - 0.45 * (u.gear || 0));   // the gear and the flaps hold it back
   // the engine pulls towards the top speed of this throttle (a jet on afterburner harder), and gravity takes speed
   // in a climb and gives it back in a dive: a long steep climb bleeds the speed away
   if (!(u.speed > 0)) u.speed = 150;
@@ -809,8 +809,8 @@ function flyPlane(u, dt) {
   u.speed = Math.max(0, u.speed + (acc - 9.8 * Math.sin(u.pitch)) * dt);
   // the stall: below the stall speed the wing stops carrying the aircraft. It sinks, the controls go soft, the nose
   // drops and a wing goes down. Out of it: nose down and throttle, gain speed, then pull out
-  const stallV = (u.S.stall || u.S.maxV * 0.27) * pf.lift, lift = clamp((u.speed / stallV) ** 2, 0, 1);
-  if (!u.stalled && u.speed < stallV) { u.stalled = true; u.spinDir = Math.random() < 0.5 ? -1 : 1; HUD.warn(tr('stall')); }
+  const stallV = (u.S.stall || u.S.maxV * 0.27) * pf.lift * (1 - 0.22 * (u.gear || 0)), lift = clamp((u.speed / stallV) ** 2, 0, 1);
+  if (!u.stalled && u.speed < stallV && !(u.gear > 0.95 && u.pos.y - groundY(u.pos.x, u.pos.z) < u.gd.H + 10)) { u.stalled = true; u.spinDir = Math.random() < 0.5 ? -1 : 1; HUD.warn(tr('stall')); }
   if (u.stalled && u.speed > stallV * 1.2 && u.pitch < 0.15) u.stalled = false;
   if (lift < 1) u.sink = Math.min(70, (u.sink || 0) + 9.8 * (1 - lift) * dt);
   else if (!u.stalled) u.sink = Math.max(0, (u.sink || 0) - 12 * dt);
@@ -835,15 +835,15 @@ function flyPlane(u, dt) {
   u.roll = wrapA(u.roll);
   u.yaw += pf.bank * 0.25 * dt;   // the shorter wing pulls it round: hold the opposite bank to fly straight
   u.vel.set(0, 0, -u.speed).applyEuler(new THREE.Euler(u.pitch, u.yaw, 0, 'YXZ'));
-  u.vel.y -= u.sink || 0;
+  u.vel.y -= u.sink || 0; gearFlare(u);
   u.pos.addScaledVector(u.vel, dt);
-  if (u.pos.y < heightAt(u.pos.x, u.pos.z) + 2) { kill(u, null, 'crash'); return; }
+  if (gearFly(u)) { if (u.alive) placeVeh(u, dt); return; }   // aero.js: a touchdown on the wheels, or a crash
   if (Math.abs(u.pos.x) > WORLD.play + 300 || Math.abs(u.pos.z) > WORLD.play + 300) { u.yaw = angLerp(u.yaw, Math.atan2(u.pos.x, u.pos.z), dt * 0.8); HUD.msg(tr('leaveArea')); COCKPIT.say('area'); }
   placeVeh(u, dt);
   // the ground proximity warning, only low down (under 150 m): sinking onto the ground within 5 seconds, or a slope
   // ahead within 2.5 seconds, or under 40 m and still going down
   const agl = u.pos.y - heightAt(u.pos.x, u.pos.z);
-  if (u.speed > 40 && agl < 150) {
+  if (u.speed > 40 && agl < 150 && !(u.gear > 0.5)) {
     let near = agl < 40 && u.vel.y < -1 || u.vel.y < -3 && agl / -u.vel.y < 5;
     const p = _gpw.copy(u.pos);
     for (let k = 0; k < 5 && !near; k++) { p.addScaledVector(u.vel, 0.5); near = p.y < heightAt(p.x, p.z) + 4; }

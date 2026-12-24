@@ -186,6 +186,7 @@ function rawH(x, z) {
   h += hillsAt(x, z);
   // the road is cut level into the slope
   const rd = Math.abs(x - roadX(z)); if (rd < 16) h = lerp(h, floorH(roadX(z), z) + hillsAt(roadX(z), z) + 0.6, 1 - smooth(5, 16, rd));
+  if (MAP.fields) h = aeroCap(x, z, h);   // js/aero.js: the approaches to the runways are kept clear
   // flat ground under every place
   for (const F of MAP._flat) {
     const df = Math.hypot(x - F.x, z - F.z); if (df > F.r + F.e) continue;
@@ -195,6 +196,7 @@ function rawH(x, z) {
     const A = MAP.airfield, ax = Math.abs(x - A.x - 50) - 150, az = Math.abs(z - A.z) - A.len / 2 - 60, e = Math.max(ax, az);
     if (e < 120) h = lerp(h, A.h, 1 - smooth(0, 120, e));
   }
+  if (MAP.fields) h = aeroLevel(x, z, h);
   return h;
 }
 // the height grid: everything that stands on the ground asks heightAt(), which matches the drawn triangles
@@ -638,6 +640,7 @@ function buildMap(id) {
   for (const s of ['sov', 'muj']) { const b = def.bases[s], x = roadX(b.z) + (s === 'sov' ? -1 : 1) * 85; bases[s] = { x, z: b.z }; flat.push({ x, z: b.z, r: 44, e: 35, rough: 0.4 }); }
   MAP.airfield = null;
   if (def.airfield) { const A = Object.assign({}, def.airfield); A.h = floorH(A.x, A.z) + 1; MAP.airfield = A; }
+  aeroSetup(def, bases, flat);
   // heights of flat places are taken from the shape without them
   MAP._flat = [];
   for (const F of flat) F.h = F.onHill ? rawH(F.x, F.z) : floorH(F.x, F.z) + hillsAt(F.x, F.z) + 1.5 + (F.raise || 0);
@@ -685,6 +688,7 @@ function buildMap(id) {
   for (const R of def.ruins || []) buildRuins(R);
   for (const F of def.forts || []) buildFort(F);
   if (MAP.airfield) buildAirfield(MAP.airfield);
+  for (const F of MAP.fields) buildField(F);
   for (const Q of def.quarters || []) { const P = PLACES[Q.id]; for (let i = 0; i < 10; i++) P.spots.push(V3(P.x + (srand() - 0.5) * Q.r * 1.6, 0, P.z + (srand() - 0.5) * Q.r * 1.6)); }
   MAP.bases = {};
   { const b = bases.sov; buildPost({ id: 'base_sov', x: b.x, z: b.z, r: 36 }, true); MAP.bases.sov = PLACES.base_sov; }
@@ -697,7 +701,7 @@ function buildMap(id) {
   if (def.orchards) {
     for (let k = 0; k < 90 * def.orchards * LEN; k++) {
       const z = (srand() - 0.5) * (big ? ZS : 3000), x = riverX(z) + (srand() - 0.5) * MAP.width(z) * 0.9;
-      if (Math.abs(x - roadX(z)) < 25 || Math.abs(x - riverX(z)) < 20) continue;
+      if (Math.abs(x - roadX(z)) < 25 || Math.abs(x - riverX(z)) < 20 || inField(x + 28, z + 28, 45)) continue;
       const rows = 3 + Math.floor(srand() * 5), cols = 4 + Math.floor(srand() * 6);
       for (let a = 0; a < rows; a++) for (let b = 0; b < cols; b++) TREES.push([x + a * 7, z + b * 7, 1]);
       if (srand() < 0.6) duval(x - 4, z - 4, x + rows * 7, z - 4, -1, 1.6);
@@ -744,7 +748,7 @@ function buildMap(id) {
         VEGM.push({ hi: im, lo: low, s: g.boundingSphere, drop: lo === null });
       }
     };
-    const ok = t => !bldNear(t[0], t[1]).some(b => t[0] > b.x0 - 1 && t[0] < b.x1 + 1 && t[1] > b.z0 - 1 && t[1] < b.z1 + 1 && b.kind !== 'wall') && Math.abs(t[0] - roadX(t[1])) > 6;
+    const ok = t => !inField(t[0], t[1]) && !bldNear(t[0], t[1]).some(b => t[0] > b.x0 - 1 && t[0] < b.x1 + 1 && t[1] > b.z0 - 1 && t[1] < b.z1 + 1 && b.kind !== 'wall') && Math.abs(t[0] - roadX(t[1])) > 6;
     const trees = TREES.filter(ok), pops = trees.filter(t => t[2] === 0), fruit = trees.filter(t => t[2] === 1);
     const blob = (r, det) => { const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (Math.sin(p.getX(i) * 3.1 + p.getY(i) * 2.3) * 0.5 + Math.random() * 0.5) * 0.25; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
     const tg = new THREE.CylinderGeometry(0.12, 0.22, 1, 6); tg.translate(0, 0.5, 0);
@@ -757,7 +761,8 @@ function buildMap(id) {
     _seed = def.seed * 13 + 5; const bushes = [], rocks = [], big = [], pines = [], lushB = def.biome === 'green' || def.look === 'trench';
     // a random spot: anywhere on a small map; on the big one in the valley and up its sides, where the fighting is
     // (on the big map: half in the valley, half anywhere in the open country)
-    const spot = () => { const a = srand(), b = srand(); if (!def.big) return [(a - 0.5) * 3700, (b - 0.5) * 3700]; const z = (b - 0.5) * ZS; return srand() < 0.5 ? [riverX(z) + (a - 0.5) * MAP.width(z) * 2.6, z] : [(a - 0.5) * ZS, z]; };
+    const spot0 = () => { const a = srand(), b = srand(); if (!def.big) return [(a - 0.5) * 3700, (b - 0.5) * 3700]; const z = (b - 0.5) * ZS; return srand() < 0.5 ? [riverX(z) + (a - 0.5) * MAP.width(z) * 2.6, z] : [(a - 0.5) * ZS, z]; };
+    const spot = () => { let q = spot0(); for (let i = 0; i < 5 && inField(q[0], q[1]); i++) q = spot0(); return q; };   // nothing grows on the runways
     const PL_ = Object.values(PLACES);
     for (let i = 0; i < (def.pines ? 9000 * def.pines * (def.big ? LEN * 0.6 : 1) : 0); i++) { const [x, z] = spot(), h = heightAt(x, z), sl = 1 - normalAt(x, z, _v1).y; if (h > 12 && h < 230 && sl < 0.55 && Math.abs(x - roadX(z)) > 12 && !PL_.some(P => Math.hypot(x - P.x, z - P.z) < P.r)) pines.push([x, z]); }
     const lowH = def.big ? 150 : 60;   // the big map's open country lies higher than a valley floor
@@ -782,7 +787,7 @@ function buildMap(id) {
     }
     if (def.palms) {   // date palms in the oasis
       const pl = []; _seed = def.seed * 5 + 3;
-      for (let i = 0; i < 2600 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < 14 || Math.abs(x - roadX(z)) < 8 || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
+      for (let i = 0; i < 2600 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < 14 || Math.abs(x - roadX(z)) < 8 || inField(x, z) || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
       const tk = new THREE.CylinderGeometry(0.2, 0.3, 1, 7); tk.translate(0, 0.5, 0);
       make(tk, MAT.palmT || (MAT.palmT = new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 })), pl, (t, d) => { d.scale.set(1, 7 + ((t[1] * 5.3) % 1 + 1) % 1 * 4, 1); d.rotation.set(0, 0, (((t[0] * 9.1) % 1 + 1) % 1 - 0.5) * 0.18); return 0; });
       const fr = []; for (let k = 0; k < 9; k++) { const f = new THREE.BoxGeometry(0.5, 0.06, 3.4); f.translate(0, 0, 1.7); f.rotateX(0.45); f.rotateY(k * Math.PI * 2 / 9); fr.push(f.toNonIndexed()); }

@@ -469,6 +469,7 @@ function updateAir(u, dt) {
     SMOKE.add(e.x, e.y, e.z, 0, 0.5, 0, rand(3, 6), burn ? 1.4 : 0.9, burn ? 6 : 4, burn ? 0x1d1a17 : 0x4a4640, 0x6a655c, burn ? 0.8 : 0.55, 0, 0.3, -0.1);
     if (burn && Math.random() < 0.6) FIRE.add(e.x, e.y, e.z, 0, 0, 0, rand(0.15, 0.35), 1.1, 0.4, 0xffd080, 0xd03a08, 0.9, 0, 1, 0);
   }
+  if (u.onGear) { if (u.player) placeVeh(u, dt); else aeroRest(u, dt); return; }   // standing or rolling on its wheels (aero.js)
   engineSound(u, clamp(u.speed / u.S.maxV, 0, 1));
   if (u.player) { placeVeh(u, dt); return; }
   if (u.loose) { flyLoose(u, dt); placeVeh(u, dt); return; }   // the pilot climbed out: it flies on by itself (player.js)

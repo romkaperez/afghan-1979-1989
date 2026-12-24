@@ -47,7 +47,7 @@ const ghash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ 
 function scatterGrass(px, pz) {
   const G = GRASS, m = G.mesh, c = G.cell, R = G.R; let k = 0;
   const x0 = Math.floor((px - R) / c), x1 = Math.floor((px + R) / c), z0 = Math.floor((pz - R) / c), z1 = Math.floor((pz + R) / c);
-  const A = MAP.airfield;
+  const A = MAP.airfield, nf = !inField(px, pz, R + 5);
   for (let ix = x0; ix <= x1; ix++) for (let iz = z0; iz <= z1; iz++) {
     for (let j = 0; j < 2; j++) {
       if (k >= G.max) break;
@@ -57,6 +57,7 @@ function scatterGrass(px, pz) {
       if (r3 > G.dens * smooth(0.25, 0.6, patch) * 1.4) continue;
       if (Math.abs(x - roadX(z)) < 4.5) continue;
       if (A && Math.abs(x - A.x - 50) < 30 && Math.abs(z - A.z) < A.len / 2) continue;
+      if (!nf && aeroAt(x, z, 1)) continue;
       const bl = bldNear(x, z); if (bl.length && bl.some(b => x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3)) continue;
       const h = heightAt(x, z); if (normalAt(x, z, _gn).y < 0.8) continue;
       const s = (0.55 + r3 * 0.55) * smooth(R, R * 0.72, d);
