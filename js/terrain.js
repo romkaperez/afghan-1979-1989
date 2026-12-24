@@ -26,6 +26,10 @@ const rvWinter = z => 50 * Math.sin(z / 380 + 0.4) + 18 * Math.sin(z / 140 + 2.2
 const rvForest = z => 70 * Math.sin(z / 420 + 1.1) + 25 * Math.sin(z / 150);
 const rvTrench = z => 160 * Math.sin(z / 900 + 0.3);
 const rvOasis = z => 120 * Math.sin(z / 760 + 2) + 30 * Math.sin(z / 230);
+const rvGorge = z => 55 * Math.sin(z / 290 + 0.8) + 22 * Math.sin(z / 118);
+const rvBase = z => -230 + 50 * Math.sin(z / 640);
+const rvSalang = z => 80 * Math.sin(z / 560 + 1.7) + 20 * Math.sin(z / 170);
+const rvKandahar = z => 70 * Math.sin(z / 680 + 2.4);
 const MAPS = {
   pass: {
     biome: 'mountain', seed: 11, name: { ru: 'Перевал Шайтан', uk: 'Перевал Шайтан' },
@@ -102,6 +106,37 @@ const MAPS = {
     trenches: [{ id: 't0', z: -430, dx: 0, len: 150 }, { id: 't1', z: 0, dx: 0, len: 170 }, { id: 't2', z: 430, dx: 0, len: 150 }],
     bases: { sov: { z: -1100, dx: 0 }, muj: { z: 1100, dx: 0 } },
     points: ['t0', 't1', 't2'],
+  },
+  gorge: {   // a narrow gorge with a fast river, a fort on the rock over it
+    biome: 'mountain', look: 'valley', seed: 163, name: { ru: 'Ущелье Панджшер', uk: 'Ущелина Панджшер' },
+    river: rvGorge, road: z => rvGorge(z) + 44 + 8 * Math.sin(z / 100), width: z => 215 + 55 * Math.sin(z / 260 + 1), mount: 1.45, ends: 1500, pines: 1, water: 1, orchards: 0.3,
+    hills: [{ id: 'f0', z: 190, dx: -150, r: 230, h: 42 }], forts: [{ id: 'f0', z: 190, dx: -150, r: 32 }],
+    posts: [{ id: 'p0', z: -520, dx: -75, r: 30, side: 'sov' }], ruins: [{ id: 'r0', z: -170, dx: 45, r: 26 }], villages: [{ id: 'v0', z: 560, dx: 95, r: 80 }],
+    bases: { sov: { z: -1080, dx: -50 }, muj: { z: 1080, dx: 55 } },
+    points: ['p0', 'r0', 'f0', 'v0'],
+  },
+  airbase: {   // a big air base in a green plain
+    biome: 'green', seed: 179, name: { ru: 'Авиабаза Шинданд', uk: 'Авіабаза Шинданд' },
+    river: rvBase, road: z => rvBase(z) + 150 + 20 * Math.sin(z / 300), width: () => 1000, mount: 0.75, ends: 1650, orchards: 0.7, water: 1,
+    airfield: { x: 360, z: 0, len: 1500, w: 46 },
+    posts: [{ id: 'p0', x: 360 - 130, z: -540, r: 30, side: 'none' }], villages: [{ id: 'v0', z: 90, dx: -60, r: 85 }, { id: 'v1', z: 600, dx: 40, r: 80 }],
+    bases: { sov: { z: -1150, dx: 0 }, muj: { z: 1150, dx: 0 } },
+    points: ['p0', 'tower', 'v0', 'v1'],
+  },
+  salang: {   // trench lines in the snow
+    biome: 'snow', look: 'winter', seed: 191, name: { ru: 'Окопы Саланга', uk: 'Окопи Салангу' },
+    river: rvSalang, road: z => rvSalang(z) + 100, width: () => 470, mount: 1.2, ends: 1500, pines: 1, water: 1,
+    trenches: [{ id: 't0', z: -430, dx: 0, len: 150 }, { id: 't1', z: 180, dx: 0, len: 160 }], ruins: [{ id: 'r0', z: -130, dx: -60, r: 28 }], posts: [{ id: 'p0', z: 500, dx: 70, r: 30, side: 'muj' }],
+    bases: { sov: { z: -1080, dx: 0 }, muj: { z: 1080, dx: 0 } },
+    points: ['t0', 'r0', 't1', 'p0'],
+  },
+  kandahar: {   // a desert city, fought over at night
+    biome: 'desert', look: 'oasis', seed: 211, night: 1, name: { ru: 'Ночной Кандагар', uk: 'Нічний Кандагар' },
+    river: rvKandahar, road: z => rvKandahar(z) + 75, width: () => 800, mount: 0.7, ends: 1600, palms: 1, dry: 1, orchards: 0.25,
+    villages: [{ id: 'town', z: 0, dx: 0, r: 300, dense: 1 }, { id: 'v1', z: 560, dx: 60, r: 80 }],
+    quarters: [{ id: 'q0', z: -200, dx: 110, r: 45 }, { id: 'q1', z: 30, dx: -120, r: 45 }, { id: 'q2', z: 230, dx: 90, r: 45 }],
+    bases: { sov: { z: -1000, dx: 0 }, muj: { z: 1050, dx: 0 } },
+    points: ['q0', 'q1', 'q2', 'v1'],
   },
 };
 // ---- the big war: every valley stretched to 25 x 25 km ----

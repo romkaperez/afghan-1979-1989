@@ -15,6 +15,12 @@ const ATMO = {
   trench: { sun: [0.7, 0.22, -0.3], col: 0xffc89a, int: 2.0, turb: 8, ray: 1.0, mie: 0.005, mieG: 0.75, hs: 0xc8ccd4, hg: 0x6a6050, hi: 0.8, exp: 0.58, cloud: 0.75, cc: 0xc8c4c0 },
   oasis: { sun: [-0.75, 0.1, 0.4], col: 0xff9c5a, int: 2.6, turb: 9, ray: 2.6, mie: 0.008, hs: 0xa8b4d8, hg: 0x8a5a3a, hi: 0.55, exp: 0.74, cloud: 0.4, cc: 0xffd2b0 },
 };
+Object.assign(ATMO, {
+  gorge: { sun: [0.45, 0.38, -0.5], col: 0xffe9cc, int: 3.0, turb: 6, ray: 2.0, hs: 0xbcd4ea, hg: 0x6a6448, hi: 0.6, exp: 0.63, cloud: 0.5 },
+  airbase: { sun: [-0.6, 0.45, -0.4], col: 0xfff2dc, int: 3.1, turb: 5, ray: 1.5, hs: 0xc0d6ec, hg: 0x6e7048, hi: 0.58, exp: 0.61, cloud: 0.3 },
+  salang: { sun: [0.4, 0.45, 0.45], col: 0xe2e8f2, int: 1.6, turb: 11, ray: 0.7, mie: 0.015, mieG: 0.7, hs: 0xd4deea, hg: 0xaeb4be, hi: 0.85, exp: 0.57, cloud: 0.85, cc: 0xc0c6d0, snow: 1 },
+  kandahar: { sun: [-0.4, 0.55, 0.3], col: 0xfff0d8, int: 3.2, turb: 5, ray: 1.1, hi: 0.52, exp: 0.58, cloud: 0.15 },
+});
 const AT = { cur: null, pm: null, env: null, clouds: null, snow: null, water: null, wn: null, t: 0, wz: 1950 };
 
 // the sky light for metal and paint, rebuilt whenever the sky changes

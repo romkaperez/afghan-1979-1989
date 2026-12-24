@@ -53,6 +53,25 @@ const STR_EN = {
   title: "AFGHAN", mode: "Mode", mArc: "arcade", mReal: "realistic (first person only, no kill messages)", u_kmh: "km/h", u_m: "m", u_s: "s", u_km: "km", out: "get out", readyM: "ready", callKeys: " · N/B — bombers/air strike on the map", manpads: "MANPADS"
 };
 const EN = {
+  // the maps of v1.7.23
+  "Ущелье Панджшер": "Panjshir Gorge",
+  "Авиабаза Шинданд": "Shindand Air Base",
+  "Окопы Саланга": "Salang Trenches",
+  "Ночной Кандагар": "Kandahar by Night",
+  "В глубь Панджшера": "Deep into Panjshir",
+  "Львы Панджшера": "Lions of Panjshir",
+  "Оборона авиабазы Шинданд": "Defence of Shindand Air Base",
+  "Штурм авиабазы Шинданд": "Assault on Shindand Air Base",
+  "Снег и траншеи": "Snow and Trenches",
+  "Ночь над Кандагаром": "Night over Kandahar",
+  "Узкое ущелье, быстрая река и одна дорога вдоль неё. На скале над дорогой стоит крепость: оттуда простреливается всё. Возьмите развалины, потом крепость, и только тогда ведите броню к кишлаку.": "A narrow gorge, a fast river and a single road beside it. A fort stands on the rock above the road and covers everything. Take the ruins, then the fort, and only then lead the armour to the village.",
+  "Шурави снова идут в ущелье по единственной дороге. Крепость и кишлак наши. Бейте колонну сверху, жгите первую и последнюю машину, не отдавайте скалу.": "The Shuravi are coming up the gorge again by its only road. The fort and the village are ours. Hit the column from above, burn the first and the last vehicle, do not give up the rock.",
+  "Большая авиабаза посреди зелёной равнины. Вышка и северный пост наши, но противник собрал танки в южном кишлаке. Удержите полосу и отбросьте его на юг.": "A big air base in the middle of a green plain. The tower and the northern outpost are ours, but the enemy has gathered tanks in the southern village. Hold the runway and throw him back south.",
+  "С этой полосы взлетают их штурмовики. Займите кишлак у реки, прорвитесь к вышке и заставьте базу замолчать. Танки M60 пойдут первыми, «Фантомы» прикроют.": "Their attack aircraft take off from this runway. Take the village by the river, break through to the tower and silence the base. The M60 tanks go first, the Phantoms cover them.",
+  "Снег засыпал перевал, обе стороны закопались в землю. Между линиями стоят развалины старого поста. Возьмите их, потом траншеи противника. На белом снегу видно каждого: надевайте зимний камуфляж.": "Snow has buried the pass and both sides have dug in. The ruins of an old outpost stand between the lines. Take them, then the enemy trenches. Everyone shows on white snow: wear winter camouflage.",
+  "Шурави окопались на севере и ждут погоды. Не ждите вы: займите развалины и выбейте их из траншеи, пока вертолёты не летают.": "The Shuravi have dug in to the north and are waiting for the weather. Do not wait: take the ruins and throw them out of their trench while the helicopters are grounded.",
+  "Ночной бой в большом городе. Луна светит слабо, враг видит хуже, но и вы тоже. Идите дворами, берите квартал за кварталом. Фонарь и фары выдают вас издалека.": "A night battle in a big city. The moon is weak, the enemy sees worse, but so do you. Move through the yards and take it block by block. A lamp or headlights give you away from afar.",
+  "Ночь — наше время. Шурави войдут в город с севера и заблудятся в переулках. Подпускайте ближе, бейте в упор и меняйте двор после каждого выстрела.": "The night is ours. The Shuravi will enter the city from the north and get lost in the alleys. Let them come close, fire point-blank and change yards after every shot.",
   // maps
   "Перевал Шайтан": "Shaitan Pass", "«Зелёнка» Баграма": "Bagram «Greenzone»", "Аэродром Регистан": "Registan Airfield", "Высокогорье Сафедкох": "Safed Koh Highlands", "Город Калабад": "Kalabad Town",
   "Долина Ширин-Дара": "Shirin-Dara Valley", "Зимний перевал Кафир-Кала": "Kafir-Kala Winter Pass", "Оазис Чахар-Бург": "Chahar-Burg Oasis", "Леса Даре-Нур": "Dara-i-Nur Forests", "Рубеж Сурх-Тепа": "Surkh-Tepa Line",
