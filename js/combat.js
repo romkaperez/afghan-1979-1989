@@ -691,7 +691,7 @@ function updateProjectiles(dt) {
       // the cruise missile hugs the ground 45 m up, looking ahead for hills, and dives in the last 350 m
       const T = p.aim, dx = T.x - p.pos.x, dz = T.z - p.pos.z, d = Math.hypot(dx, dz);
       if (d > 350) {
-        const gh = Math.max(heightAt(p.pos.x, p.pos.z), heightAt(p.pos.x + p.vel.x * 2, p.pos.z + p.vel.z * 2), heightAt(p.pos.x + p.vel.x * 4, p.pos.z + p.vel.z * 4));
+        let gh = heightAt(p.pos.x, p.pos.z); for (let s = 0.4; s < 4.9; s += 0.4) if (s * 240 < d) gh = Math.max(gh, heightAt(p.pos.x + p.vel.x * s, p.pos.z + p.vel.z * s));
         _v1.set(dx / d, clamp((gh + 45 - p.pos.y) / 60, -0.5, 0.6), dz / d).normalize();
       } else _v1.set(dx, T.y - p.pos.y, dz).normalize();
       p.vel.lerp(_v1.multiplyScalar(S.v), Math.min(1, dt * (d > 350 ? 1.2 : 3)));

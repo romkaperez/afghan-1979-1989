@@ -498,7 +498,8 @@ function updateAir(u, dt) {
   } else if (A.dz) transportPlane(u, dt, ground);
   else if (u.S.high) {   // a bomber: level flight high above the target, a stick of bombs that walks across the point
     const tp = A.strike, alt = A.alt || 1100;
-    if (tp && !A.done) {
+    if (tp && A.big && !A.done) bigStrike(u, dt, tp, alt);   // js/strike.js
+    else if (tp && !A.done) {
       const d = Math.hypot(tp.x - u.pos.x, tp.z - u.pos.z), h = u.pos.y - tp.y, fall = Math.sqrt(2 * Math.max(50, h) / 9.8);
       const lead = u.speed * fall, half = u.speed * 0.1 * u.S.bombs / 2;
       airMove(u, dt, V3(tp.x, tp.y + alt, tp.z), u.S.maxV * 0.9, 0.5);
