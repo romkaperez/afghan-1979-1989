@@ -600,8 +600,8 @@ function groundAttr(x, z, h, def, sp, ti, k) {
   if (def.look === 'oasis') { const f = (1 - rock) * (1 - smooth(25, 110, Math.abs(x - riverX(z)) + fbm(x / 40, z / 40, 2) * 30)); r = lerp(1.18, 0.55, f); gg = lerp(1.03, 0.85, f); b = lerp(0.76, 0.38, f); }
   ti[k * 4] = r; ti[k * 4 + 1] = gg; ti[k * 4 + 2] = b; ti[k * 4 + 3] = snow;
 }
-// ---- the big map's ground: square chunks of 64 cells (800 m); every cell near the camera, every 2nd or 4th further
-// off, none past the haze. Each chunk hangs a skirt down its edges so a fine chunk beside a coarse one shows no crack.
+// ---- the big map's ground: square chunks of 64 cells (800 m); every cell near the camera, every 2nd, 4th or 8th further
+// off, none past the draw distance. Each chunk hangs a skirt down its edges so a fine chunk beside a coarse one shows no crack.
 const TERR = { on: false, list: [], CH: 64, cand: [] };
 function terrainChunks() {
   TERR.on = true; TERR.list.length = 0;
@@ -637,13 +637,13 @@ function chunkMesh(c, step) {
 // every frame: which chunks the camera needs and how fine; a hole is filled at once, refinement two chunks a frame
 function terrainLod(cam, all = false) {
   if (!TERR.on || !WORLD.group) return;
-  const w = TERR.CH * WORLD.cell, C = TERR.cand; C.length = 0;
+  const w = TERR.CH * WORLD.cell, C = TERR.cand, far = drawKm() * 1000 + 500; C.length = 0;
   for (const c of TERR.list) {
     const d = Math.hypot(c.cx - cam.x, c.cz - cam.z) - w * 0.71;
-    const want = d < 1100 ? 1 : d < 2600 ? 2 : d < 6500 ? 4 : 0;
+    const want = d > far ? 0 : d < 1100 ? 1 : d < 2600 ? 2 : d < 6500 ? 4 : 8;
     if (want === c.step) continue;
     if (!want) { WORLD.group.remove(c.mesh); c.mesh.geometry.dispose(); c.mesh = null; c.step = 0; continue; }
-    if (!c.mesh) { c.mesh = chunkMesh(c, all ? want : 4); c.step = all ? want : 4; WORLD.group.add(c.mesh); if (c.step === want) continue; }
+    if (!c.mesh) { const st = all ? want : Math.max(4, want); c.mesh = chunkMesh(c, st); c.step = st; WORLD.group.add(c.mesh); if (c.step === want) continue; }
     C.push([d, c, want]);
   }
   C.sort((a, b) => a[0] - b[0]);

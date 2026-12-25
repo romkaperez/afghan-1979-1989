@@ -116,7 +116,7 @@ input[type=range]{width:300px}
   <button id="bSet" data-t="settings"></button>
   <button id="bQuit" data-t="quitGame" style="display:none"></button>
   <div class="credits" data-t="credits"></div>
-  <div id="ver">v1.7.23</div>
+  <div id="ver">v1.7.24</div>
 </div>
 <div class="screen" id="mMis"><h2 id="mSide"></h2><div id="mList"></div><button class="back" data-t="back"></button></div>
 <div class="screen" id="mBrief"><h2 id="bName"></h2><div id="bText"></div><div id="bHelp"></div>
@@ -145,6 +145,7 @@ input[type=range]{width:300px}
   <div class="opt"><label data-t="stereo"></label><div class="row" id="sStereo"><button data-v="norm" data-t="stNorm"></button><button data-v="swap" data-t="stSwap"></button></div></div>
   <div class="opt"><label><span data-t="sens"></span>: <b id="sSensV"></b></label><input type="range" id="sSens" min="0.3" max="2.5" step="0.05"></div>
   <div class="opt"><label data-t="gfx"></label><div class="row" id="sGfx"><button data-v="low" data-t="gLow"></button><button data-v="mid" data-t="gMid"></button><button data-v="high" data-t="gHigh"></button></div></div>
+  <div class="opt"><label><span data-t="drawDist"></span>: <b id="sViewV"></b> <span data-t="km"></span></label><input type="range" id="sView" min="3" max="15" step="1"><small data-t="viewHint" style="display:block;opacity:.7;margin-top:4px"></small></div>
   <div class="opt"><label data-t="mode"></label><div class="row" id="sMode"><button data-v="arcade" data-t="mArc"></button><button data-v="real" data-t="mReal"></button></div></div>
   <div class="opt"><label data-t="diff"></label><div class="row" id="sDiff"><button data-v="easy" data-t="dEasy"></button><button data-v="norm" data-t="dNorm"></button><button data-v="hard" data-t="dHard"></button></div></div>
   <div class="opt"><label data-t="lang"></label><div class="row" id="sLang"><button data-v="en">English</button><button data-v="ru">Русский</button><button data-v="uk">Українська</button></div></div>
@@ -153,33 +154,33 @@ input[type=range]{width:300px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/objects/Sky.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
-<script src="js/tex.js?v=lite1232"></script>
-<script src="js/lang_en.js?v=lite1232"></script>
-<script src="js/core.js?v=lite1232"></script>
-<script src="js/terrain.js?v=lite1232"></script>
-<script src="js/models.js?v=lite1232"></script>
-<script src="js/fx.js?v=lite1232"></script>
-<script src="js/gfx.js?v=lite1232"></script>
-<script src="js/atmo.js?v=lite1232"></script>
-<script src="js/voice.js?v=lite1232"></script>
-<script src="js/radio.js?v=lite1232"></script>
-<script src="js/combat.js?v=lite1232"></script>
-<script src="js/units.js?v=lite1232"></script>
-<script src="js/player.js?v=lite1232"></script>
-<script src="js/missions.js?v=lite1232"></script>
-<script src="js/war.js?v=lite1232"></script>
-<script src="js/dig.js?v=lite1232"></script>
-<script src="js/evac.js?v=lite1232"></script>
-<script src="js/kit.js?v=lite1232"></script>
-<script src="js/arty.js?v=lite1232"></script>
-<script src="js/sam.js?v=lite1232"></script>
-<script src="js/bombers.js?v=lite1232"></script>
-<script src="js/aero.js?v=lite1232"></script>
-<script src="js/marks.js?v=lite1232"></script>
-<script src="js/lights.js?v=lite1232"></script>
-<script src="js/strike.js?v=lite1232"></script>
-<script src="js/atgm.js?v=lite1232"></script>
-<script src="js/cheat.js?v=lite1232"></script>
-<script src="js/main.js?v=lite1232"></script>
-<script src="js/mp.js?v=lite1232"></script>
+<script src="js/tex.js?v=lite1233"></script>
+<script src="js/lang_en.js?v=lite1233"></script>
+<script src="js/core.js?v=lite1233"></script>
+<script src="js/terrain.js?v=lite1233"></script>
+<script src="js/models.js?v=lite1233"></script>
+<script src="js/fx.js?v=lite1233"></script>
+<script src="js/gfx.js?v=lite1233"></script>
+<script src="js/atmo.js?v=lite1233"></script>
+<script src="js/voice.js?v=lite1233"></script>
+<script src="js/radio.js?v=lite1233"></script>
+<script src="js/combat.js?v=lite1233"></script>
+<script src="js/units.js?v=lite1233"></script>
+<script src="js/player.js?v=lite1233"></script>
+<script src="js/missions.js?v=lite1233"></script>
+<script src="js/war.js?v=lite1233"></script>
+<script src="js/dig.js?v=lite1233"></script>
+<script src="js/evac.js?v=lite1233"></script>
+<script src="js/kit.js?v=lite1233"></script>
+<script src="js/arty.js?v=lite1233"></script>
+<script src="js/sam.js?v=lite1233"></script>
+<script src="js/bombers.js?v=lite1233"></script>
+<script src="js/aero.js?v=lite1233"></script>
+<script src="js/marks.js?v=lite1233"></script>
+<script src="js/lights.js?v=lite1233"></script>
+<script src="js/strike.js?v=lite1233"></script>
+<script src="js/atgm.js?v=lite1233"></script>
+<script src="js/cheat.js?v=lite1233"></script>
+<script src="js/main.js?v=lite1233"></script>
+<script src="js/mp.js?v=lite1233"></script>
 </body></html>

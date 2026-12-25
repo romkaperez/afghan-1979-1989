@@ -106,7 +106,7 @@ function postSetup() {
   renderer.getDrawingBufferSize(POST.size);
   const w = POST.size.x, h = POST.size.y;
   if (!POST.rt) {
-    const opt = { format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding };
+    const opt = { format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding, stencilBuffer: true };   // with a stencil the depth is 24 bits, without it only 16: far ridges showed through each other
     POST.rt = renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(w, h, opt) : new THREE.WebGLRenderTarget(w, h, opt);
     if (POST.rt.isWebGLMultisampleRenderTarget) POST.rt.samples = 4;
     POST.rt.texture.encoding = THREE.sRGBEncoding;

@@ -28,7 +28,7 @@ function skyEnv() {
   AT.pm = AT.pm || new THREE.PMREMGenerator(renderer);
   const sc = new THREE.Scene(), s2 = new THREE.Sky();
   s2.scale.setScalar(100); s2.material = sky.material.clone(); s2.material.uniforms = sky.material.uniforms;
-  s2.material.fragmentShader = s2.material.fragmentShader.replace('retColor, 1.0', 'retColor * 0.3, 1.0'); sc.add(s2);
+  s2.material.fragmentShader = skyFull(s2.material.fragmentShader).replace('retColor, 1.0', 'retColor * 0.3, 1.0'); sc.add(s2);
   const rt = AT.pm.fromScene(sc, 0, 0.1, 200);
   if (AT.env) AT.env.dispose();
   AT.env = rt; scene.environment = rt.texture; s2.material.dispose();
@@ -52,9 +52,9 @@ function cloudLayer(A) {
   if (!AT.clouds) {
     const m = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide,
-      uniforms: { t: { value: 0 }, cover: { value: 0.4 }, col: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sunD: { value: SUN_DIR }, cam: { value: V3() } },
+      uniforms: { t: { value: 0 }, dk: { value: 1 }, cover: { value: 0.4 }, col: { value: new THREE.Color() }, sunC: { value: new THREE.Color() }, sunD: { value: SUN_DIR }, cam: { value: V3() } },
       vertexShader: `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: `uniform float t, cover; uniform vec3 col, sunC, sunD, cam; varying vec3 vW;
+      fragmentShader: `uniform float t, cover, dk; uniform vec3 col, sunC, sunD, cam; varying vec3 vW;
         float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
         float fbm(vec2 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 4; i++) { s += a * n(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
@@ -63,7 +63,7 @@ function cloudLayer(A) {
           float d = fbm(p), d2 = fbm(p + vec2(0.06, 0.04) * sunD.xz);
           float a = smoothstep(1.0 - cover, 1.0 - cover + 0.35, d);
           float lit = clamp(0.65 + (d - d2) * 4.0, 0.35, 1.15);
-          float r = length(vW.xz - cam.xz); a *= 1.0 - smoothstep(2600.0, 4300.0, r);
+          float r = length(vW.xz - cam.xz) / dk; a *= 1.0 - smoothstep(2600.0, 4300.0, r);
           vec3 c = col * mix(vec3(0.62, 0.66, 0.74), sunC, 0.55) * lit;
           gl_FragColor = vec4(c, a * 0.92);
         }`,
@@ -139,17 +139,29 @@ function buildWater(def) {
   AT.water = new THREE.Mesh(g, m); AT.water.receiveShadow = true; WORLD.group.add(AT.water);
 }
 
+// ---- draw distance (the settings slider, km): the far plane, the haze, ground, trees, clouds and stars go together ----
+const DRAW = { min: 3, max: 15, def: 6 };
+// the ordinary maps are 4 km across: with the haze thinned out their edge would show, so there it stops at 6 km
+const drawKm = () => { const v = clamp(+CFG.view || DRAW.def, DRAW.min, DRAW.max); return MAP && MAP.big ? v : Math.min(v, DRAW.def); };
+const drawK = () => drawKm() / DRAW.def;
+const drawFog = () => { const k = drawK(); return k > 1 ? k ** -1.25 : 1 / k; };   // the haze closes just before the last of the ground
+function drawUpdate() {
+  const far = drawKm() * 1000;
+  if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); AT.vegT = 0; }
+  if (!CYC.on && AT.fogD0) { scene.fog.density = AT.fogD0 * drawFog(); FOGD.value = scene.fog.density; }
+}
+
 function updateAtmo(dt) {
-  AT.t += dt;
+  AT.t += dt; drawUpdate();
   sky.position.copy(camera.position);   // the sky box is 5 km across: on the 25 km map it has to go with the camera
   cycleUpdate(dt);
   terrainLod(camera.position);
-  if (AT.clouds) { const U = AT.clouds.material.uniforms; U.t.value = AT.t; U.cam.value.copy(camera.position); AT.clouds.position.set(camera.position.x, Math.max(1700, camera.position.y + 500), camera.position.z); AT.clouds.visible = CYC.on ? CYC.cloud > 0.05 : AT.cur && AT.cur.cloud > 0.05; }
+  if (AT.clouds) { const U = AT.clouds.material.uniforms; U.t.value = AT.t; U.dk.value = drawK(); AT.clouds.scale.setScalar(drawK()); U.cam.value.copy(camera.position); AT.clouds.position.set(camera.position.x, Math.max(1700, camera.position.y + 500), camera.position.z); AT.clouds.visible = CYC.on ? CYC.cloud > 0.05 : AT.cur && AT.cur.cloud > 0.05; }
   if (AT.water) { const n = AT.water.material.normalMap; n.offset.set(AT.t * 0.012, -AT.t * 0.035); }
   if (AT.snow) { const U = AT.snow.material.uniforms; U.t.value = AT.t; U.cam.value.copy(camera.position); }
   // far vegetation tiles are lost in the haze anyway: skip them (the scope sees further)
   if ((AT.vegT = (AT.vegT || 0) - dt) <= 0 && typeof VEGM !== 'undefined') {
-    AT.vegT = 0.25; const far = (PL && PL.zoom ? 2600 : 1500) + (CFG.gfx === 'high' ? 500 : CFG.gfx === 'low' ? -400 : 0), cp = camera.position;
+    AT.vegT = 0.25; const far = ((PL && PL.zoom ? 2600 : 1500) + (CFG.gfx === 'high' ? 500 : CFG.gfx === 'low' ? -400 : 0)) * drawK(), cp = camera.position;
     const near = CFG.gfx === 'high' ? 650 : CFG.gfx === 'low' ? 300 : 450;   // full detail this close, the cheap shape beyond
     for (const v of VEGM) { const d = v.s.center.distanceTo(cp) - v.s.radius, hiOn = d < near || (!v.lo && !v.drop && d < far); v.hi.visible = hiOn; if (v.lo) v.lo.visible = !hiOn && d < far; if (v.drop && d >= near) v.hi.visible = false; }
   }
@@ -231,10 +243,10 @@ function cycleUpdate(dt) {
   _cc.setHex(AT.fogC0).lerp(_cc2.setHex(0x9aa0a6), W.dim * 0.5);
   if (dust) _cc.lerp(_cc2.setHex(0xc4a070), dust * 0.8);
   _cc.lerp(_cc2.setHex(0xc98a62), dusk * 0.35).lerp(_cc2.setHex(0x05070c), (1 - tw) * 0.97);
-  scene.fog.color.copy(_cc); scene.fog.density = AT.fogD0 * W.fog * (1 + 0.4 * (1 - tw));
+  scene.fog.color.copy(_cc); scene.fog.density = AT.fogD0 * drawFog() * W.fog * (1 + 0.4 * (1 - tw));
   if (typeof FOGD !== 'undefined') FOGD.value = scene.fog.density;
   if (AT.clouds) { const C = AT.clouds.material.uniforms; C.cover.value = W.cloud; C.col.value.setHex(A.cc).lerp(_cc2.setHex(0x8a8e94), W.dim).multiplyScalar(0.12 + 0.88 * tw); C.sunC.value.copy(sun.color); }
-  if (CYC.stars) { CYC.stars.visible = tw < 0.9; CYC.stars.material.uniforms.op.value = (1 - tw) * (1 - W.cloud * 0.9); CYC.stars.position.copy(camera.position); }
+  if (CYC.stars) { CYC.stars.visible = tw < 0.9; CYC.stars.material.uniforms.op.value = (1 - tw) * (1 - W.cloud * 0.9); CYC.stars.position.copy(camera.position); CYC.stars.scale.setScalar(drawK()); }
   if (CYC.rain) { const R = CYC.rain.material.uniforms; R.op.value = W.pr; R.t.value = AT.t; R.cam.value.copy(camera.position); CYC.rain.visible = W.pr > 0.02; }
   if (AT.snow) AT.snow.material.uniforms.op.value = CYC.kind === 'snow' ? W.pr : AT.snow.material.uniforms.op.value;
   rainSound(CYC.kind === 'rain' ? W.pr : dust * 0.6 + (CYC.kind === 'snow' ? W.pr * 0.3 : 0));

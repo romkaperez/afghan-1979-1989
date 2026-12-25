@@ -50,11 +50,18 @@ Object.assign(sky.material.uniforms.turbidity, { value: 6 });
 sky.material.uniforms.rayleigh.value = 1.3; sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.85;
 sky.material.uniforms.sunPosition.value.copy(SUN_DIR).multiplyScalar(1000);
 // skyK dims the sky: the big war's high noon sun and grey weather would otherwise wash it out to white
-// (not round the sun itself: its glow is what the eye reads as the sun, the disc is only a few pixels)
+// (not the sun's disc itself)
 sky.material.uniforms.skyK = { value: 1 };
 // and the sky looks out from the camera, not from the map's centre: the box goes with the camera (atmo.js), and on
 // the 25 km map a view from the centre turned the whole sky into one white horizon with no sun
-sky.material.fragmentShader = sky.material.fragmentShader.replace('vWorldPosition - cameraPos )', 'vWorldPosition - cameraPosition )').replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float skyK;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor *= mix( skyK, 1.0, smoothstep( 0.96, 0.9998, cosTheta ) );\ngl_FragColor = vec4( retColor, 1.0 );');
+sky.material.fragmentShader = sky.material.fragmentShader.replace('vWorldPosition - cameraPos )', 'vWorldPosition - cameraPosition )').replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float skyK;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor *= mix( skyK, 1.0, smoothstep( 0.9995, 0.99995, cosTheta ) );\ngl_FragColor = vec4( retColor, 1.0 );');
+// no blinding white glare round the sun: the haze stops brightening some 50 degrees from it and only the disc is left.
+// The light the sky throws on the world (skyEnv) keeps the full glow, so nothing on the ground gets darker.
+const SKY_GLOW = 'hgPhase( cosTheta, mieDirectionalG )', SKY_CALM = 'hgPhase( cosTheta < 0.6 ? cosTheta : 0.8 - 0.2 * exp( ( 0.6 - cosTheta ) * 5.0 ), mieDirectionalG )';
+// and the white band on the horizon is held back too, its colour kept
+const SKY_KNEE = 'float top = max( retColor.r, max( retColor.g, retColor.b ) ), over = max( top - 0.6, 0.0 ); retColor *= mix( ( min( top, 0.6 ) + over / ( 1.0 + over * 2.2 ) ) / max( top, 0.001 ), 1.0, smoothstep( 0.9995, 0.99995, cosTheta ) );\n';
+sky.material.fragmentShader = sky.material.fragmentShader.replace(SKY_GLOW, SKY_CALM).replace('gl_FragColor = vec4( retColor, 1.0 );', SKY_KNEE + 'gl_FragColor = vec4( retColor, 1.0 );');
+const skyFull = s => s.replace(SKY_CALM, SKY_GLOW).replace(SKY_KNEE, '');
 const sun = new THREE.DirectionalLight(0xfff0d6, 3.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -70, right: 70, top: 70, bottom: -70, near: 1, far: 600 });
@@ -66,7 +73,7 @@ scene.fog = new THREE.FogExp2(0xc9c0ae, 0.00068);
 {
   const pm = new THREE.PMREMGenerator(renderer), sc = new THREE.Scene(), s2 = new THREE.Sky();
   s2.scale.setScalar(100); s2.material = sky.material.clone(); s2.material.uniforms = sky.material.uniforms;
-  s2.material.fragmentShader = s2.material.fragmentShader.replace('retColor, 1.0', 'retColor * 0.3, 1.0'); sc.add(s2);   // the sky light is gentler than the sky looks
+  s2.material.fragmentShader = skyFull(s2.material.fragmentShader).replace('retColor, 1.0', 'retColor * 0.3, 1.0'); sc.add(s2);   // the sky light is gentler than the sky looks
   scene.environment = pm.fromScene(sc, 0, 0.1, 200).texture;
 }
 // keep the sun's shadow box around whatever the camera is looking at

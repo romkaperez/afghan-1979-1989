@@ -21,7 +21,7 @@ const STR_EN = {
   veh_tech: "technical with a machine gun", veh_jeep: "M151 jeep", veh_m2: "M2 machine gun", veh_vulcan: "M167 «Vulcan»", w_wire: "tripwire",
   play: "Play", sideSov: "Soviet Army", sideMuj: "Mujahideen", sideSovT: "40th Army: motor rifles, paratroopers, tanks, «Crocodiles», «Rooks» and MiGs.",
   sideMujT: "Mujahideen: M60 tanks, M113s, «Vulcans», «Stingers», «Phantoms» and «Cobras».", settings: "Settings", back: "Back", toBattle: "To battle", resume: "Resume", restart: "Restart", toMenu: "Main menu", quitGame: "Quit game",
-  missions: "Missions", win: "MISSION ACCOMPLISHED", lose: "MISSION FAILED", pause: "Paused", sens: "Mouse sensitivity", gfx: "Graphics", gLow: "low", gMid: "medium", gHigh: "high",
+  missions: "Missions", win: "MISSION ACCOMPLISHED", lose: "MISSION FAILED", pause: "Paused", sens: "Mouse sensitivity", gfx: "Graphics", gLow: "low", gMid: "medium", gHigh: "high", drawDist: "Draw distance", km: "km", viewHint: "More than 6 km works on the 25×25 km total war maps. The further, the heavier it is on the graphics card.",
   diff: "Difficulty", dEasy: "recruit", dNorm: "soldier", dHard: "veteran", lang: "Language", time: "Time", kills: "Destroyed", done: "completed", controls: "Controls",
   killed: "Destroyed: ", dead: "killed", sov: "shuravi", muj: "dukh", hold: "(hold)", enter: "get in: ", clear: "clear the trap", hp: "Health", air: "Air support", ready: "ready",
   alt: "Altitude", spd: "Speed", flares: "Flares", rockets: "Rockets", bombs: "Bombs", lock: "LOCK", seek: "searching…", credits: "Textures: Poly Haven (CC0). Models, sound and code are procedural.",
