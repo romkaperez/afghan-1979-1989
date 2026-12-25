@@ -171,6 +171,35 @@ function chuteFrame(u, dt) {
   if (u.chuteM) { if (!on) { u.root.remove(u.chuteM); u.chuteM.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); u.chuteM = null; } else { u.chuteK = Math.min(1, u.chuteK + dt * 2.5); u.chuteM.scale.set(u.chuteK, u.chuteK, 0.4 + 0.6 * u.chuteK); u.chuteM.rotation.set(Math.sin(GAME.t * 7) * 0.05, Math.sin(GAME.t * 5) * 0.06, 0); } }
 }
 
+// ---- the stall speed by height over the ground: 60% of the type's own low down, 115% from 1500 m up ----
+const stallAlt = h => lerp(0.6, 1.15, smooth(80, 1500, h));
+// ---- the air brake: hold Z, or S with the throttle already at the bottom ----
+const airBrake = u => !!(u.player && PL.veh === u && (KEY.KeyZ || KEY.KeyS && (u.thr ?? 1) <= 0.26));
+const brakeDrag = (u, heavy) => { const on = airBrake(u); if (on && !u.brk) SND.whoosh(u.pos); u.brk = on; return (u.brkK || 0) * (3 + u.speed * u.speed * 0.0004) * (heavy ? 0.7 : 1); };
+// two plates on the back of the fuselage, hinged at the front edge
+function brakePlates(u) {
+  const g = u.brkM = new THREE.Group(), k = heavyJet(u.S) ? 1.9 : 1, z = u.m.half.z * 0.12, m = new THREE.MeshStandardMaterial({ color: 0x8a3b2c, roughness: 0.8, metalness: 0.3, side: THREE.DoubleSide });
+  u.root.updateMatrixWorld(true);
+  const rc = new THREE.Raycaster(), ty = u.m.half.y * 4 + 6, up = V3(0, 1, 0).transformDirection(u.root.matrixWorld);
+  for (const sx of [-1, 1]) {
+    const x = sx * 0.42 * k; rc.set(u.root.localToWorld(V3(x, ty, z)), up.clone().negate()); rc.far = ty * 2;
+    const h = rc.intersectObject(u.root, true).find(q => q.object.isMesh && q.object.visible); if (!h) continue;
+    const p = new THREE.Group(), y = u.root.worldToLocal(h.point.clone()).y; p.position.set(x, y + 0.03, z);
+    part(p, BOX(0.72 * k, 0.05, 1.3 * k), m, 0, 0, 0.65 * k); g.add(p);
+  }
+  u.root.add(g);
+}
+const _brkSonic = updateSonic;
+updateSonic = function (dt) {
+  _brkSonic(dt);
+  for (const u of UNITS) {
+    if (u.cls !== 'plane' || !u.brk && !u.brkK) continue;
+    if (!u.alive || PL.veh !== u) u.brk = false; if (u.brk && !u.brkM) brakePlates(u);
+    u.brkK = clamp((u.brkK || 0) + (u.brk ? dt : -dt) / 0.5, 0, 1);
+    if (u.brkM) { u.brkM.visible = u.brkK > 0; for (const p of u.brkM.children) p.rotation.x = -u.brkK * 0.95; }
+  }
+};
+
 // ---- flying with the gear out, touching down ----
 const liftV = u => (u.S.stall || u.S.maxV * 0.27) * (u.pf ? u.pf.lift : 1) * 0.78;   // the flaps come out with the gear
 function gearKey() {
@@ -217,7 +246,8 @@ function gearWarn(u, up) {
 
 // ---- rolling: throttle, brakes, steering, the nose comes up at speed ----
 const _aeroFly = flyPlane;
-flyPlane = function (u, dt) { if (!u.onGear) { _aeroFly(u, dt); return; } rollPlane(u, dt); };
+flyPlane = function (u, dt) { if (!u.onGear) { _aeroFly(u, dt); return; } u.brk = u.speed > 12 && (!!KEY.KeyZ || !!KEY.KeyS); rollPlane(u, dt); };
+const brakeRoll = u => (u.brkK || 0) * u.speed * u.speed * 0.0004;
 function rollPlane(u, dt) {
   gearInit(u); const D = u.gd, heavy = heavyJet(u.S), wep = KEY.ShiftLeft || KEY.ShiftRight, F = aeroAt(u.pos.x, u.pos.z), vR = liftV(u) * 1.1, pw = u.pf ? u.pf.power : 1;
   if (KEY.KeyC) { if (!PL.fl) PL.fl = { y: PL.camYaw, p: PL.camPitch }; } else if (PL.fl) { PL.camYaw = PL.fl.y; PL.camPitch = PL.fl.p; PL.fl = null; }
@@ -229,7 +259,7 @@ function rollPlane(u, dt) {
   if (brake && v > 32) u.chuteOn = true; if (v < 12 || u.thr > 0.3) u.chuteOn = false;
   const drag = (v > 0.05 ? (F ? 0.35 : 1.6) + v * v * 0.00025 : 0) + (brake && v > 0 ? (heavy ? 8.5 : 10) : 0) + (u.chuteOn ? v * v * 0.0011 : 0);
   if (brake && v < 0.3 && u.landT > 1) v = Math.max(-2.5, v - 1.2 * dt);         // standing still, S pushes it back slowly
-  else { const was = v; v += (a - Math.sign(v) * drag) * dt; if (was * v < 0 && a < 0.5) v = 0; if (v < 0 && !KEY.KeyS) v = Math.min(0, v + 3 * dt); }
+  else { const was = v; v += (a - Math.sign(v) * (drag + (v > 0 ? brakeRoll(u) : 0))) * dt; if (was * v < 0 && a < 0.5) v = 0; if (v < 0 && !KEY.KeyS) v = Math.min(0, v + 3 * dt); }
   u.speed = v;
   const keyS = (KEY.KeyA ? 1 : 0) - (KEY.KeyD ? 1 : 0), st = keyS || (Math.abs(v) > 1 ? clamp(wrapA(aimY - u.yaw) * 1.6, -1, 1) : 0); u.steer = st;
   u.yaw = wrapA(u.yaw + st * Math.sign(v || 1) * Math.min(0.6, Math.abs(v) * 0.07) * Math.min(1, 26 / Math.max(1, Math.abs(v))) * dt);
@@ -284,14 +314,14 @@ function aeroMark() {
 function aeroDrawMap(x, P, scale) {
   for (const F of aeroFields()) { const o = aeroOwner(F); x.fillStyle = o === PL.side ? 'rgba(159,224,168,0.9)' : o ? 'rgba(224,120,100,0.8)' : 'rgba(220,215,200,0.7)'; const w = Math.max(4, AERO.w * scale); x.fillRect((F.x - P.x) * scale - w / 2, (F.z - F.len / 2 - P.z) * scale, w, F.len * scale); }
 }
-function gearHud(V) { return ` · ${tr('thr')} ${Math.round((V.thr || 0) * 100)}% · L ${tr('gear')} ${(V.gear || 0) > 0.95 ? '▼' : (V.gear || 0) > 0.02 ? '…' : '▲'}`; }
+function gearHud(V) { return ` · ${tr('thr')} ${Math.round((V.thr || 0) * 100)}% · L ${tr('gear')} ${(V.gear || 0) > 0.95 ? '▼' : (V.gear || 0) > 0.02 ? '…' : '▲'} · Z ${tr('brk')} ${V.brk ? '▼' : '▲'}`; }
 
 // ======================= TEXT =======================
 const AERO_STR = {
-  ru: { thr: 'газ', gear: 'шасси', gearKey: 'шасси', aero: 'Аэродром', stLabel: 'Старт', stField: 'С аэродрома', stAir: 'Сразу в воздухе', gearDown: 'Шасси выпускаются', gearUp: 'Шасси убираются', gearAuto: 'Скорость велика: шасси убраны', gearFast: 'Слишком быстро для шасси: сбрось до 590 км/ч', gearOnGround: 'На земле шасси не убрать', stopFirst: 'Сначала остановись (S)', touch: 'Касание! Держи S — тормоз и парашют', hardLand: 'ЖЁСТКАЯ ПОСАДКА', airborne: 'Отрыв! L — убрать шасси', rotate: 'Скорость есть: мышь вверх — отрывай нос!', gearWarn: 'ВЫПУСТИ ШАССИ (L)', svc: 'Техники работают: ремонт и загрузка…', svcDone: 'Самолёт готов: починен и заряжен. Можно взлетать!', startHint: 'Держи W и Shift — разгон, потом мышь вверх',
+  ru: { brk: 'возд. тормоз', thr: 'газ', gear: 'шасси', gearKey: 'шасси', aero: 'Аэродром', stLabel: 'Старт', stField: 'С аэродрома', stAir: 'Сразу в воздухе', gearDown: 'Шасси выпускаются', gearUp: 'Шасси убираются', gearAuto: 'Скорость велика: шасси убраны', gearFast: 'Слишком быстро для шасси: сбрось до 590 км/ч', gearOnGround: 'На земле шасси не убрать', stopFirst: 'Сначала остановись (S)', touch: 'Касание! Держи S — тормоз и парашют', hardLand: 'ЖЁСТКАЯ ПОСАДКА', airborne: 'Отрыв! L — убрать шасси', rotate: 'Скорость есть: мышь вверх — отрывай нос!', gearWarn: 'ВЫПУСТИ ШАССИ (L)', svc: 'Техники работают: ремонт и загрузка…', svcDone: 'Самолёт готов: починен и заряжен. Можно взлетать!', startHint: 'Держи W и Shift — разгон, потом мышь вверх',
     cRoll: 'W газ · Shift форсаж · S тормоз · A/D или мышь — руль · мышь вверх на скорости — взлёт · на своём аэродроме стой: ремонт и перезарядка' },
-  uk: { thr: 'газ', gear: 'шасі', gearKey: 'шасі', aero: 'Аеродром', stLabel: 'Старт', stField: 'З аеродрому', stAir: 'Одразу в повітрі', gearDown: 'Шасі випускаються', gearUp: 'Шасі прибираються', gearAuto: 'Швидкість завелика: шасі прибрано', gearFast: 'Зашвидко для шасі: скинь до 590 км/год', gearOnGround: 'На землі шасі не прибрати', stopFirst: 'Спершу зупинись (S)', touch: 'Торкання! Тримай S — гальма і парашут', hardLand: 'ЖОРСТКА ПОСАДКА', airborne: 'Відрив! L — прибрати шасі', rotate: 'Швидкість є: миша вгору — піднімай ніс!', gearWarn: 'ВИПУСТИ ШАСІ (L)', svc: 'Техніки працюють: ремонт і завантаження…', svcDone: 'Літак готовий: полагоджений і заряджений. Можна злітати!', startHint: 'Тримай W і Shift — розгін, потім миша вгору',
+  uk: { brk: 'пов. гальмо', thr: 'газ', gear: 'шасі', gearKey: 'шасі', aero: 'Аеродром', stLabel: 'Старт', stField: 'З аеродрому', stAir: 'Одразу в повітрі', gearDown: 'Шасі випускаються', gearUp: 'Шасі прибираються', gearAuto: 'Швидкість завелика: шасі прибрано', gearFast: 'Зашвидко для шасі: скинь до 590 км/год', gearOnGround: 'На землі шасі не прибрати', stopFirst: 'Спершу зупинись (S)', touch: 'Торкання! Тримай S — гальма і парашут', hardLand: 'ЖОРСТКА ПОСАДКА', airborne: 'Відрив! L — прибрати шасі', rotate: 'Швидкість є: миша вгору — піднімай ніс!', gearWarn: 'ВИПУСТИ ШАСІ (L)', svc: 'Техніки працюють: ремонт і завантаження…', svcDone: 'Літак готовий: полагоджений і заряджений. Можна злітати!', startHint: 'Тримай W і Shift — розгін, потім миша вгору',
     cRoll: 'W газ · Shift форсаж · S гальмо · A/D або миша — кермо · миша вгору на швидкості — зліт · на своєму аеродромі стій: ремонт і перезарядка' },
-  en: { thr: 'throttle', gear: 'gear', gearKey: 'gear', aero: 'Airfield', stLabel: 'Start', stField: 'From the airfield', stAir: 'Already in the air', gearDown: 'Gear going down', gearUp: 'Gear going up', gearAuto: 'Too fast: the gear is up', gearFast: 'Too fast for the gear: slow down to 590 km/h', gearOnGround: 'The gear stays down on the ground', stopFirst: 'Stop first (S)', touch: 'Touchdown! Hold S — brakes and the chute', hardLand: 'HARD LANDING', airborne: 'Airborne! L — gear up', rotate: 'Speed is up: mouse up — lift the nose!', gearWarn: 'GEAR DOWN! (L)', svc: 'The ground crew is at work: repair and loading…', svcDone: 'The aircraft is repaired and loaded. Ready for take-off!', startHint: 'Hold W and Shift to speed up, then mouse up',
+  en: { brk: 'air brake', thr: 'throttle', gear: 'gear', gearKey: 'gear', aero: 'Airfield', stLabel: 'Start', stField: 'From the airfield', stAir: 'Already in the air', gearDown: 'Gear going down', gearUp: 'Gear going up', gearAuto: 'Too fast: the gear is up', gearFast: 'Too fast for the gear: slow down to 590 km/h', gearOnGround: 'The gear stays down on the ground', stopFirst: 'Stop first (S)', touch: 'Touchdown! Hold S — brakes and the chute', hardLand: 'HARD LANDING', airborne: 'Airborne! L — gear up', rotate: 'Speed is up: mouse up — lift the nose!', gearWarn: 'GEAR DOWN! (L)', svc: 'The ground crew is at work: repair and loading…', svcDone: 'The aircraft is repaired and loaded. Ready for take-off!', startHint: 'Hold W and Shift to speed up, then mouse up',
     cRoll: 'W throttle · Shift afterburner · S brakes · A/D or mouse — steer · mouse up at speed — take off · stand on your own airfield: repair and rearm' },
 };

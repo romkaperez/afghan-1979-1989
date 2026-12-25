@@ -795,7 +795,7 @@ function flyPlane(u, dt) {
   else if (PL.fl) { PL.camYaw = PL.fl.y; PL.camPitch = PL.fl.p; PL.fl = null; }
   const aimY = PL.fl ? PL.fl.y : PL.camYaw, aimP = PL.fl ? PL.fl.p : PL.camPitch;
   const heavy = !!u.S.high || !!u.S.transport, wep = KEY.ShiftLeft || KEY.ShiftRight;
-  u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, u.gear > 0.5 ? 0 : 0.25, 1);
+  u.thr = clamp((u.thr ?? 0.7) + ((KEY.KeyW ? 1 : 0) - (KEY.KeyS ? 1 : 0)) * dt * 0.4, u.gear > 0.5 || airBrake(u) ? 0 : 0.25, 1);
   u.heat = wep ? 1.4 : u.thr ** 1.5;   // how bright the engine is to a heat seeker (flares)
   const swK = u.m.wings ? u.sweep || 0 : -1;
   // the real top speed of the type (S.vmax) on full throttle and afterburner; without the afterburner a jet fighter
@@ -806,13 +806,15 @@ function flyPlane(u, dt) {
   // in a climb and gives it back in a dive: a long steep climb bleeds the speed away
   if (!(u.speed > 0)) u.speed = 150;
   const acc = clamp((top - u.speed) * 0.3, -25, wep && u.S.mach ? 12 : wep ? 8 : 4.5);
-  u.speed = Math.max(0, u.speed + (acc - 9.8 * Math.sin(u.pitch)) * dt);
+  u.speed = Math.max(0, u.speed + (acc - 9.8 * Math.sin(u.pitch) - brakeDrag(u, heavy)) * dt);
   // the stall: below the stall speed the wing stops carrying the aircraft. It sinks, the controls go soft, the nose
   // drops and a wing goes down. Out of it: nose down and throttle, gain speed, then pull out
-  const stallV = (u.S.stall || u.S.maxV * 0.27) * pf.lift * (1 - 0.22 * (u.gear || 0)), lift = clamp((u.speed / stallV) ** 2, 0, 1);
-  if (!u.stalled && u.speed < stallV && !(u.gear > 0.95 && u.pos.y - groundY(u.pos.x, u.pos.z) < u.gd.H + 10)) { u.stalled = true; u.spinDir = Math.random() < 0.5 ? -1 : 1; HUD.warn(tr('stall')); }
+  // the thick air low down carries it at a much lower speed than the thin air high up (stallAlt in aero.js), and near
+  // the ground it only settles, without the spin: otherwise there is no slowing down for a landing
+  const hAgl = u.pos.y - groundY(u.pos.x, u.pos.z), stallV = (u.S.stall || u.S.maxV * 0.27) * stallAlt(hAgl) * pf.lift * (1 - 0.22 * (u.gear || 0)), lift = clamp((u.speed / stallV) ** 2, 0, 1);
+  if (!u.stalled && u.speed < stallV && hAgl > 120) { u.stalled = true; u.spinDir = Math.random() < 0.5 ? -1 : 1; HUD.warn(tr('stall')); }
   if (u.stalled && u.speed > stallV * 1.2 && u.pitch < 0.15) u.stalled = false;
-  if (lift < 1) u.sink = Math.min(70, (u.sink || 0) + 9.8 * (1 - lift) * dt);
+  if (lift < 1) u.sink = Math.min(u.stalled ? 70 : lerp(9, 70, smooth(60, 400, hAgl)), (u.sink || 0) + 9.8 * (1 - lift) * dt);
   else if (!u.stalled) u.sink = Math.max(0, (u.sink || 0) - 12 * dt);
   if (!u.stalled && u.speed < stallV * 1.25 && (PL.lowSpdT = (PL.lowSpdT || 0) - dt) <= 0) { PL.lowSpdT = 3; HUD.msg(tr('lowSpeed')); SND.beep(700, 0.15); COCKPIT.say('speed'); }
   if (u.stalled && (PL.stallT = (PL.stallT || 0) - dt) <= 0) { PL.stallT = 0.5; SND.beep(500, 0.2); }   // the stall warning horn
