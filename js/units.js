@@ -199,7 +199,7 @@ function vehFire(u, which = 'main') {
     u.recoil = 1; if (u.player) CAM.shake = Math.max(CAM.shake, 0.5);
     return true;
   }
-  if (S.gun === 'zu') { u.reload = 0.055; u.zb = -(u.zb || 1); const zo = o.clone().add(_v1.set(u.zb > 0 ? 0 : -0.44, 0, 0).applyQuaternion(_q1)); fireBullet(zo, dir, 'zu', u, 0.006); muzzleFx(zo, dir); SND.shot(zo, 'mg'); return true; }
+  if (S.gun === 'zu') { u.reload = S.radar ? 0.035 : 0.055; u.zb = -(u.zb || 1); const zo = o.clone().add(_v1.set(u.zb > 0 ? 0 : -0.44, 0, 0).applyQuaternion(_q1)); fireBullet(zo, dir, S.cal || 'zu', u, S.radar && !u.player && u.ai.pj ? 0.0015 : 0.006); muzzleFx(zo, dir); SND.shot(zo, 'mg'); return true; }
   if (S.gun === 'kpvt' || S.gun === 'hmg') { u.reload = S.gun === 'kpvt' ? 0.11 : 0.09; fireBullet(o, dir, S.gun === 'kpvt' ? 'kpvt' : 'hmg', u, 0.005); muzzleFx(o, dir); SND.shot(o, 'mg'); return true; }
   return false;
 }
@@ -288,27 +288,27 @@ function updateVeh(u, dt) {
   }
   if (u.S.gun && u.crew) {
     const A = u.ai; A.t -= dt;
-    if (A.t <= 0) { A.t = rand(0.4, 0.8); A.target = u.S.aa ? findTarget(u, 1800, isAir) || findTarget(u, 600, null) : findTarget(u, u.cls === 'tank' ? 900 : u.cls === 'static' ? 800 : 550, u.cls === 'static' ? null : t => !isAir(t) || u.S.gun === 'kpvt'); if (A.target && !A.seen) { A.seen = true; A.cool = rand(1, 2) / DIFF.acc; } }
+    if (A.t <= 0) { A.t = rand(0.4, 0.8); A.target = u.S.aa ? findTarget(u, adNear(u, 1800), isAir) || findTarget(u, 600, null) : findTarget(u, u.cls === 'tank' ? 900 : u.cls === 'static' ? 800 : 550, u.cls === 'static' ? null : t => !isAir(t) || u.S.gun === 'kpvt'); if (A.target && !A.seen) { A.seen = true; A.cool = rand(1, 2) / DIFF.acc; } }
     // anti-aircraft guns fight the aircraft first; a bomb or a missile only when there is no aircraft to shoot at,
     // or when it is coming down right on the gun
     if (u.S.aa && (A.pjT = (A.pjT || 0) - dt) <= 0) {
       A.pjT = 0.3; const air = A.target && A.target.alive && isAir(A.target);
-      A.pj = incomingProj(u, 1200, air ? 150 : 400);
-      if (A.pj !== A.pjLast) { A.pjLast = A.pj; A.cool = Math.max(A.cool, rand(0.6, 1.4)); }   // the crew needs a moment to switch
+      A.pj = u.S.radar ? radarProj(u) : incomingProj(u, 1200, air ? 150 : 400);
+      if (A.pj !== A.pjLast) { A.pjLast = A.pj; A.cool = u.S.radar ? rand(0.1, 0.35) : Math.max(A.cool, rand(0.6, 1.4)); }   // the crew needs a moment to switch
     }
     const PJ = A.pj && A.pj.hp > 0 && PROJ.includes(A.pj) ? A.pj : null;
     if (PJ) {
       const d = PJ.pos.distanceTo(u.pos);
-      if (!A.burst || !A.jit) A.jit = V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(d * 0.0035);   // the gunner's error, new for each burst
+      if (!A.burst || !A.jit) A.jit = V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(d * (u.S.radar ? 0.0004 : 0.0035));   // the gunner's error, new for each burst
       const tc = V3().copy(PJ.pos).addScaledVector(PJ.vel, dt).add(A.jit);   // the shot is a ray: aim where it is, no lead
       const on = aimTurret(u, tc, dt); A.cool -= dt;
-      if (on && A.cool <= 0) { if (!A.burst) A.burst = Math.floor(rand(4, 8)); if (vehFire(u)) { A.burst--; if (A.burst <= 0) { A.cool = rand(0.6, 1.3); A.jit = null; } } }
+      if (on && A.cool <= 0 && (!u.S.radar || radarSafe(u))) { if (!A.burst) A.burst = Math.floor(rand(4, 8)) * (u.S.radar ? 3 : 1); if (vehFire(u)) { A.burst--; if (A.burst <= 0) { A.cool = u.S.radar ? rand(0.1, 0.2) : rand(0.6, 1.3); A.jit = null; } } }
     }
     const T = !PJ && A.target && A.target.alive ? A.target : null;
     if (T) {
       const tc = unitCenter(T, V3()); if (isAir(T) && T.vel) tc.addScaledVector(T.vel, tc.distanceTo(u.pos) / 850);
       const on = aimTurret(u, tc, dt); A.cool -= dt;
-      if (on && A.cool <= 0) {
+      if (on && A.cool <= 0 && (!u.S.radar || radarSafe(u))) {
         if (u.S.gun === 'kpvt' || u.S.gun === 'hmg' || u.S.gun === 'zu') { if (!A.burst) A.burst = Math.floor(rand(4, 9)); if (vehFire(u)) { A.burst--; if (A.burst <= 0) A.cool = rand(0.8, 2) ; } }
         else if (T.kind === 'man' && u.S.mg && tc.distanceTo(u.pos) < 300) { if (vehFire(u, 'mg')) { A.burst = (A.burst || Math.floor(rand(5, 12))) - 1; if (A.burst <= 0) A.cool = rand(0.8, 1.8); } if (Math.random() < dt * 0.3) vehFire(u); }
         else if (vehFire(u)) A.cool = rand(0.5, 1.5);

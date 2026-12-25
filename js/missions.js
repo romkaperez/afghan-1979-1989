@@ -458,7 +458,7 @@ function pickPoint(side, from) {
   return M.pts[0];
 }
 function orderUnit(u) {
-  if (u.S && u.S.arty) return;   // the batteries fire from the rear
+  if (u.S && u.S.arty || u.post) return;   // the batteries fire from the rear, the airfield's guards stay at their posts
   const M = MISSION, A = u.ai, p = pickPoint(u.side, u.pos); A.bt = rand(30, 50); A.pt = p;
   if (u.kind === 'man') { A.mode = 'advance'; A.goal = V3(p.x + rand(-1, 1) * p.r * 0.7, 0, p.z + rand(-1, 1) * p.r * 0.7); A.home = A.goal.clone(); }
   else if (u.cls === 'heli' && (u.cargo > 0 || u.S.seats)) { const b = MAP.bases[u.side], dx = b.x - p.x, dz = b.z - p.z, L = Math.hypot(dx, dz) || 1, k = p.r + 70; A.lz = V3(p.x + dx / L * k, 0, p.z + dz / L * k); A.phase = A.phase || 'go'; A.home = V3(b.x, 0, b.z); A.bt = 999; }

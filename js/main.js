@@ -47,7 +47,7 @@ const STR = {
   },
 };
 STR.en = STR_EN; STR_EN.lmb = 'LMB';
-for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], BOMBER_STR[l], AERO_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
+for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], BOMBER_STR[l], AERO_STR[l], AD_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
 const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 
 // ======================= SETTINGS =======================

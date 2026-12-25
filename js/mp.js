@@ -266,7 +266,7 @@ function netOwnState() {
 const netSid = u => !u ? 0 : MP.host ? u.id || 0 : (u === PL.body || u.own) ? u.id : 0;
 const netUnit = id => !id ? null : MP.host ? NET.byId.get(id) || UNITS.find(u => u.id === id) || null : NET.map.get(id) || null;
 const netFrom = (sid, c) => !sid ? null : c ? NET.av.get(c.peer + ':' + sid) || null : NET.map.get(sid) || null;
-const HEAVY = { hmg: 1, kpvt: 1, yakb: 1, gsh30: 1, gsh23: 1, zu: 1, pkm: 1 };
+const HEAVY = { hmg: 1, kpvt: 1, yakb: 1, gsh30: 1, gsh23: 1, zu: 1, zur: 1, pkm: 1 };
 function netEvents(list, c) {
   if (!NET.ready || !MISSION) return;
   MP.replay = true;
@@ -348,7 +348,7 @@ blast = function (p, size, radius, dmg, from, kind = 'blast') {
   return _blast(p, size, radius, dmg, from, kind);
 };
 // the one who launched a munition decides when it is shot down, the others burst their copy where he says
-onProjDown = p => { if (netLive() && p.nid && !p.rep) NET.ev.push(['pk', p.nid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)]); };
+const _mpDown = onProjDown; onProjDown = p => { _mpDown(p); if (netLive() && p.nid && !p.rep) NET.ev.push(['pk', p.nid, r2(p.pos.x), r2(p.pos.y), r2(p.pos.z)]); };
 const _updateProjectiles = updateProjectiles;
 updateProjectiles = function (dt) { MP.q++; try { _updateProjectiles(dt); } finally { MP.q--; } };
 const _damage = damage;

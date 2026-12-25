@@ -434,10 +434,10 @@ let tracerN = 0;
 function fireBullet(o, dir, cal, shooter, spread = 0) {
   const C = CAL[cal]; if (shooter && PL.body && shooter.side !== PL.side) shooter.spotT = 4;
   const d = _v1.copy(dir); if (spread) { d.x += rand(-1, 1) * spread; d.y += rand(-1, 1) * spread; d.z += rand(-1, 1) * spread; } d.normalize();
-  const D = d.clone(), r = castRay(o, D, 1200, shooter && shooter.inVeh ? shooter.inVeh : shooter);
-  const pr = rayProj(o, D, r ? r.t : 1200, shooter && shooter.inVeh ? shooter.inVeh : shooter);   // a bomb or a missile in the way
-  const end = V3().copy(o).addScaledVector(D, pr ? pr.t : r ? r.t : 1200);
-  if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu') tracer(V3().copy(o).addScaledVector(D, 2), end, C.sp);
+  const D = d.clone(), far = C.range || 1200, r = castRay(o, D, far, shooter && shooter.inVeh ? shooter.inVeh : shooter);
+  const pr = rayProj(o, D, r ? r.t : far, shooter && shooter.inVeh ? shooter.inVeh : shooter);   // a bomb or a missile in the way
+  const end = V3().copy(o).addScaledVector(D, pr ? pr.t : r ? r.t : far);
+  if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu' || cal === 'zur') tracer(V3().copy(o).addScaledVector(D, 2), end, C.sp);
   // a bullet cracking past the player's head
   if (shooter && PL.body && shooter.side !== PL.side) { _v2.copy(camera.position).sub(o); const al = _v2.dot(D); if (al > 5 && al < (r ? r.t : 1200)) { const miss = _v2.addScaledVector(D, -al).length(); if (miss < 3) { SND.crack(camera.position); PL.supp = Math.min(1, PL.supp + 0.25); } } }
   if (pr) {

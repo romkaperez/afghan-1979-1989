@@ -129,7 +129,7 @@ function samAI(u, dt) {
   const A = u.ai, S = u.S.sam;
   if ((A.sT = (A.sT || 0) - dt) <= 0) {
     A.sT = rand(0.4, 0.8);
-    const t = findTarget(u, S.range, t => samAir(u, t));
+    const t = findTarget(u, adNear(u, S.range), t => samAir(u, t));
     if (t !== A.sTgt) { A.sTgt = t; A.sLk = 0; }
   }
   const T = A.sTgt && A.sTgt.alive && samAir(u, A.sTgt) ? A.sTgt : null; if (!T) return;
