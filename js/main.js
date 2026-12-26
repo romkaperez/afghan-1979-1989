@@ -47,7 +47,7 @@ const STR = {
   },
 };
 STR.en = STR_EN; STR_EN.lmb = 'LMB';
-for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], BOMBER_STR[l], AERO_STR[l], AD_STR[l], NUKE_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
+for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], HUNTER_STR[l], BOMBER_STR[l], AERO_STR[l], AD_STR[l], NUKE_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
 const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 
 // ======================= SETTINGS =======================
@@ -127,7 +127,7 @@ const HUD = {
       else if (!V && B.alive) { const n = nearestUse(), fl = !n || n.kind !== 'veh' ? nearLift() : null;
         if (fl && canLift(fl)) p = tr('veh_' + fl.type) + ': ' + ((fl.S.seats || 0) > 0 ? 'F — ' + tr('rideIn') + (fl.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : 'F / T — ' + tr('rideTop'));
         else if (n) p =n.kind === 'veh' ? 'E — ' + tr('enter') + tr('veh_' + n.u.type) + (n.u.kit ? ' · F — ' + tr('kitFold') : '') + (canLift(n.u) ? (canRideIn(n.u) ? ' · F — ' + tr('rideIn') : '') + (n.u.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : '') : n.kind === 'trap' ? 'E ' + tr('hold') + ' — ' + tr('clear') : 'E ' + tr('hold') + ' — ' + (n.label || ''); }
-      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? (V.onGear ? 'cRoll' : 'cPlane') : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : 'cTank') + (V.S.fiber ? ' · G ' + tr('fiberKey') : '') + (isAir(V) && !V.onGear ? ' · J ' + tr('ejKey') : '') + (V.cls === 'plane' && !V.onGear ? ' · L ' + tr('gearKey') + ' · Z ' + tr('brk') : '') + tr('callKeys') + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
+      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? (V.onGear ? 'cRoll' : 'cPlane') : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : V.S.hunt ? 'cHunt' : 'cTank') + (V.S.fiber && !V.S.hunt ? ' · G ' + tr('fiberKey') : '') + (isAir(V) && !V.onGear ? ' · J ' + tr('ejKey') : '') + (V.cls === 'plane' && !V.onGear ? ' · L ' + tr('gearKey') + ' · Z ' + tr('brk') : '') + tr('callKeys') + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
       $('prompt').textContent = p;
       updateObjectives();
     }
