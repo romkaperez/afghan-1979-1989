@@ -722,7 +722,7 @@ function updateProjectiles(dt) {
 }
 // a munition shot down in the air: it goes off where it is, without its cluster or fire, plus smoke and burning bits
 function projBurst(p) {
-  p.hp = 0; p.down = false;
+  p.hp = 0; p.down = false; p.burst = true;
   const S = p.S; p.S = Object.assign({}, S, { cluster: 0, fire: 0, mega: 0 });
   explode(p, p.pos);
   for (let k = 0; k < 14; k++) SMOKE.add(p.pos.x, p.pos.y, p.pos.z, rand(-4, 4) + p.vel.x * 0.1, rand(-6, 2), rand(-4, 4) + p.vel.z * 0.1, rand(3, 6), 3, 9, 0x3a3631, 0x6a645c, 0.8, 0, 1.2, -0.05);

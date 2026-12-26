@@ -741,7 +741,7 @@ function airWeapons(u, dt) {
       const kab = PSPEC[u.bombK || 'bomb'].guided && u.mgT <= 0 && u.ammoB > 0, T = kab ? kabTarget(u) : null;
       airFire(u, 'bomb', T && T.p, T && T.u); if (kab) HUD.msg(tr(T && T.u ? 'kabLock' : T && T.p ? 'kabGo' : 'kabNone'));
     }
-    else if (w === 'cm' && u.mgT <= 0 && u.ammoC > 0) { const T = kabTarget(u); airFire(u, 'cm', T.p, T.u); HUD.msg(tr('cmGo')); }
+    else if (w === 'cm' && u.mgT <= 0 && u.ammoC > 0) { const T = kabTarget(u); if (airFire(u, 'cm', T.p, T.u) !== false) HUD.msg(tr(u.cmK ? 'cxGo' : 'cmGo')); }
     else if (w === 'agm' && PL.agmCd <= 0 && u.ammoG > 0) { PL.agmCd = 1.2; airFire(u, 'agm', ap); }
     else if (w === 'aam' && PL.lockU && PL.lockT > 1 && PL.aamCd <= 0) { airFire(u, 'aam', null, PL.lockU); PL.aamCd = 1.5; PL.lockT = 0; }
   };

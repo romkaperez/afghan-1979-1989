@@ -311,11 +311,12 @@ function netEvent(e, c) {
     if (a.kind === 'veh') for (const u of UNITS) if (u.inVeh === a) u.inVeh = null;
     kill(a, netUnit(e[2]), KINDS[e[3]] || 'bullet');
   } else if (t === 'c' && c) {   // a guest called for support: the host sends the aircraft or the shells
-    const fn = [callAirstrike, callBombers, callMortars, callRockets, (p, s) => callHeavy(p, s, 1), (p, s) => callHeavy(p, s, 2), (p, s) => callHeavy(p, s, 3, netAvatarOf(c)), (p, s) => callHeavy(p, s, 4)][e[1]]; if (fn) fn(V3(e[2], e[3], e[4]), e[5] === 'muj' ? 'muj' : 'sov');
+    const fn = [callAirstrike, callBombers, callMortars, callRockets, (p, s) => callHeavy(p, s, 1), (p, s) => callHeavy(p, s, 2), (p, s) => callHeavy(p, s, 3, netAvatarOf(c)), (p, s) => callHeavy(p, s, 4), (p, s) => callHeavy(p, s, 5, netAvatarOf(c))][e[1]]; if (fn) fn(V3(e[2], e[3], e[4]), e[5] === 'muj' ? 'muj' : 'sov');
   } else if (t === 'td') { if (!c) setDayTime(e[1] ? 'night' : 'day');   // the host's code for day or night
   } else if (t === 'jm') {   // someone switched his missile jammer on
     const u = netFrom(e[1], c); if (u) { jamOn(u, true); if (c) NET.rel.push([c, ['jm', u.id]]); }
   } else if (t === 'nk') { if (!c) nkSay(e[1], e[2], e[3], e[4]);   // nuclear escalation: the host's news
+  } else if (t === 'nx') { if (c) cxAim(e[1], +e[2], +e[3]);   // a guest's Kh-102: where it goes
   } else if (t === 'dq' && c) {   // a guest came in: everything dug before him
     for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(2), 0, +D.z.toFixed(2), +D.yaw.toFixed(3)]]);
   } else if (t === 'dg') {   // someone dug a parapet or a dugout, or set a lamp down
