@@ -47,7 +47,7 @@ const STR = {
   },
 };
 STR.en = STR_EN; STR_EN.lmb = 'LMB';
-for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], BOMBER_STR[l], AERO_STR[l], AD_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
+for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], BOMBER_STR[l], AERO_STR[l], AD_STR[l], NUKE_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
 const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 
 // ======================= SETTINGS =======================
@@ -247,19 +247,26 @@ function missionMenu(side) {
   GAME.side = side; const box = $('mList'); box.innerHTML = '';
   $('mSide').textContent = tr(side === 'sov' ? 'sideSov' : 'sideMuj');
   const head = t => { const h = document.createElement('div'); h.className = 'sect'; h.textContent = t; box.appendChild(h); };
-  for (const d of [...BATTLES, ...WAR_BATTLES]) {
+  for (const d of [...BATTLES, ...(MP.on ? [] : NUKE_BATTLES), ...WAR_BATTLES]) {   // (the nuclear mode is for one player)
+    if (d === NUKE_BATTLES[0]) head(tr('nkSect'));
     if (d === WAR_BATTLES[0]) head(tr('warSect'));
     const b = document.createElement('button'); b.className = 'mis' + (d.war ? ' war' : '');
-    const brief = Lx(d.brief[side]), first = d.war ? brief.slice(Lx(WAR_PRE).length).split('. ')[0] : brief.split('. ')[0];
-    b.innerHTML = `<b>${d.war ? '⚔ ' : ''}${Lx(d.name[side])}</b>${CFG.done[d.id + '_' + side] ? ' <span class="ok">✓ ' + tr('done') + '</span>' : ''}<small>${Lx(MAPS[d.map].name)}${d.war ? ' · ' + tr('warTag') : ''} — ${first}.</small>`;
+    const brief = Lx(d.brief[side]), first = d.war ? brief.slice(Lx(d.nuke ? NK_PRE : WAR_PRE).length).split('. ')[0] : brief.split('. ')[0];
+    b.innerHTML = `<b>${d.nuke ? '☢ ' : d.war ? '⚔ ' : ''}${Lx(d.name[side])}</b>${CFG.done[d.id + '_' + side] ? ' <span class="ok">✓ ' + tr('done') + '</span>' : ''}<small>${Lx(MAPS[d.map].name)}${d.war ? ' · ' + tr('warTag') : ''}${d.nuke ? ' · ' + tr('nkTag') : ''} — ${first}.</small>`;
     b.onclick = () => briefing(d); box.appendChild(b);
   }
   show('mMis');
 }
+function dayPick(d) {   // how long a day lasts: only where day and night change, that is in the big war
+  const el = $('bDay'), cur = DAY_LENS.includes(CFG.dayLen) ? CFG.dayLen : 20; el.style.display = d.war ? '' : 'none'; el.innerHTML = ''; if (!d.war) return;
+  const t = document.createElement('div'); t.style.cssText = 'width:100%'; el.appendChild(t);
+  t.textContent = Lx({ ru: 'Длина суток, минут (половина день, половина ночь)', uk: 'Довжина доби, хвилин (половина день, половина ніч)', en: 'Length of a day, minutes (half day, half night)' });
+  for (const n of DAY_LENS) { const b = document.createElement('button'); b.textContent = n; b.style.cssText = 'min-width:90px' + (n === cur ? ';outline:2px solid #f2c94c;color:#f2c94c' : ';opacity:.7'); b.onclick = () => { CFG.dayLen = n; saveCfg(); dayPick(d); }; el.appendChild(b); }
+}
 function briefing(d) {
   GAME.mission = d; const side = GAME.side;
   $('bName').textContent = Lx(d.name[side]); $('bText').textContent = Lx(d.brief[side]); $('bHelp').textContent = tr('help') + ', ' + tr('help2');
-  show('mBrief');
+  dayPick(d); show('mBrief');
 }
 // ---- the loadout screen: before the battle and after every death ----
 function curLoad() {

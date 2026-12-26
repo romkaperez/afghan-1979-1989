@@ -14,6 +14,7 @@ function strikeShow(on) {
 function strikeDraw() {
   const w = strikeWait(); STRIKE.w = w;
   const muj = PL.side === 'muj', fast = PL.char && PL.char.fastSupport, l = [tr(fast ? 'stR' : muj ? 'st0M' : 'st0'), tr(muj ? 'st1M' : 'st1'), tr(muj ? 'st2M' : 'st2')];
+  if (MISSION && MISSION.nk) l.push(MISSION.nk.ch[PL.side] > 0 ? '<span style="color:#ffb060">☢ ' + tr('st3') + '</span>' : '<span style="opacity:.6">☢ ' + tr('st3no') + '</span>');
   strikeBox.innerHTML = `<b style="color:#f2c94c">${tr('stTitle')}</b>` + l.map((s, i) => `<br><b style="color:#f2c94c">${i + 1}</b> — ${s}`).join('') + `<br><small>${w ? '<span style="color:#e8836f">' + tr('stWait').replace('%', w) + '</span>' : tr(PL.veh ? 'stHintV' : 'stHint')}</small>`;
 }
 const _strikeKey = playerKey;
@@ -23,8 +24,9 @@ playerKey = function (code) {
     if (PL.evacMap === 'bomb' && code === 'KeyN') { PL.evacMap = null; SND.click(); return; }
     if (PL.evacMap) return _strikeKey(code);
     if (STRIKE.open) {
-      const k = ['Digit1', 'Digit2', 'Digit3'].indexOf(code);
-      if (k >= 0 && strikeWait()) { STRIKE.t = 8; SND.click(); return; }   // not ready: the menu shows how long
+      const k = ['Digit1', 'Digit2', 'Digit3', MISSION && MISSION.nk ? 'Digit4' : ''].indexOf(code);
+      if (k === 3 && MISSION.nk.ch[PL.side] < 1) { STRIKE.t = 8; HUD.msg(tr('nkNone')); SND.click(); return; }
+      if (k >= 0 && k < 3 && strikeWait()) { STRIKE.t = 8; SND.click(); return; }   // not ready: the menu shows how long
       if (k >= 0) { strikeShow(false); PL.strike = k; SND.click(); if (PL.veh) { PL.callMap = null; _strikeKey('KeyN'); } else if (strikeSees()) callBomb(); else strikeMap(); return; }
       strikeShow(false); if (code === 'KeyN') { SND.click(); return; }
     } else if (code === 'KeyN' && MISSION && PL.callMap !== 'bomb') {

@@ -168,7 +168,7 @@ function updateAtmo(dt) {
 }
 
 // ======================= DAY, NIGHT AND WEATHER (the big war) =======================
-// A day passes in 40 minutes: about 25 of daylight, a red sunset, a moonlit night, a grey dawn. Over it the weather
+// A day passes in 40, 20 or 10 minutes (chosen before the battle), half of it daylight: a red sunset, a moonlit night, a grey dawn. Over it the weather
 // wanders: clear, broken cloud, overcast, rain (snow in the mountains, a dust storm in the desert), fog. Night and
 // bad weather shorten everyone's sight: WVIS scales how far the AI sees.
 const WEATHER = {
@@ -180,13 +180,14 @@ const WEATHER = {
 };
 const W_NEXT = { clear: ['cloudy', 'cloudy', 'fog'], cloudy: ['clear', 'overcast', 'overcast', 'fog'], overcast: ['cloudy', 'rain', 'rain'], rain: ['overcast'], fog: ['clear', 'cloudy'] };
 const W_IDS = Object.keys(WEATHER);
-const CYC = { on: false, p: 0.28, len: 2400, from: 'clear', to: 'clear', k: 1, next: 300, envT: 0, cloud: 0.3, rain: null, stars: null, snd: null, tw: 1, kind: 'rain' };
+const CYC = { on: false, p: 0.28, len: 1200, from: 'clear', to: 'clear', k: 1, next: 300, envT: 0, cloud: 0.3, rain: null, stars: null, snd: null, tw: 1, kind: 'rain' };
+const CYC_NIGHT = 0.1916, DAY_LENS = [40, 20, 10];   // half of the night's share of the sun's circle; minutes to choose from before the battle
 let WVIS = 1;
 const SKYK = { base: 1, noon: 0.2, grey: 0.5 };
 const NIGHT = { moon: 0.12, amb: 0.05, exp: 0.2 };   // how dark the night is: moonlight, the ambient floor, the eye's adjustment   // how much the big war's sky is dimmed (see cycleUpdate)
 const _cs = V3(), _cm = V3(), _cc = new THREE.Color(), _cc2 = new THREE.Color();
 function cycleStart(def) {
-  CYC.on = true; CYC.p = 0.27; CYC.k = 1; CYC.next = rand(240, 420); CYC.envT = 0; CYC.tw = 1;
+  CYC.on = true; CYC.len = (DAY_LENS.includes(CFG.dayLen) ? CFG.dayLen : 20) * 60; CYC.p = 0.27; CYC.k = 1; CYC.next = rand(240, 420); CYC.envT = 0; CYC.tw = 1;
   CYC.kind = def.biome === 'snow' ? 'snow' : def.biome === 'desert' ? 'dust' : 'rain';
   CYC.from = CYC.to = def.look === 'winter' ? 'overcast' : def.look === 'forest' || def.look === 'trench' ? 'cloudy' : 'clear';
   if (CYC.kind === 'snow' && !AT.snow) snowfall({ snow: 1 });
@@ -202,15 +203,15 @@ function cycleStop() {
   if (MAP) { scene.fog.color.setHex(AT.fogC0); scene.fog.density = AT.fogD0; setAtmo(MAP.atmo || MAP.id); }
 }
 // the host's word on the hour and the sky, for a guest
-const cycPack = () => [CYC.p, W_IDS.indexOf(CYC.from), W_IDS.indexOf(CYC.to), CYC.k, CYC.next];
+const cycPack = () => [CYC.p, W_IDS.indexOf(CYC.from), W_IDS.indexOf(CYC.to), CYC.k, CYC.next, CYC.len];
 function cycUnpack(a) {
   if (!CYC.on || !a) return;
   if (Math.abs(wrapA((a[0] - CYC.p) * 6.283)) > 0.02) CYC.p = a[0];
-  CYC.from = W_IDS[a[1]] || CYC.from; CYC.to = W_IDS[a[2]] || CYC.to; CYC.k = a[3]; CYC.next = a[4];
+  CYC.from = W_IDS[a[1]] || CYC.from; CYC.to = W_IDS[a[2]] || CYC.to; CYC.k = a[3]; CYC.next = a[4]; if (a[5] > 0) CYC.len = a[5];
 }
 function cycleUpdate(dt) {
   if (!CYC.on || !AT.cur) return;
-  CYC.p = (CYC.p + dt / CYC.len) % 1;
+  CYC.p = (CYC.p + dt * 2 / CYC.len * (Math.abs(CYC.p - 0.5) < 0.5 - CYC_NIGHT ? 1 - 2 * CYC_NIGHT : 2 * CYC_NIGHT)) % 1;   // half of the length is day, half is night
   // the weather moves on (the host decides; a guest follows)
   if ((CYC.next -= dt) <= 0 && CYC.k >= 1 && !MP.client) {
     CYC.from = CYC.to; CYC.to = pick(W_NEXT[CYC.to]); CYC.k = 0; CYC.next = rand(240, 540);

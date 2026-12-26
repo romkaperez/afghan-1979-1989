@@ -394,9 +394,9 @@ const BATTLES = [
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 // ---- the big war: every battle again on its map stretched to 25 km, a thousand men a side ----
 const WAR_PRE = {
-  ru: 'Большая война: 25×25 км, по 1000 бойцов с каждой стороны отделениями по 10 человек. Сутки проходят за 40 минут, погода меняется. ',
-  uk: 'Велика війна: 25×25 км, по 1000 бійців з кожного боку відділеннями по 10 людей. Доба минає за 40 хвилин, погода змінюється. ',
-  en: 'Total war: 25×25 km, a thousand men a side in squads of ten. A day passes in 40 minutes and the weather changes. ',
+  ru: 'Большая война: 25×25 км, по 1000 бойцов с каждой стороны отделениями по 10 человек. День сменяется ночью, погода меняется. ',
+  uk: 'Велика війна: 25×25 км, по 1000 бійців з кожного боку відділеннями по 10 людей. День змінюється ніччю, погода змінюється. ',
+  en: 'Total war: 25×25 km, a thousand men a side in squads of ten. Day turns to night and the weather changes. ',
 };
 const WAR_BATTLES = BATTLES.map(b => {
   const md = MAPS[b.map + '_war'], F = b.force;
