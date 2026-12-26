@@ -94,7 +94,7 @@ POST.mat = new THREE.ShaderMaterial({
       vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * vig;            // vignette
       float n = fract(sin(dot(vUv * res + t * 61.0, vec2(12.9898, 78.233))) * 43758.5453);
       c += (n - 0.5) * 0.022;                                    // film grain
-      if (mono > 0.5) { float g = dot(c, vec3(0.3, 0.59, 0.11)); g = (g - 0.5) * 1.35 + 0.5; g *= 0.9 + 0.1 * sin(vUv.y * res.y * 1.6); g += (n - 0.5) * 0.12; c = vec3(g * 0.92, g, g * 0.95); }   // the missile's TV camera
+      if (mono > 0.5) { float g = dot(c, vec3(0.3, 0.59, 0.11)); g = (g - 0.5) * 1.35 + 0.5; g *= 0.9 + 0.1 * sin(vUv.y * res.y * 1.6); g += (n - 0.5) * 0.12; c = vec3(g * 0.92, g, g * 0.95); }   // the missile's thermal camera
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
     }`,
   depthTest: false, depthWrite: false
