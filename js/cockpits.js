@@ -170,7 +170,7 @@ function buildFighterCockpit(o) {
     part(s0, BOX(0.24, 0.07, 2.6), skin, s * (W - 0.12), -0.2, L + 1.2);
   }
   barTo(s0, [-o.bow, o.bubble || o.two ? T + 0.05 : 0.12, L], [o.bow, o.bubble || o.two ? T + 0.05 : 0.12, L], o.rail, frame);
-  if (o.two) { cockSeat(g, 0, 1.55, west, true); part(s0, BOX(W * 1.7, 0.3, 0.1), dark, 0, -0.32, 0.8); const m = part(g, new THREE.SphereGeometry(0.13, 14, 10), smat(0xd8d8d0, 0.4), 0, 0.06, 1.42); m.scale.y = 1.15; part(g, BOX(0.17, 0.08, 0.06), dark, 0, 0.06, 1.31); part(g, BOX(0.4, 0.5, 0.22), smat(0x5b6242, 0.95), 0, -0.35, 1.42); }   // the man in the rear seat
+  if (o.two) { cockSeat(g, 0, 1.55, west, true); part(s0, BOX(W * 1.7, 0.3, 0.1), dark, 0, -0.32, 0.8); }   // the rear seat; the man in it is in crew.js
   if (!o.bubble) { part(s0, BOX(0.42, 0.3, 2.6), skin, 0, -0.02, L + 1.3); } else part(s0, BOX(0.36, 0.1, 2.6), skin, 0, -0.14, L + 1.3);
   ckWell(g, -W, W, T, -0.95, -1.0, dark);
   bake(s0); bake(flat); return g;
