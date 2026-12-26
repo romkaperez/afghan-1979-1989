@@ -11,6 +11,19 @@ cheatAdd('god', 'god бог'); cheatAdd('ammo', 'ammo патроны патро�
 cheatAdd('jump', 'jump прыжок стрибок'); cheatAdd('slow', 'slow медленно повільно'); cheatAdd('call', 'call вызов виклик'); cheatAdd('kill', 'kill убить вбити');
 cheatAdd('win', 'win победа перемога'); cheatAdd('help', 'help коды коди');
 cheatAdd('v:tank', 'tank танк'); cheatAdd('v:bmp', 'bmp бмп'); cheatAdd('v:car', 'car машина'); cheatAdd('v:grad', 'grad град'); cheatAdd('v:heli', 'heli вертолет вертолёт вертоліт'); cheatAdd('v:jet', 'jet самолет самолёт літак'); cheatAdd('v:tu160', 'tu160 ту160 b1 б1');
+// the nuclear escalation: its step at once (5 is calm, 1 is the brink), warheads, an enemy bomber, the last countdown, peace
+for (let i = 1; i <= 5; i++) cheatAdd('nk:' + i, ['эскалация', 'ескалация', 'эскалацыя', 'ескалацыя', 'ескалація', 'эск', 'еск', 'ступень', 'ступінь', 'уровень', 'рівень', 'левел', 'escalation', 'esc', 'level', 'defcon'].map(w => w + i + ' ' + i + w).join(' '));
+cheatAdd('nk:ch', 'заряд заряды заряди nuke ядерка'); cheatAdd('nk:raid', 'налет налёт наліт raid'); cheatAdd('nk:end', 'апокалипсис апокаліпсис doomsday'); cheatAdd('nk:peace', 'мир peace');
+const CHEAT_ESC = { 1: 85, 2: 65, 3: 40, 4: 25, 5: 10 };
+function cheatNuke(k) {
+  const K = MISSION.nk; if (!K) { HUD.msg(tr('chNuke')); return; }
+  if (CHEAT_ESC[k]) { K.esc = CHEAT_ESC[k]; K.count = null; HUD.msg(tr('nkEsc') + ' ' + K.esc + '% · ' + tr('nkStep') + ' ' + k); return; }
+  if (k === 'ch') K.ch[PL.side] += 3;
+  else if (k === 'raid') { const e = other(PL.side), at = nkMe(); K.ch[e]++; nkLaunch(at.x, at.z, e); }
+  else if (k === 'end') K.esc = 100;
+  else { K.esc = 0; K.count = null; K.ch.sov = K.ch.muj = 0; }
+  HUD.msg(tr('chOk'));
+}
 const CHEAT_VEH = { tank: ['t62', 'm60'], bmp: ['bmp', 'm113'], car: ['uaz', 'jeep'], grad: ['grad', 'mlrs'], heli: ['mi24', 'ah1'], jet: ['su25', 'f4'], tu160: ['tu160', 'b1b'] };
 // typed with the other keyboard layout on: «yjxm» is «ночь», «тшпре» is «night»
 const KB_EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,.`", KB_RU = 'йцукенгшщзхъфывапролджэячсмитьбюё', KB_UK = "йцукенгшщзхїфівапролджєячсмитьбю'";
@@ -52,6 +65,7 @@ function cheatRun(w) {
     for (const u of UNITS.slice()) if (u.alive && u.side === other(PL.side) && !u.inVeh && u.pos.distanceTo(at) < 400) { kill(u, PL.body, 'blast'); n++; }
     HUD.msg(tr('chKill').replace('%', n)); return;
   }
+  if (k.startsWith('nk:')) { cheatNuke(k.slice(3)); return; }
   if (k.startsWith('v:')) cheatVeh(CHEAT_VEH[k.slice(2)][PL.side === 'muj' ? 1 : 0]);
 }
 // a machine out of nowhere: beside you on the ground, aircraft already flying with you in them
@@ -130,10 +144,10 @@ const _chStop = cycleStop;
 cycleStop = function () { CHEAT.hold = null; _chStop(); };
 
 const CHEAT_STR = {
-  ru: { chNo: 'Нет такого кода', chHost: 'Коды вводит только хозяин игры', chDay: 'Код принят: день', chNight: 'Код принят: ночь', chSolo: 'В сетевой игре работают только день и ночь', chOk: 'Код принят', chOn: 'вкл', chOff: 'выкл', chFoot: 'Сначала выйди: код для пешего на суше', chVeh: 'Машина рядом: подойди и нажми E', chKill: 'Уничтожено рядом: %', ch_god: 'Бессмертие', ch_ammo: 'Бесконечные патроны', ch_speed: 'Быстрый бег', ch_jump: 'Высокий прыжок', ch_slow: 'Замедление', ch_call: 'Вызовы без ожидания',
-    chList: 'день, ночь = время суток|ясно, дождь, туман = погода|бог = бессмертие|патроны = бесконечный боезапас|лечи = здоровье и ремонт|скорость, прыжок = быстрый бег, высокий прыжок|медленно = замедление времени|вызов = авиация и подмога без ожидания|танк, бмп, машина, град = техника рядом|вертолет, самолет, ту160 = сразу в небе|убить = все враги в 400 м|победа = выиграть бой' },
-  uk: { chNo: 'Немає такого коду', chHost: 'Коди вводить лише господар гри', chDay: 'Код прийнято: день', chNight: 'Код прийнято: ніч', chSolo: 'У мережевій грі працюють лише день і ніч', chOk: 'Код прийнято', chOn: 'увімк', chOff: 'вимк', chFoot: 'Спершу вийди: код для пішого на суші', chVeh: 'Машина поруч: підійди й натисни E', chKill: 'Знищено поруч: %', ch_god: 'Безсмертя', ch_ammo: 'Нескінченні набої', ch_speed: 'Швидкий біг', ch_jump: 'Високий стрибок', ch_slow: 'Сповільнення', ch_call: 'Виклики без очікування',
-    chList: 'день, ніч = час доби|ясно, дощ, туман = погода|бог = безсмертя|патрони = нескінченний боєзапас|лікуй = здоров’я й ремонт|швидкість, стрибок = швидкий біг, високий стрибок|повільно = сповільнення часу|виклик = авіація й підмога без очікування|танк, бмп, машина, град = техніка поруч|вертоліт, літак, ту160 = одразу в небі|вбити = усі вороги в 400 м|перемога = виграти бій' },
-  en: { chNo: 'No such code', chHost: 'Only the host can enter codes', chDay: 'Code accepted: day', chNight: 'Code accepted: night', chSolo: 'Only day and night work in a network game', chOk: 'Code accepted', chOn: 'on', chOff: 'off', chFoot: 'Get out first: this works on foot, on land', chVeh: 'The vehicle is beside you: walk up and press E', chKill: 'Destroyed nearby: %', ch_god: 'Invulnerable', ch_ammo: 'Endless ammo', ch_speed: 'Fast run', ch_jump: 'High jump', ch_slow: 'Slow motion', ch_call: 'Support without waiting',
-    chList: 'day, night = time of day|clear, rain, fog = weather|god = invulnerable|ammo = endless ammo|heal = health and repair|speed, jump = fast run, high jump|slow = slow motion|call = air support and reinforcements without waiting|tank, bmp, car, grad = a vehicle beside you|heli, jet, tu160 = straight into the air|kill = every enemy within 400 m|win = win the battle' },
+  ru: { chNuke: 'Код работает только в «Ядерной эскалации»', chNo: 'Нет такого кода', chHost: 'Коды вводит только хозяин игры', chDay: 'Код принят: день', chNight: 'Код принят: ночь', chSolo: 'В сетевой игре работают только день и ночь', chOk: 'Код принят', chOn: 'вкл', chOff: 'выкл', chFoot: 'Сначала выйди: код для пешего на суше', chVeh: 'Машина рядом: подойди и нажми E', chKill: 'Уничтожено рядом: %', ch_god: 'Бессмертие', ch_ammo: 'Бесконечные патроны', ch_speed: 'Быстрый бег', ch_jump: 'Высокий прыжок', ch_slow: 'Замедление', ch_call: 'Вызовы без ожидания',
+    chList: 'день, ночь = время суток|ясно, дождь, туман = погода|бог = бессмертие|патроны = бесконечный боезапас|лечи = здоровье и ремонт|скорость, прыжок = быстрый бег, высокий прыжок|медленно = замедление времени|вызов = авиация и подмога без ожидания|танк, бмп, машина, град = техника рядом|вертолет, самолет, ту160 = сразу в небе|убить = все враги в 400 м|победа = выиграть бой|эскалация1 … эскалация5 = ступень эскалации (1 — на грани)|заряд = три ядерных заряда|налёт = вражеский ядерный бомбардировщик|апокалипсис = последний отсчёт|мир = шкала на ноль' },
+  uk: { chNuke: 'Код працює лише в «Ядерній ескалації»', chNo: 'Немає такого коду', chHost: 'Коди вводить лише господар гри', chDay: 'Код прийнято: день', chNight: 'Код прийнято: ніч', chSolo: 'У мережевій грі працюють лише день і ніч', chOk: 'Код прийнято', chOn: 'увімк', chOff: 'вимк', chFoot: 'Спершу вийди: код для пішого на суші', chVeh: 'Машина поруч: підійди й натисни E', chKill: 'Знищено поруч: %', ch_god: 'Безсмертя', ch_ammo: 'Нескінченні набої', ch_speed: 'Швидкий біг', ch_jump: 'Високий стрибок', ch_slow: 'Сповільнення', ch_call: 'Виклики без очікування',
+    chList: 'день, ніч = час доби|ясно, дощ, туман = погода|бог = безсмертя|патрони = нескінченний боєзапас|лікуй = здоров’я й ремонт|швидкість, стрибок = швидкий біг, високий стрибок|повільно = сповільнення часу|виклик = авіація й підмога без очікування|танк, бмп, машина, град = техніка поруч|вертоліт, літак, ту160 = одразу в небі|вбити = усі вороги в 400 м|перемога = виграти бій|ескалація1 … ескалація5 = ступінь ескалації (1 — на межі)|заряд = три ядерні заряди|наліт = ворожий ядерний бомбардувальник|апокаліпсис = останній відлік|мир = шкала на нуль' },
+  en: { chNuke: 'This code works only in Nuclear escalation', chNo: 'No such code', chHost: 'Only the host can enter codes', chDay: 'Code accepted: day', chNight: 'Code accepted: night', chSolo: 'Only day and night work in a network game', chOk: 'Code accepted', chOn: 'on', chOff: 'off', chFoot: 'Get out first: this works on foot, on land', chVeh: 'The vehicle is beside you: walk up and press E', chKill: 'Destroyed nearby: %', ch_god: 'Invulnerable', ch_ammo: 'Endless ammo', ch_speed: 'Fast run', ch_jump: 'High jump', ch_slow: 'Slow motion', ch_call: 'Support without waiting',
+    chList: 'day, night = time of day|clear, rain, fog = weather|god = invulnerable|ammo = endless ammo|heal = health and repair|speed, jump = fast run, high jump|slow = slow motion|call = air support and reinforcements without waiting|tank, bmp, car, grad = a vehicle beside you|heli, jet, tu160 = straight into the air|kill = every enemy within 400 m|win = win the battle|esc1 … esc5 = escalation step (1 is the brink)|nuke = three warheads|raid = an enemy nuclear bomber|doomsday = the last countdown|peace = the scale to zero' },
 };
