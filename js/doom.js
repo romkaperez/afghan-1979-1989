@@ -2,20 +2,20 @@
 // ======================= THE LAST BOMB =======================
 // The first of the two biggest bombs (tsar.js) has been dropped: it comes down on the target. White light, a fireball a
 // kilometre across, a mushroom to the clouds, then the shock wave rolls over the player and the war is over: won or lost.
-const DOOM = { D: 4500, fall: 9, wave: 7, H: 2300, air: 700, b: null, sm: null, fi: null };
+const DOOM = { D: 4600, fall: 9, wave: 9, H: 2300, air: 700, b: null, sm: null, fi: null };
 function doomStart(side, X, Z) {   // called on every player's computer: this side was the first to drop
   const M = MISSION, K = M && M.nk; if (!K || M.ended || DOOM.b) return;
-  // a blast beyond the edge of the picture is drawn nearer and smaller, so that it looks as big as it should
-  const me = camera.position, dist = Math.hypot(X - me.x, Z - me.z), far = camera.far * 0.6, fly = !!PL.veh && isAir(PL.veh) && !PL.veh.onGear, near = clamp(Math.max(dist, fly ? 2300 : 0) / 3500, 0.5, 1), k = dist > far ? far / dist : 1, D = Math.max(1500, dist * k), x = me.x + (X - me.x) * k, z = me.z + (Z - me.z) * k;
+  // the camera will circle round it at D metres (less with a short draw distance: then the whole scene is made smaller)
+  const D = Math.min(DOOM.D, camera.far * 0.68), k = D / DOOM.D, x = X, z = Z;
   if (!DOOM.sm) { DOOM.sm = new PSys(1500, smokeTex, false); DOOM.fi = new PSys(700, puffTex, true); for (const p of [DOOM.sm, DOOM.fi]) p.mat.uniforms.fogD = { value: 0 }; }
   const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x4c5348, roughness: 0.6, metalness: 0.3, fog: false }), red = new THREE.MeshBasicMaterial({ color: 0xd8402a, fog: false });
   const add = (geo, mat, y, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.rotation.y = ry; g.add(m); return m; };
   add(new THREE.CylinderGeometry(42, 42, 150, 28), dark, 0); add(new THREE.SphereGeometry(42, 28, 14), dark, -75).scale.y = 1.3; add(new THREE.CylinderGeometry(43, 43, 12, 28), red, -45); add(new THREE.CylinderGeometry(20, 42, 90, 28), dark, 120);
   for (let i = 0; i < 2; i++) add(new THREE.BoxGeometry(130, 60, 5), dark, 140, i * Math.PI / 2 + 0.6);
-  g.scale.setScalar(k * near); scene.add(g);
+  g.scale.setScalar(k); scene.add(g);
   const mark = document.createElement('div'); mark.style.cssText = 'position:absolute;transform:translate(0,-50%);font:700 18px sans-serif;color:#ff5a3c;text-shadow:0 0 6px #000;white-space:nowrap;pointer-events:none'; $('hud').appendChild(mark);
-  const h = heightAt(X, Z), at = V3(x, k < 1 ? me.y + (h - me.y) * k : h, z); DOOM.b = { M, t: 0, k: k * near, D, at, real: V3(X, h, Z), side, g, mark, win: M.win, fail: M.fail, n: 0, m: 0, w: 0 };
-  g.position.set(x, at.y + DOOM.H * k * near, z); if (PL.veh && PL.cam === 'fp') PL.cam = 'tp';
+  const h = heightAt(X, Z), at = V3(x, h, z); DOOM.b = { M, t: 0, k, D, at, real: V3(X, h, Z), side, g, mark, win: M.win, fail: M.fail, n: 0, m: 0, w: 0 };
+  g.position.set(x, at.y + DOOM.H * k, z);
   M.win = M.fail = () => {}; K.over = true;   // from here nobody can win any more
   HUD.radio(tr(side === PL.side ? 'tsWinR' : 'tsLoseR')); nkSiren();
   if (AU.ctx) tone(AU.master, anow() + 1, 'sine', 1500, 260, DOOM.fall - 1, 0.13, 0.5);
@@ -26,21 +26,20 @@ function doomClear() {
   for (const p of [DOOM.sm, DOOM.fi]) { p.n = 0; p.update(0); }
 }
 function doomBlast(B) {
-  const { at, k } = B; scene.remove(B.g); B.mark.style.display = 'none'; $('hud').style.opacity = 0; NK_FX.flash = 2.4; CAM.shake = Math.max(CAM.shake, 0.8);
+  const { at, k } = B; scene.remove(B.g); B.a0 = Math.atan2(camera.position.x - at.x, camera.position.z - at.z); if (PL.fiber) PL.fiber.t = 1e3; B.mark.style.display = 'none'; $('hud').style.opacity = 0; NK_FX.flash = 2.4; CAM.shake = Math.max(CAM.shake, 0.8);
   B.ball = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xfff4d8, transparent: true, fog: false, depthWrite: false })); B.ball.position.copy(at); B.ball.renderOrder = 1; scene.add(B.ball);
   B.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { a: { value: 1 } },
     vertexShader: 'varying float f; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); f = 1.0 - abs(dot(n, normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'varying float f; uniform float a; void main(){ gl_FragColor = vec4(1.0, 0.95, 0.86, a * (0.04 + 0.6 * f * f * f * f)); }' }));
   B.dome.position.copy(at); B.dome.renderOrder = 4; scene.add(B.dome);
   flashLight(V3(at.x, at.y + 1500 * k, at.z), 700, 14000, 7);
-  if (AU.ctx) burst(AU.master, anow(), 'lowpass', 70, 0.6, DOOM.wave, 0.5, 2);
+  if (AU.ctx) { const n = anow(); burst(AU.master, n, 'lowpass', 90, 0.6, DOOM.wave, 0.9, 0.05); tone(AU.master, n, 'sine', 55, 20, 3, 0.9, 0.02); }
 }
 // the shock wave is here: the war is over
 function doomHit(B) {
   B.hit = true; CAM.shake = 5; NK_FX.flash = Math.max(NK_FX.flash, 0.7); PL.deaf = Math.max(PL.deaf, 3);
   if (AU.ctx) { const t = anow(); burst(AU.master, t, 'lowpass', 140, 0.6, 9, 2, 0.02); burst(AU.master, t, 'lowpass', 1000, 0.5, 2.4, 1.4, 0.004); tone(AU.master, t, 'sine', 44, 15, 6, 1.6, 0.02); }
-  const c = camera.position; B.M.win = B.win; B.M.fail = B.fail; if (B.side === PL.side) B.M.win(); else B.M.fail(tr('nkEnd'));
-  for (let i = 0; i < 120; i++) { const a = rand(0, 6.28), r = rand(5, 130), x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r, d = V3(c.x - B.at.x, 0, c.z - B.at.z).normalize().multiplyScalar(rand(50, 120)); SMOKE.add(x, heightAt(x, z) + rand(0, 14), z, d.x, rand(2, 12), d.z, rand(3, 6), 10, rand(40, 80), 0xc0a884, 0xb09a80, 0.7, 0, 0.4, 0); }
+  B.M.win = B.win; B.M.fail = B.fail; if (B.side === PL.side) B.M.win(); else B.M.fail(tr('nkEnd'));
   if (MP.client) return;
   const L = UNITS.filter(u => u.alive && !u.isPlayer && !u.player && !u.inVeh && !u.mirror && !u.remote && !u.rplayer).map(u => [u, u.pos.distanceTo(B.real)]).filter(q => q[1] < 3500).sort((a, b) => a[1] - b[1]).slice(0, 40);
   for (const [u] of L) damage(u, 1e5, 'blast', null, 'body', V3().copy(u.pos).sub(B.at).normalize());
@@ -80,20 +79,22 @@ function doomTick(dt) {
 }
 const _doomAtmo = updateAtmo;
 updateAtmo = function (dt) { _doomAtmo(dt); if (GAME.state === 'pause' && !MP.on || !DOOM.b) return; doomTick(dt); if (DOOM.b) { DOOM.sm.update(dt); DOOM.fi.update(dt); } };
-// the camera turns to the bomb by itself: from a machine it steps back so that the machine stands before the blast
-const _doomFrame = renderFrame, _dmT = V3(), _dmP = V3(), _dmM = new THREE.Matrix4(), _dmQ = new THREE.Quaternion(), _dmQ0 = new THREE.Quaternion();
-renderFrame = function (dt) {
-  const B = DOOM.b; if (!B || GAME.state === 'pause' || PL.fiber) return _doomFrame(dt);
-  const w = smooth(0.6, 2.2, B.t), c = camera, t = B.t - DOOM.fall; if (w <= 0) return _doomFrame(dt);
-  _dmT.copy(B.at); _dmT.y += (t < 0 ? lerp(DOOM.H, DOOM.air, B.t / DOOM.fall) : 700 + 700 * Math.min(1, t / 8)) * B.k * 0.8;
-  const u = PL.veh; _dmQ0.copy(c.quaternion); _dmP.copy(c.position);
-  if (u && u.root) {
-    const p = u.root.position, dx = p.x - B.at.x, dz = p.z - B.at.z, L = Math.hypot(dx, dz) || 1, R = Math.max(9, u.m.half.z * 2.6);
-    _dmP.set(p.x + dx / L * R, p.y + Math.max(3.5, R * 0.3), p.z + dz / L * R); _dmP.y = Math.max(_dmP.y, heightAt(_dmP.x, _dmP.z) + 2); c.position.lerp(_dmP, w);
-  }
-  _dmM.lookAt(c.position, _dmT, c.up); _dmQ.setFromRotationMatrix(_dmM); c.quaternion.copy(_dmQ0).slerp(_dmQ, w); if (CAM.shake > 0) c.rotateZ(rand(-1, 1) * CAM.shake * 0.006);
-  c.updateMatrixWorld(); _doomFrame(dt);
-};
+// until the blast everyone goes on as he was; at the flash the camera leaves him and slowly circles round the mushroom
+function doomOrbit() {
+  const B = DOOM.b, t = B ? B.t - DOOM.fall : -1; if (!B || t < 0 || !B.ball) return false;
+  const c = camera, k = B.k, a = B.a0 + t * 0.055, y = B.at.y + (900 + 500 * smooth(0, 25, t)) * k, x = B.at.x + Math.sin(a) * B.D, z = B.at.z + Math.cos(a) * B.D;
+  c.position.set(x, Math.max(y, heightAt(x, z) + 120), z); c.rotation.z = 0; c.lookAt(B.at.x, B.at.y + (700 + 650 * smooth(0, 9, t)) * k, B.at.z);
+  if (CAM.shake > 0) { const s = CAM.shake * 0.004; c.rotation.x += rand(-s, s); c.rotation.y += rand(-s, s); }
+  if (c.fov !== 62) { c.fov = 62; c.updateProjectionMatrix(); } if (VIEW.root) VIEW.root.visible = false; c.updateMatrixWorld(); return true;
+}
+const _doomSonic = updateSonic;
+updateSonic = function (dt) { _doomSonic(dt); doomOrbit(); };       // before the grass, the sky and the sounds are placed round the camera
+const _doomFrame = renderFrame;
+renderFrame = function (dt) { doomOrbit(); _doomFrame(dt); };
+// nobody dies unseen while the camera is away
+const doomSafe = u => DOOM.b && DOOM.b.ball && u && (u === PL.body || u === PL.veh);
+const _doomDmg = damage; damage = function (u, ...a) { if (!doomSafe(u)) return _doomDmg(u, ...a); };
+const _doomKill = kill; kill = function (u, ...a) { if (!doomSafe(u)) return _doomKill(u, ...a); };
 const _doomClear = clearWorld;
 clearWorld = function () { doomClear(); _doomClear(); };
 
