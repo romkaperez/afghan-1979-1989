@@ -1,12 +1,12 @@
 'use strict';
 // ======================= MISSILE JAMMER =======================
-// A lamp that blinds missiles: "Shtora"-like lights on the tanks and carriers, "Lipa" / ALQ-144 lamps on the helicopters
-// and the big aircraft. 6 switches it on for a few seconds, then it cools down. A guided missile of the enemy that comes
+// A lamp that blinds missiles: "Shtora"-like lights on the tanks, "Lipa" / ALQ-144 lamps on the gunships
+// and, under the belly, on the Su-25 and the F-14. 6 switches it on for a few seconds, then it cools down. A guided missile of the enemy that comes
 // at the vehicle meanwhile loses its target and swerves away; the man who flies one by its camera sees only noise.
 // Switched on too late (the missile is a second away) it does not help. Unguided rockets and shells do not care.
 // Whoever launched a missile guides it on his own computer, so in a network game the lamp's switching is sent round.
 const JAM = { on: 7, cool: 28, R: 900, near: 90, ai: 0.4, swerve: 1.1 };
-const JAM_VEH = new Set(['t62', 'm60', 'bmp', 'm113', 'btr', 'mi24', 'mi8', 'ah1', 'uh1', 'su25', 'tu22', 'tu160', 'b52', 'b1b', 'an12', 'c130', 'il76', 'c141']);
+const JAM_VEH = new Set(['t62', 'm60', 'mi24', 'ah1', 'su25', 'f14']);
 const jamHas = u => !!u && u.kind === 'veh' && u.alive && JAM_VEH.has(u.type);
 const JAM_M = { off: new THREE.MeshStandardMaterial({ color: 0x4a0e0a, roughness: 0.3 }), on: new THREE.MeshBasicMaterial({ color: 0xff4020 }), glow: null }, JAM_AT = {};
 function jamGlow() {
@@ -18,13 +18,13 @@ function jamGlow() {
 // where the lamps stand: found once for each type by feeling for the top of the turret or of the fuselage
 function jamSpots(u) {
   if (JAM_AT[u.type]) return JAM_AT[u.type];
-  const m = u.m, air = isAir(u), par = !air && m.turret || u.root, inv = V3(), ray = new THREE.Raycaster(), box = new THREE.Box3(), out = [];
+  const m = u.m, air = isAir(u), low = u.cls === 'plane', par = !air && m.turret || u.root, inv = V3(), ray = new THREE.Raycaster(), box = new THREE.Box3(), out = [];
   u.root.updateMatrixWorld(true); const M4 = par.matrixWorld.clone(), I4 = M4.clone().invert(), skip = o => { for (; o; o = o.parent) if (o === m.rotor || o === m.gun || o === m.tail) return true; return false; };
   par.children.forEach(c => { if (!skip(c)) box.expandByObject(c); }); box.applyMatrix4(I4);
   const w = Math.min(0.62, (box.max.x - box.min.x) * 0.3);
-  const spots = air ? [[0, u.cls === 'heli' ? 1.6 : m.half.z * 0.3]] : [[-w, (box.min.z + box.max.z) / 2 - 0.1], [w, (box.min.z + box.max.z) / 2 - 0.1]];
+  const spots = air ? [[0, u.cls === 'heli' ? 1.6 : -m.half.z * 0.3]] : [[-w, (box.min.z + box.max.z) / 2 - 0.1], [w, (box.min.z + box.max.z) / 2 - 0.1]];
   for (const [x, z] of spots) {
-    ray.set(inv.set(x, box.max.y + 3, z).applyMatrix4(M4).clone(), V3(0, -1, 0).transformDirection(M4));
+    ray.set(inv.set(x, low ? box.min.y - 3 : box.max.y + 3, z).applyMatrix4(M4).clone(), V3(0, low ? 1 : -1, 0).transformDirection(M4));
     const h = ray.intersectObject(par, true).find(h => h.object.isMesh && !skip(h.object)); if (h) out.push([x, h.point.applyMatrix4(I4).y, z]);
   }
   return JAM_AT[u.type] = out;
@@ -32,7 +32,7 @@ function jamSpots(u) {
 function jamFit(u) {
   const air = isAir(u), par = !air && u.m.turret || u.root, k = air ? Math.max(1, u.m.half.z / 11) : 1; u.jamL = []; u.jamG = [];
   for (const [x, y, z] of jamSpots(u)) {
-    const g = grp(par, x, y, z); g.scale.setScalar(k);
+    const g = grp(par, x, y, z); g.scale.setScalar(k); if (u.cls === 'plane') g.rotation.x = Math.PI;   // hangs down
     if (air) { part(g, CYL(0.17, 0.2, 0.12, 14), M.black, 0, 0.05, 0); u.jamL.push(part(g, CYL(0.13, 0.14, 0.26, 14), JAM_M.off, 0, 0.23, 0)); part(g, CYL(0.15, 0.15, 0.05, 14), M.black, 0, 0.38, 0); }
     else { part(g, BOX(0.3, 0.26, 0.24), M.black, 0, 0.12, 0); u.jamL.push(part(g, CYL(0.1, 0.1, 0.03, 16), JAM_M.off, 0, 0.13, -0.13, Math.PI / 2)); }
     const s = new THREE.Sprite(jamGlow()); s.position.set(0, air ? 0.23 : 0.13, air ? 0 : -0.2); s.visible = false; g.add(s); u.jamG.push(s);
@@ -55,6 +55,13 @@ function jamComing(p, u, R) {
   if (p.target) return p.target === u;
   const v = p.vel.length() || 1, along = _v1.dot(p.vel) / v; return along > 0 && Math.sqrt(Math.max(0, d * d - along * along)) < Math.max(25, d * 0.25);
 }
+// the blind zone: a tank's lamps look where its turret looks, 60 degrees to each side; the lamp on a helicopter's back does not
+// see what comes from below it, the one under a plane's belly what comes from above
+function jamSees(u, p) {
+  _v1.copy(p.pos).sub(unitCenter(u, _v2)).normalize();
+  if (!isAir(u)) { const m = u.m.turret || u.root; m.updateWorldMatrix(true, false); _v2.set(0, 0, -1).transformDirection(m.matrixWorld); const a = Math.hypot(_v1.x, _v1.z) * Math.hypot(_v2.x, _v2.z); return a < 1e-4 ? false : (_v1.x * _v2.x + _v1.z * _v2.z) / a > 0.5; }
+  _v2.set(0, 1, 0).applyEuler(u.root.rotation); const up = _v1.dot(_v2); return u.cls === 'plane' ? up < 0.17 : up > -0.26;
+}
 function jamBlind(p, u) {
   const mine = p.player || p.owner && (p.owner.player || p.owner.isPlayer);
   p.blind = { t: 0, ax: V3(rand(-1, 1), rand(0.6, 1.2) * pick([-1, 1]), rand(-1, 1)).normalize() }; p.target = p.decoy = p.aim = p.steer = null;
@@ -75,7 +82,7 @@ function jamTick(dt) {
     if (p.blind) {   // it swerves off its line for a second and flies on wherever it looks
       if ((p.blind.t += dt) < 1.2) p.vel.applyAxisAngle(p.blind.ax, JAM.swerve * dt); continue;
     }
-    if (any) for (const u of UNITS) if (u.jamT > 0 && jamComing(p, u, JAM.R) && p.pos.distanceTo(u.pos) > JAM.near) { jamBlind(p, u); break; }
+    if (any) for (const u of UNITS) if (u.jamT > 0 && jamComing(p, u, JAM.R) && p.pos.distanceTo(u.pos) > JAM.near && jamSees(u, p)) { jamBlind(p, u); break; }
   }
 }
 // the crews: the player is told of the missile in time, the others notice it now and then
@@ -84,13 +91,13 @@ function jamWatch(dt) {
   for (const p of PROJ) {
     if (!p.S.guided || p.blind) continue;
     const V = PL.veh;
-    if (V && jamHas(V) && !p.jamW && !(V.jamCd > 0) && (p.rep ? jamRep(p, V) : jamComing(p, V, JAM.R))) { p.jamW = 1; HUD.warn(tr('jamWarn')); }
+    if (V && jamHas(V) && !p.jamW && !(V.jamCd > 0) && (p.rep ? jamRep(p, V) : jamComing(p, V, JAM.R))) { p.jamW = 1; HUD.warn(tr(jamSees(V, p) ? 'jamWarn' : isAir(V) ? 'jamTurnA' : 'jamTurn')); }
     if (MP.client) continue;
     for (const u of UNITS) {
       if (!u.jamL || !u.alive || u.player || u.remote || u.nk || !u.crew || u.jamCd > 0) continue;
       if (!(p.rep ? jamRep(p, u) : jamComing(p, u, 700))) continue;
       const seen = p.jamS || (p.jamS = new Set()); if (seen.has(u.id)) continue; seen.add(u.id);
-      if (Math.random() < JAM.ai) jamOn(u);
+      if (jamSees(u, p) && Math.random() < JAM.ai) jamOn(u);
     }
   }
 }
@@ -127,9 +134,9 @@ updateSonic = function (dt) {
 
 // ======================= TEXT =======================
 const JAM_STR = {
-  ru: { jamKey: 'помехи', jamWork: 'работают', jamGo: 'Помехи включены: ракеты слепнут', jamCool: 'Лампа помех остывает: % с', jamReady: 'Помехи снова готовы', jamOk: 'Ракета ослеплена!', jamLost: 'Твою ракету ослепили помехами!', jamWarn: 'РАКЕТА! ЖМИ 6 — ПОМЕХИ' },
-  uk: { jamKey: 'завади', jamWork: 'працюють', jamGo: 'Завади увімкнено: ракети сліпнуть', jamCool: 'Лампа завад остигає: % с', jamReady: 'Завади знову готові', jamOk: 'Ракету засліплено!', jamLost: 'Твою ракету засліпили завадами!', jamWarn: 'РАКЕТА! ТИСНИ 6 — ЗАВАДИ' },
-  en: { jamKey: 'jammer', jamWork: 'on', jamGo: 'Jammer on: missiles go blind', jamCool: 'The jammer is cooling down: % s', jamReady: 'The jammer is ready again', jamOk: 'Missile blinded!', jamLost: 'Your missile was blinded by a jammer!', jamWarn: 'MISSILE! PRESS 6 — JAMMER' },
+  ru: { jamKey: 'помехи', jamWork: 'работают', jamGo: 'Помехи включены: ракеты слепнут', jamCool: 'Лампа помех остывает: % с', jamReady: 'Помехи снова готовы', jamOk: 'Ракета ослеплена!', jamLost: 'Твою ракету ослепили помехами!', jamWarn: 'РАКЕТА! ЖМИ 6 — ПОМЕХИ', jamTurn: 'РАКЕТА В СЛЕПОЙ ЗОНЕ! ПОВЕРНИ БАШНЮ И ЖМИ 6', jamTurnA: 'РАКЕТА В СЛЕПОЙ ЗОНЕ ПОМЕХ! УХОДИ' },
+  uk: { jamKey: 'завади', jamWork: 'працюють', jamGo: 'Завади увімкнено: ракети сліпнуть', jamCool: 'Лампа завад остигає: % с', jamReady: 'Завади знову готові', jamOk: 'Ракету засліплено!', jamLost: 'Твою ракету засліпили завадами!', jamWarn: 'РАКЕТА! ТИСНИ 6 — ЗАВАДИ', jamTurn: 'РАКЕТА У СЛІПІЙ ЗОНІ! ПОВЕРНИ БАШТУ І ТИСНИ 6', jamTurnA: 'РАКЕТА У СЛІПІЙ ЗОНІ ЗАВАД! УХИЛЯЙСЯ' },
+  en: { jamKey: 'jammer', jamWork: 'on', jamGo: 'Jammer on: missiles go blind', jamCool: 'The jammer is cooling down: % s', jamReady: 'The jammer is ready again', jamOk: 'Missile blinded!', jamLost: 'Your missile was blinded by a jammer!', jamWarn: 'MISSILE! PRESS 6 — JAMMER', jamTurn: 'MISSILE IN THE BLIND ZONE! TURN THE TURRET, PRESS 6', jamTurnA: 'MISSILE IN THE JAMMER BLIND ZONE! EVADE' },
 };
 
 // ======================= SHOOTING MISSILES DOWN =======================

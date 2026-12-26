@@ -74,7 +74,7 @@ function nkHud() {
     h += `<div style="color:${near ? '#ff5a3c' : '#e8c9a0'}">☢ ${tr('nkHit')} ${nkPoint(q.x, q.z)}: ${Math.max(0, Math.ceil(q.t))} ${tr('u_s')} · ${km(d)}${near ? ' · ' + tr('nkRun') : ''}</div>`;
   }
   if (K.zones.some(z => Math.hypot(z.x - me.x, z.z - me.z) < NK.radR)) h += `<div style="color:#b7f05a">☢ ${tr('nkRad')}</div>`;
-  if (h !== K.h) { nkBox.innerHTML = h; K.h = h; } nkBox.style.display = 'block';
+  if (h !== K.h) { nkBox.innerHTML = h; K.h = h; } nkBox.style.display = K.over ? 'none' : 'block';
 }
 const nkPlane = side => side === 'muj' ? 'b52' : 'tu160';
 // a mark on each bomber that still carries its warhead
@@ -241,7 +241,7 @@ updateMission = function (dt) {
   for (let i = K.zones.length - 1; i >= 0; i--) if ((K.zones[i].t -= dt) <= 0) K.zones.splice(i, 1);
   if ((K.radT -= dt) <= 0) { K.radT = 0.5; if (K.zones.length) nkRad(K, 0.5); }
   if ((K.hudT -= dt) <= 0) { K.hudT = 0.2; nkHud(); }
-  nkMarks(); if (M.ended) return;
+  nkMarks(); if (M.ended || K.over) return;
   if (!MP.client) nkRule(M, K, dt); else for (const a of ['sov', 'muj']) K.gT[a] = Math.max(0, K.gT[a] - dt);
   if (M.ended) return;
   const s = nkStep(M); if (s !== K.step) { if (s < K.step) { HUD.radio(tr('nkS' + s)); nkSiren(); if (s <= 3) HUD.warn(tr('nkStep') + ' ' + s); } K.step = s; }
@@ -265,11 +265,7 @@ function nkRule(M, K, dt) {   // alone or on the host
   }
   if (K.esc >= 100 && K.count === null) K.count = NK.last;
 }
-function nkEnd() {   // the end of the world
-  const M = MISSION, me = nkMe(); if (M.ended) return; M.nk.count = 0;
-  for (let i = 0; i < 6; i++) setTimeout(() => { if (MISSION !== M) return; const a = i * 1.05 + rand(-0.3, 0.3) - camera.rotation.y, d = 1800 + i * 350, x = me.x + Math.sin(a) * d, z = me.z - Math.cos(a) * d; nkBoom(V3(x, heightAt(x, z), z), null, true); }, i * 380);
-  M.fail(tr('nkEnd'));
-}
+function nkEnd() { doomStart(); }   // the end of the world: doom.js
 // the host's state for the guests, twice a second
 function nkPack() {
   const K = MISSION && MISSION.nk; if (!K) return null; const R = Math.round;
