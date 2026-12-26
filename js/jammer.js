@@ -1,14 +1,14 @@
 'use strict';
 // ======================= MISSILE JAMMER =======================
-// A lamp that blinds missiles: "Shtora"-like lights on the tanks, "Lipa" / ALQ-144 lamps on the gunships
+// A lamp that blinds missiles: "Shtora"-like lights on the tanks and the missile carriers, "Lipa" / ALQ-144 lamps on the gunships
 // and, under the belly, on the Su-25 and the F-14. 6 switches it on for a few seconds, then it cools down. A guided missile of the enemy that comes
 // at the vehicle meanwhile loses its target and swerves away; the man who flies one by its camera sees only noise.
 // Switched on too late (the missile is a second away) it does not help. Unguided rockets and shells do not care.
 // Whoever launched a missile guides it on his own computer, so in a network game the lamp's switching is sent round.
 const JAM = { on: 7, cool: 28, R: 900, near: 90, ai: 0.4, swerve: 1.1 };
-const JAM_VEH = new Set(['t62', 'm60', 'mi24', 'ah1', 'su25', 'f14']);
+const JAM_VEH = new Set(['t62', 'm60', 'konkurs', 'm901', 'mi24', 'ah1', 'su25', 'f14']);
 const jamHas = u => !!u && u.kind === 'veh' && u.alive && JAM_VEH.has(u.type);
-const JAM_M = { off: new THREE.MeshStandardMaterial({ color: 0x4a0e0a, roughness: 0.3 }), on: new THREE.MeshBasicMaterial({ color: 0xff4020 }), glow: null }, JAM_AT = {};
+const JAM_M = { off: new THREE.MeshStandardMaterial({ color: 0x4a0e0a, roughness: 0.3 }), on: new THREE.MeshBasicMaterial({ color: 0xff4020 }), glow: null }, JAM_AT = { konkurs: [[0.3, 0.2, -0.22]], m901: [[-0.3, 0.32, -0.3], [0.3, 0.32, -0.3]] };   // (their turrets are too narrow to feel for a place)
 function jamGlow() {
   if (JAM_M.glow) return JAM_M.glow;
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32);

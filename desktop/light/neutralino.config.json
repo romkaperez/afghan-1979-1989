@@ -1,11 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
   "applicationId": "com.romkaperez.afghan",
-  "version": "1.11.0",
+  "version": "1.11.1",
   "defaultMode": "window",
   "port": 51979,
   "documentRoot": "/resources/",
-  "url": "/index.html?v=1.11.0",
+  "url": "/index.html?v=1.11.1",
   "enableServer": true,
   "enableNativeAPI": true,
   "tokenSecurity": "none",
