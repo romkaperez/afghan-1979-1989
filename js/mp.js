@@ -316,6 +316,8 @@ function netEvent(e, c) {
   } else if (t === 'jm') {   // someone switched his missile jammer on
     const u = netFrom(e[1], c); if (u) { jamOn(u, true); if (c) NET.rel.push([c, ['jm', u.id]]); }
   } else if (t === 'nk') { if (!c) nkSay(e[1], e[2], e[3], e[4]);   // nuclear escalation: the host's news
+  } else if (t === 'dq' && c) {   // a guest came in: everything dug before him
+    for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(2), 0, +D.z.toFixed(2), +D.yaw.toFixed(3)]]);
   } else if (t === 'dg') {   // someone dug a parapet or a dugout, or set a lamp down
     digBuild(e[1] | 0, +e[2], +e[3], +e[4], +e[5] || 0, true);
     if (c) NET.rel.push([c, e]);

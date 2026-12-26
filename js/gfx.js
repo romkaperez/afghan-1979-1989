@@ -59,7 +59,7 @@ function scatterGrass(px, pz) {
       if (A && Math.abs(x - A.x - 50) < 30 && Math.abs(z - A.z) < A.len / 2) continue;
       if (!nf && aeroAt(x, z, 1)) continue;
       const bl = bldNear(x, z); if (bl.length && bl.some(b => x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3)) continue;
-      const h = heightAt(x, z); if (normalAt(x, z, _gn).y < 0.8) continue;
+      const h = heightAt(x, z); if (normalAt(x, z, _gn).y < 0.8 || waterAt(x, z) > h - 0.15) continue;
       const s = (0.55 + r3 * 0.55) * smooth(R, R * 0.72, d);
       _gd.position.set(x, h - 0.03, z); _gd.rotation.set(0, r1 * 6.28, 0); _gd.scale.set(s * (0.9 + r2 * 0.6), s * (0.55 + r1 * 0.6), s); _gd.updateMatrix();
       _gc.copy(G.cA).lerp(G.cB, clamp(patch * 0.8 + r2 * 0.4 - 0.2, 0, 1)); m.setColorAt(k, _gc);

@@ -97,48 +97,6 @@ function snowfall(A) {
   AT.snow.frustumCulled = false; scene.add(AT.snow);
 }
 
-// ---- water: a ribbon along every river that is not dry ----
-const WATER_W = 12, WATER_Z = 1950, WATER_STEP = 4;
-// the height of the water surface at a point, or -Infinity where there is no water
-function waterAt(x, z) {
-  if (!AT.water || !AT.wl || Math.abs(x - riverX(z)) > WATER_W - 0.5) return -Infinity;
-  const f = (z + AT.wz) / WATER_STEP, i = Math.floor(f);
-  if (i < 0 || i >= AT.wl.length - 1) return -Infinity;
-  return AT.wl[i] + (AT.wl[i + 1] - AT.wl[i]) * (f - i);
-}
-// deep enough to swim: the water comes up over the chest
-const SWIM_DEPTH = 1.15;
-const swimDepthAt = (x, z) => waterAt(x, z) - heightAt(x, z);
-function waterNormals() {
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d'), img = x.createImageData(S, S);
-  const H = (u, v) => { let h = 0; for (const [a, b, k, ph] of [[3, 1, 0.5, 0], [1, 4, 0.4, 1.3], [5, -3, 0.25, 2.1], [-7, 6, 0.15, 0.7], [11, 2, 0.1, 4.2], [-4, -9, 0.1, 3.3]]) h += k * Math.sin((a * u + b * v) * Math.PI * 2 / S + ph); return h; };
-  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-    const dx = H(i + 1, j) - H(i - 1, j), dy = H(i, j + 1) - H(i, j - 1), l = Math.hypot(dx * 6, dy * 6, 1), k = (j * S + i) * 4;
-    img.data[k] = (-dx * 6 / l * 0.5 + 0.5) * 255; img.data[k + 1] = (-dy * 6 / l * 0.5 + 0.5) * 255; img.data[k + 2] = (1 / l * 0.5 + 0.5) * 255; img.data[k + 3] = 255;
-  }
-  x.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = MAXANISO; return t;
-}
-function buildWater(def) {
-  if (AT.water) { AT.water.geometry.dispose(); AT.water = null; }
-  AT.wl = null;
-  if (def.dry && !def.water) return;
-  AT.wn = AT.wn || waterNormals();
-  const pos = [], uv = [], idx = [], W = WATER_W, lvl = [], WZ = AT.wz = def.big ? WORLD.play + 100 : WATER_Z;
-  let i = 0;
-  for (let z = -WZ; z <= WZ; z += WATER_STEP, i++) {
-    const cx = riverX(z), lv = heightAt(cx, z) + 1.5; lvl.push(lv);
-    for (const s of [-1, 1]) { pos.push(cx + s * W, lv, z); uv.push((cx + s * W) / 14, z / 14); }
-    if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }   // wound so the face looks up at the sky
-  }
-  AT.wl = new Float32Array(lvl);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-  const muddy = def.look === 'oasis' || def.biome === 'desert';
-  const m = new THREE.MeshStandardMaterial({ color: muddy ? 0x4a4a32 : def.look === 'winter' ? 0x2c3c44 : 0x2a4440, roughness: 0.06, metalness: 0.15, normalMap: AT.wn, normalScale: new THREE.Vector2(0.35, 0.35), transparent: true, opacity: 0.86, envMapIntensity: 1.6, side: THREE.DoubleSide });
-  m.color.convertSRGBToLinear(); m.userData.lin = true;
-  AT.water = new THREE.Mesh(g, m); AT.water.receiveShadow = true; WORLD.group.add(AT.water);
-}
-
 // ---- draw distance (the settings slider, km): the far plane, the haze, ground, trees, clouds and stars go together ----
 const DRAW = { min: 3, max: 15, def: 6 };
 // the ordinary maps are 4 km across: with the haze thinned out their edge would show, so there it stops at 6 km
@@ -157,7 +115,7 @@ function updateAtmo(dt) {
   cycleUpdate(dt);
   terrainLod(camera.position);
   if (AT.clouds) { const U = AT.clouds.material.uniforms; U.t.value = AT.t; U.dk.value = drawK(); AT.clouds.scale.setScalar(drawK()); U.cam.value.copy(camera.position); AT.clouds.position.set(camera.position.x, Math.max(1700, camera.position.y + 500), camera.position.z); AT.clouds.visible = CYC.on ? CYC.cloud > 0.05 : AT.cur && AT.cur.cloud > 0.05; }
-  if (AT.water) { const n = AT.water.material.normalMap; n.offset.set(AT.t * 0.012, -AT.t * 0.035); }
+  WATER_U.wt.value = AT.t % 3600;
   if (AT.snow) { const U = AT.snow.material.uniforms; U.t.value = AT.t; U.cam.value.copy(camera.position); }
   // far vegetation tiles are lost in the haze anyway: skip them (the scope sees further)
   if ((AT.vegT = (AT.vegT || 0) - dt) <= 0 && typeof VEGM !== 'undefined') {

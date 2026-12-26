@@ -318,7 +318,7 @@ function buildVillage(V) {
   for (let gx = -N; gx <= N; gx++) for (let gz = -N; gz <= N; gz++) {
     if (Math.hypot(gx, gz) * step > V.r * 0.95 || srand() < 0.12) continue;
     const S = 20 + srand() * 6, cx = vx + gx * step + (srand() - 0.5) * 8, cz = vz + gz * step + (srand() - 0.5) * 8;
-    if (Math.abs(cx - roadX(cz)) < 20 || Math.abs(cx - riverX(cz)) < 18) continue;
+    if (Math.abs(cx - roadX(cz)) < 20 || Math.abs(cx - riverX(cz)) < (AT.wl ? 44 : 18)) continue;
     const h = S / 2, gate = Math.floor(srand() * 4), gp = S / 2 + (srand() - 0.5) * 6;
     duval(cx - h, cz - h, cx + h, cz - h, gate === 0 ? gp : -1); duval(cx - h, cz + h, cx + h, cz + h, gate === 1 ? gp : -1);
     duval(cx - h, cz - h, cx - h, cz + h, gate === 2 ? gp : -1); duval(cx + h, cz - h, cx + h, cz + h, gate === 3 ? gp : -1);
@@ -585,7 +585,7 @@ const FLAG_TEX = {
 // the look of one ground vertex: earth, rock and gravel weights (splat) and a tint for fields, sand and snow
 function groundAttr(x, z, h, def, sp, ti, k) {
   const B = def.biome;
-  const sl = 1 - normalAt(x, z, _v1).y, rv = 1 - smooth(4, def.dry ? 30 : 15, Math.abs(x - riverX(z)));
+  const sl = 1 - normalAt(x, z, _v1).y, rv = def.dry && !def.water ? 1 - smooth(4, 30, Math.abs(x - riverX(z))) : 1 - smooth(RIV.shore + 2, RIV.shore + 13, riverD(x, z));
   let rock = smooth(0.12, 0.32, sl + fbm(x / 40, z / 40, 2) * 0.12); rock = Math.max(rock, smooth(60, 140, h) * 0.8);
   const gr = rv * (1 - rock);
   sp[k * 3] = Math.max(0, 1 - rock - gr); sp[k * 3 + 1] = rock; sp[k * 3 + 2] = gr;
@@ -681,6 +681,7 @@ function buildMap(id) {
   for (const F of flat) F.h = F.onHill ? rawH(F.x, F.z) : floorH(F.x, F.z) + hillsAt(F.x, F.z) + 1.5 + (F.raise || 0);
   MAP._flat = flat;
   for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) HG[j * HN + i] = rawH(-WORLD.size / 2 + i * WORLD.cell, -WORLD.size / 2 + j * WORLD.cell);
+  riverCarve(def);   // js/water.js: the bed and the banks of the river
 
   // ---- the ground mesh: earth, rock on the slopes, gravel in the riverbed; green fields, sand or snow by tint ----
   TERR.on = false; TERR.list.length = 0;
@@ -732,11 +733,11 @@ function buildMap(id) {
   const big = !!def.big, LEN = big ? 6 : 1, ZS = big ? 2 * (WORLD.play - 300) : 0;
   // poplars along the river, and orchards in the green zone
   const PZ = big ? WORLD.play - 150 : 1700;
-  for (let z = -PZ; z < PZ; z += 14 + srand() * 20) if (srand() < (def.dry ? 0.08 : 0.55)) TREES.push([riverX(z) + (srand() < 0.5 ? -1 : 1) * (9 + srand() * 6), z, 0]);
+  for (let z = -PZ; z < PZ; z += 14 + srand() * 20) if (srand() < (def.dry ? 0.08 : 0.55)) TREES.push([riverX(z) + (srand() < 0.5 ? -1 : 1) * ((AT.wl ? (RIV.shore + 5) * riverSec(z) : 9) + srand() * 6), z, 0]);
   if (def.orchards) {
     for (let k = 0; k < 90 * def.orchards * LEN; k++) {
       const z = (srand() - 0.5) * (big ? ZS : 3000), x = riverX(z) + (srand() - 0.5) * MAP.width(z) * 0.9;
-      if (Math.abs(x - roadX(z)) < 25 || Math.abs(x - riverX(z)) < 20 || inField(x + 28, z + 28, 45)) continue;
+      if (Math.abs(x - roadX(z)) < 25 || Math.abs(x - riverX(z)) < (AT.wl ? 36 : 20) || inField(x + 28, z + 28, 45)) continue;
       const rows = 3 + Math.floor(srand() * 5), cols = 4 + Math.floor(srand() * 6);
       for (let a = 0; a < rows; a++) for (let b = 0; b < cols; b++) TREES.push([x + a * 7, z + b * 7, 1]);
       if (srand() < 0.6) duval(x - 4, z - 4, x + rows * 7, z - 4, -1, 1.6);
@@ -745,7 +746,7 @@ function buildMap(id) {
   if (def.forest) {
     for (let k = 0; k < 7000 * LEN; k++) {
       const z = (srand() - 0.5) * (big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * MAP.width(z) * 1.6;
-      if (Math.abs(x - roadX(z)) < 12 || Math.abs(x - riverX(z)) < 16 || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.8)) continue;
+      if (Math.abs(x - roadX(z)) < 12 || Math.abs(x - riverX(z)) < (AT.wl ? 27 : 16) || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.8)) continue;
       TREES.push([x, z, 1]);
     }
   }
@@ -822,7 +823,7 @@ function buildMap(id) {
     }
     if (def.palms) {   // date palms in the oasis
       const pl = []; _seed = def.seed * 5 + 3;
-      for (let i = 0; i < 2600 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < 14 || Math.abs(x - roadX(z)) < 8 || inField(x, z) || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
+      for (let i = 0; i < 2600 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < (AT.wl ? 25 : 14) || Math.abs(x - roadX(z)) < 8 || inField(x, z) || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
       const tk = new THREE.CylinderGeometry(0.2, 0.3, 1, 7); tk.translate(0, 0.5, 0);
       make(tk, MAT.palmT || (MAT.palmT = new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 })), pl, (t, d) => { d.scale.set(1, 7 + ((t[1] * 5.3) % 1 + 1) % 1 * 4, 1); d.rotation.set(0, 0, (((t[0] * 9.1) % 1 + 1) % 1 - 0.5) * 0.18); return 0; });
       const fr = []; for (let k = 0; k < 9; k++) { const f = new THREE.BoxGeometry(0.5, 0.06, 3.4); f.translate(0, 0, 1.7); f.rotateX(0.45); f.rotateY(k * Math.PI * 2 / 9); fr.push(f.toNonIndexed()); }

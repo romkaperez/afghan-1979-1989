@@ -23,6 +23,7 @@ const DIG_MAT = {
   tin: new THREE.MeshStandardMaterial({ color: 0x3c4436, roughness: 0.55, metalness: 0.6 }),
   pit: new THREE.MeshStandardMaterial({ map: MAT.earth.map, roughness: 1, color: 0xb09a78, side: THREE.DoubleSide }),
 };
+DIG_MAT.heap = new THREE.MeshStandardMaterial({ map: MAT.earth.map, roughness: 1, color: 0x7f8a78 });
 DIG_MAT.wax.color.convertSRGBToLinear(); DIG_MAT.tin.color.convertSRGBToLinear();
 // the real lights, made once so the shaders never recompile
 for (let i = 0; i < 4; i++) { const l = new THREE.PointLight(0xffa850, 0, 12, 2); scene.add(l); DIG.pool.push(l); }
@@ -190,7 +191,15 @@ function digSolid(x0, x1, z0, z1, y0, y1) {
 // a wall of earth L long and T thick along the direction (ax, az), standing on y0 up to y1; solid boxes follow it
 // (one box when it lies along an axis, a row of small ones when it runs diagonally)
 function digWall(D, cx, cz, ax, az, L, T, y0, y1, mat) {
-  const g = new THREE.BoxGeometry(L, y1 - y0, T); g.rotateY(Math.atan2(-az, ax)); g.translate(cx, (y0 + y1) / 2, cz);
+  let g;
+  if (y1 - y0 < 0.7) {   // loose earth: a rounded, lumpy heap
+    g = new THREE.CylinderGeometry(1, 1, 1, 10, 9); g.rotateZ(Math.PI / 2); const P = g.attributes.position, U = g.attributes.uv, H = y1 - y0;
+    for (let i = 0; i < P.count; i++) {
+      const a = P.getX(i), e = Math.sqrt(Math.max(0, 1 - (2 * a) ** 4)), n = 1 + 0.16 * Math.sin(a * 17 + cx * 3 + P.getZ(i) * 2) + 0.1 * Math.sin(a * 41 + cz), y = P.getY(i) * H * 0.98 * e * n, z = P.getZ(i) * T * 0.75 * e * n;
+      P.setXYZ(i, a * (L + 0.3), y, z); U.setXY(i, a * L / 2.2, (y + z) / 2.2);
+    }
+    g.computeVertexNormals(); g.rotateY(Math.atan2(-az, ax)); g.translate(cx, y0 + 0.02, cz); mat = DIG_MAT.heap;
+  } else { g = new THREE.BoxGeometry(L, y1 - y0, T); g.rotateY(Math.atan2(-az, ax)); g.translate(cx, (y0 + y1) / 2, cz); }
   const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; D.g.add(m);
   if (Math.abs(ax) < 0.01 || Math.abs(az) < 0.01) {
     const hx = Math.abs(ax) * L / 2 + Math.abs(az) * T / 2, hz = Math.abs(az) * L / 2 + Math.abs(ax) * T / 2;
@@ -232,6 +241,18 @@ function digBuild(type, x, y, z, yaw, remote) {
     const logs = new THREE.BoxGeometry(wx, 0.3, wz); logs.translate(cx, s - 0.1, cz);
     const heap = new THREE.BoxGeometry(wx + 0.3, 0.55, wz + 0.3); heap.translate(cx, s + 0.32, cz);
     for (const [g, m] of [[logs, MAT.wood], [heap, MAT.earth]]) { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; D.g.add(o); }
+    // earth banked up against the roof on three sides, and the walls of the room carried up to the logs, so on a slope nothing shows daylight
+    { const ps = [], uvs = [], top = s + 0.58, W = (a, b, y) => { const px = x + rx * a + fx * b, pz = z + rz * a + fz * b; return [px, y === undefined ? groundH(px, pz) - 0.12 : y, pz]; };
+      const Q = (a, b, c, d) => { for (const q of [a, b, c, a, c, d]) { ps.push(...q); uvs.push((q[0] + q[1] * 0.5) / 2.5, (q[2] + q[1] * 0.5) / 2.5); } };
+      const strip = (f0, f1, n = 4) => { for (let i = 0; i < n; i++) Q(f0(i / n), f0((i + 1) / n), f1((i + 1) / n), f1(i / n)); };
+      for (const e of [-1, 1]) {
+        strip(t => W(e * 2.1, lerp(-1.62, 2, t), top), t => W(e * 3.3, lerp(-1.9, 3.2, t)));
+        strip(t => W(e * 1.71, lerp(-1.6, 1.6, t), s - 0.05), t => W(e * 1.71, lerp(-1.6, 1.6, t)));
+        Q(W(e * 1.7, -1.62, top), W(e * 2.1, -1.62, top), W(e * 3.3, -1.9), W(e * 1.7, -1.62));
+      }
+      strip(t => W(lerp(-2.1, 2.1, t), 2, top), t => W(lerp(-3.3, 3.3, t), 3.2)); strip(t => W(lerp(-1.7, 1.7, t), 1.61, s - 0.05), t => W(lerp(-1.7, 1.7, t), 1.61));
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2)); g.computeVertexNormals();
+      const o = new THREE.Mesh(g, DIG_MAT.pit); o.castShadow = o.receiveShadow = true; D.g.add(o); }
     D.solids.push(digSolid(R.x0, R.x1, R.z0, R.z1, R.y0, s + 0.05)); D.roofs.push(R); PIT.roofs.push(R);
   }
   scene.add(D.g); DIG.list.push(D);
