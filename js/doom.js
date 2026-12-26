@@ -2,23 +2,25 @@
 // ======================= THE LAST BOMB =======================
 // The first of the two biggest bombs (tsar.js) has been dropped: it comes down on the target. White light, a fireball a
 // kilometre across, a mushroom to the clouds, then the shock wave rolls over the player and the war is over: won or lost.
-const DOOM = { D: 4600, fall: 9, wave: 9, H: 2300, air: 700, b: null, sm: null, fi: null };
+const DOOM = { D: 4600, fall: 11, wave: 9, air: 400, b: null, sm: null, fi: null };
 function doomStart(side, X, Z) {   // called on every player's computer: this side was the first to drop
   const M = MISSION, K = M && M.nk; if (!K || M.ended || DOOM.b) return;
   // the camera will circle round it at D metres (less with a short draw distance: then the whole scene is made smaller)
-  const D = Math.min(DOOM.D, camera.far * 0.68), k = D / DOOM.D, x = X, z = Z;
+  const D = Math.min(DOOM.D, camera.far * 0.68), k = D / DOOM.D;
   if (!DOOM.sm) { DOOM.sm = new PSys(1500, smokeTex, false); DOOM.fi = new PSys(700, puffTex, true); for (const p of [DOOM.sm, DOOM.fi]) p.mat.uniforms.fogD = { value: 0 }; }
-  const g = new THREE.Group(), dark = new THREE.MeshStandardMaterial({ color: 0x4c5348, roughness: 0.6, metalness: 0.3, fog: false }), red = new THREE.MeshBasicMaterial({ color: 0xd8402a, fog: false });
-  const add = (geo, mat, y, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; m.rotation.y = ry; g.add(m); return m; };
-  add(new THREE.CylinderGeometry(42, 42, 150, 28), dark, 0); add(new THREE.SphereGeometry(42, 28, 14), dark, -75).scale.y = 1.3; add(new THREE.CylinderGeometry(43, 43, 12, 28), red, -45); add(new THREE.CylinderGeometry(20, 42, 90, 28), dark, 120);
-  for (let i = 0; i < 2; i++) add(new THREE.BoxGeometry(130, 60, 5), dark, 140, i * Math.PI / 2 + 0.6);
-  g.scale.setScalar(k); scene.add(g);
+  // the one real bomb: it leaves the aircraft that carried it, nose forward, then hangs nose down under its parachute
+  const h = heightAt(X, Z), at = V3(X, h, Z), g = tsarMesh(...(side === 'muj' ? [0.64, 3.8, 0x6b7068] : [1.05, 8, 0x5a6058])), chute = new THREE.Group(), R = side === 'muj' ? 9 : 14, L = R * 2.6; let from = null, bd = 2500;
+  for (const u of UNITS) if (u.side === side && u.type === tsPlane(side) && u.alive) { const d = Math.hypot(u.pos.x - X, u.pos.z - Z); if (d < bd) { bd = d; from = u; } }
+  const y1 = h + DOOM.air * k, p0 = from ? V3(0, -3.2, 0).applyEuler(from.root.rotation).add(from.pos) : V3(X, y1 + 800, Z); p0.y = Math.max(p0.y, y1 + 60);
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(R, 24, 8, 0, 6.283, 0, 1.45), linMat(new THREE.MeshStandardMaterial({ color: 0xd8d2c0, side: THREE.DoubleSide, roughness: 1 }))); canopy.rotation.x = Math.PI / 2; canopy.position.z = L - R; chute.add(canopy);
+  const ln = []; for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ln.push(0, 0, 4, Math.cos(a) * R, Math.sin(a) * R, L - R); }
+  const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(ln, 3)); chute.add(new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x4a463c }))); chute.scale.setScalar(0.02); g.add(chute);
+  g.rotation.order = 'YXZ'; g.rotation.y = from ? from.yaw : 0; g.position.copy(p0); scene.add(g);
   const mark = document.createElement('div'); mark.style.cssText = 'position:absolute;transform:translate(0,-50%);font:700 18px sans-serif;color:#ff5a3c;text-shadow:0 0 6px #000;white-space:nowrap;pointer-events:none'; $('hud').appendChild(mark);
-  const h = heightAt(X, Z), at = V3(x, h, z); DOOM.b = { M, t: 0, k, D, at, real: V3(X, h, Z), side, g, mark, win: M.win, fail: M.fail, n: 0, m: 0, w: 0 };
-  g.position.set(x, at.y + DOOM.H * k, z);
+  DOOM.b = { p0, y1, chute, fall: clamp((p0.y - y1) / 70, DOOM.fall, DOOM.fall * 1.7), M, t: 0, k, D, at, real: V3(X, h, Z), side, g, mark, win: M.win, fail: M.fail, n: 0, m: 0, w: 0 };
   M.win = M.fail = () => {}; K.over = true;   // from here nobody can win any more
   HUD.radio(tr(side === PL.side ? 'tsWinR' : 'tsLoseR')); nkSiren();
-  if (AU.ctx) tone(AU.master, anow() + 1, 'sine', 1500, 260, DOOM.fall - 1, 0.13, 0.5);
+  if (AU.ctx) tone(AU.master, anow() + 1, 'sine', 1500, 260, DOOM.fall, 0.05, 0.5);
 }
 function doomClear() {
   const B = DOOM.b; if (!B) return; DOOM.b = null; B.mark.remove(); $('hud').style.opacity = '';
@@ -32,7 +34,7 @@ function doomBlast(B) {
     vertexShader: 'varying float f; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); vec3 n = normalize(normalMatrix * normal); f = 1.0 - abs(dot(n, normalize(p.xyz))); gl_Position = projectionMatrix * p; }',
     fragmentShader: 'varying float f; uniform float a; void main(){ gl_FragColor = vec4(1.0, 0.95, 0.86, a * (0.04 + 0.6 * f * f * f * f)); }' }));
   B.dome.position.copy(at); B.dome.renderOrder = 4; scene.add(B.dome);
-  flashLight(V3(at.x, at.y + 1500 * k, at.z), 700, 14000, 7);
+  flashLight(V3(at.x, at.y + 1500 * k, at.z), 450, 14000, 4);
   if (AU.ctx) { const n = anow(); burst(AU.master, n, 'lowpass', 90, 0.6, DOOM.wave, 0.9, 0.05); tone(AU.master, n, 'sine', 55, 20, 3, 0.9, 0.02); }
 }
 // the shock wave is here: the war is over
@@ -46,16 +48,18 @@ function doomHit(B) {
 }
 function doomTick(dt) {
   const B = DOOM.b; if (!B) return; if (MISSION !== B.M) { doomClear(); return; }
-  B.t += dt; const { at, k } = B, t = B.t - DOOM.fall, S = DOOM.sm, F = DOOM.fi; S.mat.uniforms.fogD.value = F.mat.uniforms.fogD.value = FOGD.value * 0.3;
+  B.t += dt; const { at, k } = B, t = B.t - B.fall, S = DOOM.sm, F = DOOM.fi; S.mat.uniforms.fogD.value = F.mat.uniforms.fogD.value = FOGD.value * 0.3;
   if (!B.M.ended) for (const s of ['sov', 'muj']) B.M.tickets[s] = Math.max(1, B.M.tickets[s]);
   if (t < 0) {
-    const q = B.t / DOOM.fall; B.g.position.y = at.y + (DOOM.H + (DOOM.air - DOOM.H) * q * (0.6 + 0.4 * q)) * k; B.g.rotation.y += dt * 0.4; B.g.scale.setScalar(k * (0.12 + 0.88 * Math.min(1, q * 1.3)));   // it grows as it comes
-    const s = toScreen(B.g.position); if (s && !s.off) { B.mark.style.display = 'block'; B.mark.style.left = s.x + 40 + 'px'; B.mark.style.top = s.y + 'px'; B.mark.textContent = '☢ ' + tr(B.side === 'muj' ? 'doomB' : 'doomM') + ' · ' + Math.ceil(-t); } else B.mark.style.display = 'none';
+    const q = B.t / B.fall, w = smooth(0.9, 2.6, B.t), e = (1 - Math.exp(-B.t / 2.2)) / (1 - Math.exp(-B.fall / 2.2)), g = B.g;
+    g.position.set(lerp(B.p0.x, at.x, e), lerp(B.p0.y, B.y1, q * q * 1.12 / (q + 0.12)), lerp(B.p0.z, at.z, e));
+    g.rotation.x = -Math.PI / 2 * smooth(0.5, 2.8, B.t) + Math.sin(B.t * 1.7) * 0.05 * w; g.rotation.z = Math.cos(B.t * 1.3) * 0.05 * w; B.chute.scale.set(0.02 + 0.98 * w, 0.02 + 0.98 * w, 0.15 + 0.85 * smooth(0.6, 1.6, B.t));
+    const s = toScreen(B.g.position); if (s && !s.off) { B.mark.style.display = 'block'; B.mark.style.left = s.x + 24 + 'px'; B.mark.style.top = s.y + 'px'; B.mark.textContent = '☢ ' + tr(B.side === 'muj' ? 'doomB' : 'doomM') + ' · ' + Math.ceil(-t); } else B.mark.style.display = 'none';
     return;
   }
   if (!B.ball) doomBlast(B);
   // the fireball swells and climbs, then dies down inside the cap
-  const top = 700 + 1250 * (1 - Math.exp(-t / 7)), R = 1050 * (1 - Math.exp(-t / 1.3)), hot = clamp(1 - t / 16, 0, 1);
+  const top = 400 + 1550 * (1 - Math.exp(-t / 7)), R = 1050 * (1 - Math.exp(-t / 1.3)), hot = clamp(1 - t / 6, 0, 1);
   B.ball.visible = hot > 0; B.ball.position.y = at.y + top * k; B.ball.scale.setScalar(Math.max(1, R * k)); B.ball.material.opacity = Math.min(1, hot * 1.6); B.ball.material.color.setRGB(1, 0.35 + 0.6 * hot * hot, 0.1 + 0.75 * hot ** 4);
   const r1 = B.D * t / DOOM.wave; B.dome.scale.setScalar(Math.max(1, r1)); B.dome.material.uniforms.a.value = clamp(1.3 - t / DOOM.wave, 0, 1); B.dome.visible = t < DOOM.wave * 1.3;
   // the stem
@@ -81,7 +85,7 @@ const _doomAtmo = updateAtmo;
 updateAtmo = function (dt) { _doomAtmo(dt); if (GAME.state === 'pause' && !MP.on || !DOOM.b) return; doomTick(dt); if (DOOM.b) { DOOM.sm.update(dt); DOOM.fi.update(dt); } };
 // until the blast everyone goes on as he was; at the flash the camera leaves him and slowly circles round the mushroom
 function doomOrbit() {
-  const B = DOOM.b, t = B ? B.t - DOOM.fall : -1; if (!B || t < 0 || !B.ball) return false;
+  const B = DOOM.b, t = B ? B.t - B.fall : -1; if (!B || t < 0 || !B.ball) return false;
   const c = camera, k = B.k, a = B.a0 + t * 0.055, y = B.at.y + (900 + 500 * smooth(0, 25, t)) * k, x = B.at.x + Math.sin(a) * B.D, z = B.at.z + Math.cos(a) * B.D;
   c.position.set(x, Math.max(y, heightAt(x, z) + 120), z); c.rotation.z = 0; c.lookAt(B.at.x, B.at.y + (700 + 650 * smooth(0, 9, t)) * k, B.at.z);
   if (CAM.shake > 0) { const s = CAM.shake * 0.004; c.rotation.x += rand(-s, s); c.rotation.y += rand(-s, s); }

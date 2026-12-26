@@ -78,7 +78,7 @@ function tsFire(side, x, z) { const K = tsK(); if (K && K.fin && !K.over && !MP.
 const _tsLaunch = launch;
 launch = function (type, o, v, owner, target = null) {
   const p = _tsLaunch(type, o, v, owner, target); if (!tsIs(type) || !owner) return p;
-  const c = part(p.mesh, new THREE.SphereGeometry(7, 18, 8, 0, 6.283, 0, 1.5), linMat(new THREE.MeshStandardMaterial({ color: 0xd8d2c0, side: THREE.DoubleSide, roughness: 1 })), 0, 0, 20, Math.PI / 2); c.castShadow = false;
+p.mesh.visible = false;   // its fall is drawn by doom.js, the same for every player
   if (owner.player || owner.remote) tsFire(owner.side, o.x + v.x * 4, o.z + v.z * 4); return p;
 };
 const _tsAir = airFire;
