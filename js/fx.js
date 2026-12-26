@@ -146,9 +146,7 @@ function explosionFx(p, size, air = false) {
     debris(p, Math.round(8 * size), 9 * s, Math.min(2, 0.6 + s * 0.3));
     scorch(p, 1.2 * s);
   }
-  const d = camera.position.distanceTo(p);
-  CAM.shake = Math.max(CAM.shake, clamp(size * 6 / (d + 3), 0, 1.6));
-  SND.boom(p, size);
+  blastWave(p, size);   // the noise and the shaking come with the wave (shock.js)
 }
 // small bursts where bullets land
 function impactFx(p, kind, n) {

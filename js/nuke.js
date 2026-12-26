@@ -7,7 +7,7 @@
 // The warhead is carried by a real bomber (Tu-160, B-52): shoot it down before the drop and there is no blast. A player can
 // fly such a bomber himself: the warhead is one of its loads. In a network game the host runs the scale, the charges and the
 // calls and sends them round (nkPack, nkSay); every player sees the blast from his own copy of the bomb.
-const NK = { R: 700, kill: 180, radR: 450, radT: 180, fly: 25, min: 900, steps: [40, 65, 85, 100], gap: { 3: 150, 2: 95, 1: 60 }, rate: 0.05, boom: 6, take: 4, save: 3, alt: 1000, back: 8000, spd: 185, hp: 950, sink: 45, rel: 600 };
+const NK = { R: 700, W: 1500, kill: 180, radR: 450, radT: 180, fly: 25, min: 900, steps: [40, 65, 85, 100], gap: { 3: 150, 2: 95, 1: 60 }, rate: 0.05, boom: 6, take: 4, save: 3, alt: 1000, back: 8000, spd: 185, hp: 950, sink: 45, rel: 600 };
 const NK_FX = { clouds: [], balls: [], flash: 0, ash: 0 };
 const nkStep = M => M.nk.esc >= 85 ? 1 : M.nk.esc >= 65 ? 2 : M.nk.esc >= 40 ? 3 : M.nk.esc >= 25 ? 4 : 5;
 STRIKE.min[3] = NK.min;
@@ -179,7 +179,7 @@ function nkBoom(at, by, show = false) {
   const c = camera.position, d = c.distanceTo(at), to = V3().copy(at).sub(c).normalize(), look = to.dot(V3(0, 0, -1).applyQuaternion(camera.quaternion));
   const open = losClear(c, V3(at.x, at.y + 150, at.z)) ? 1 : 0.45;
   NK_FX.flash = Math.max(NK_FX.flash, clamp((look > 0.4 ? 1.5 : 0.9) * open * (1 - d / 16000), 0, 1.5));
-  flashLight(V3(at.x, at.y + 120, at.z), 30000, 6000, 2.5); explosionFx(at, 14); shockFx(at, 40, false);
+  flashLight(V3(at.x, at.y + 120, at.z), 30000, 6000, 2.5); BW.W = BW.nuke; explosionFx(at, 14);
   const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, fog: false, depthWrite: false })); m.position.copy(at); scene.add(m); NK_FX.balls.push({ m, t: 0, y: at.y });
   NK_FX.clouds.push({ p: at.clone(), t: 0, n: 0 });
   for (let i = 0; i < 150; i++) { const a = rand(0, 6.28), s = rand(90, 190); SMOKE.add(at.x + Math.cos(a) * 30, at.y + rand(2, 12), at.z + Math.sin(a) * 30, Math.cos(a) * s, rand(0, 6), Math.sin(a) * s, rand(7, 13), 25, rand(80, 130), 0xc0a884, 0xc8b89c, 0.8, 0, 0.35, 0); }
@@ -191,18 +191,14 @@ function nkBoom(at, by, show = false) {
 }
 // the shock wave runs out at the speed of sound: a hill between it and a man saves him, lying down helps
 function nkWave(w, dt) {
-  const r0 = w.r; w.r += 343 * dt; const cd = camera.position.distanceTo(w.at);
-  if (!w.heard && w.r >= cd) {
-    w.heard = true; const k = clamp(1 - cd / 14000, 0.1, 1); CAM.shake = Math.max(CAM.shake, 2.6 * k * k);
-    if (AU.ctx) { const t = anow(); burst(AU.master, t, 'lowpass', 160, 0.6, 7, 1.6 * k, 0.02); burst(AU.master, t, 'lowpass', 900, 0.5, 1.6, 1.1 * k * k, 0.004); tone(AU.master, t, 'sine', 48, 18, 4, 1.3 * k, 0.02); }
-    if (cd < 2500) PL.deaf = Math.max(PL.deaf, 2.5 * (1 - cd / 2500));
-  }
-  if (w.show || r0 > NK.R) return w.r < 15000;
+  const r0 = w.r = Math.max(w.r, 170); w.r += bwV(BW.nuke, w.r) * dt;   // what is seen and heard of it is in shock.js
+  if (w.show || r0 > NK.W) return w.r < 15000;
   const from = !MP.client && w.by && w.by.alive ? w.by : null, src = V3(w.at.x, w.at.y + 70, w.at.z);
   for (const u of UNITS.slice()) {
     if (!u.alive || u.inVeh || u.mirror || u.remote || w.done.has(u)) continue;   // (in a network game each player counts his own soldier and machines, the host all the rest)
-    const c = unitCenter(u, V3()), d = c.distanceTo(w.at); if (d > w.r || d > NK.R) continue; w.done.add(u);
-    let k = 1800 * (1 - d / NK.R) ** 1.6; const me = u.isPlayer || u.player;
+    const c = unitCenter(u, V3()), d = c.distanceTo(w.at); if (d > w.r || d > NK.W) continue; w.done.add(u);
+    let k = 900 * Math.exp(-(d - NK.kill) / 190);   // weaker and weaker, with no edge
+    const me = u.isPlayer || u.player;
     if (d < NK.kill) k = 1e5; else { if (!losClear(src, c)) k *= 0.2; if (u.isPlayer && PL.proneT) k *= 0.6; }
     if (isAir(u)) u.hitAt = null; if (k <= 1) continue;
     const ap = MP.applying; MP.applying = true; try { damage(u, k, 'blast', me ? null : from, 'body', V3().copy(c).sub(w.at).normalize()); } finally { MP.applying = ap; }

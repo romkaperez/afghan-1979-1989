@@ -186,10 +186,10 @@ function spot(pos, vol = 1, maxD = 2000) {
   _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y);
   const side = d > 0.5 ? (_v1.x * rx + _v1.z * rz) / d : 0;
   g.connect(f); if (p) { p.pan.value = clamp(side * 0.8 * lrSign(), -0.8, 0.8); f.connect(p); p.connect(AU.master); } else f.connect(AU.master);
-  return { n: g, t: anow() + Math.min(d / 343, 3) };
+  return { n: g, t: anow() + Math.min(d / 343, 12) };
 }
 function burst(dst, t, filt, freq, q, dur, vol, att = 0.002) {
-  const C = AU.ctx, s = C.createBufferSource(); s.buffer = AU.noise;
+  const C = AU.ctx, s = C.createBufferSource(); s.buffer = AU.noise; s.loop = true;   // the noise is two seconds long, a rumble is longer
   const f = C.createBiquadFilter(); f.type = filt; f.frequency.value = freq; f.Q.value = q;
   const g = C.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   s.connect(f); f.connect(g); g.connect(dst); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);

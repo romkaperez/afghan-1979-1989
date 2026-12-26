@@ -62,7 +62,7 @@ const PEER_OPT = { debug: 0, config: { iceServers: [
 function netKeepAlive(peer) {
   peer.on('disconnected', () => setTimeout(() => { if (NET.peer === peer && !peer.destroyed && peer.disconnected) try { peer.reconnect(); } catch (e) {} }, 2000));
 }
-function netPeers() { const ids = [NET.peer.id, ...NET.conns.filter(c => c.open).map(c => c.peer)]; for (const c of NET.conns) if (c.open) try { c.send({ k: 'peers', ids }); } catch (e) {} }
+function netPeers() { if (!NET.peer) return; const ids = [NET.peer.id, ...NET.conns.filter(c => c.open).map(c => c.peer)]; for (const c of NET.conns) if (c.open) try { c.send({ k: 'peers', ids }); } catch (e) {} }
 function netWelcome(c) { c.known = new Set(); try { c.send({ k: 'w', b: MISSION.def.id }); } catch (e) {} }
 function netDrop(c) {
   const i = NET.conns.indexOf(c); if (i < 0) return; NET.conns.splice(i, 1); netPeers(); voiceDrop(c.peer);

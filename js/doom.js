@@ -2,7 +2,7 @@
 // ======================= THE LAST BOMB =======================
 // The first of the two biggest bombs (tsar.js) has been dropped: it comes down on the target. White light, a fireball a
 // kilometre across, a mushroom to the clouds, then the shock wave rolls over the player and the war is over: won or lost.
-const DOOM = { D: 4600, fall: 11, wave: 9, air: 400, b: null, sm: null, fi: null };
+const DOOM = { D: 4600, fall: 11, air: 400, b: null, sm: null, fi: null };
 function doomStart(side, X, Z) {   // called on every player's computer: this side was the first to drop
   const M = MISSION, K = M && M.nk; if (!K || M.ended || DOOM.b) return;
   // the camera will circle round it at D metres (less with a short draw distance: then the whole scene is made smaller)
@@ -35,12 +35,12 @@ function doomBlast(B) {
     fragmentShader: 'varying float f; uniform float a; void main(){ gl_FragColor = vec4(1.0, 0.95, 0.86, a * (0.04 + 0.6 * f * f * f * f)); }' }));
   B.dome.position.copy(at); B.dome.renderOrder = 4; scene.add(B.dome);
   flashLight(V3(at.x, at.y + 1500 * k, at.z), 450, 14000, 4);
-  if (AU.ctx) { const n = anow(); burst(AU.master, n, 'lowpass', 90, 0.6, DOOM.wave, 0.9, 0.05); tone(AU.master, n, 'sine', 55, 20, 3, 0.9, 0.02); }
+  if (AU.ctx) { const n = anow(); burst(AU.master, n, 'lowpass', 90, 0.6, (B.D / BW.c), 0.9, 0.05); tone(AU.master, n, 'sine', 55, 20, 3, 0.9, 0.02); }
 }
 // the shock wave is here: the war is over
 function doomHit(B) {
   B.hit = true; CAM.shake = 5; NK_FX.flash = Math.max(NK_FX.flash, 0.7); PL.deaf = Math.max(PL.deaf, 3);
-  if (AU.ctx) { const t = anow(); burst(AU.master, t, 'lowpass', 140, 0.6, 9, 2, 0.02); burst(AU.master, t, 'lowpass', 1000, 0.5, 2.4, 1.4, 0.004); tone(AU.master, t, 'sine', 44, 15, 6, 1.6, 0.02); }
+  bwShake(5, 4); bwSound({ p: B.at, W: 5e10 }, B.D, 60);
   B.M.win = B.win; B.M.fail = B.fail; if (B.side === PL.side) B.M.win(); else B.M.fail(tr('nkEnd'));
   if (MP.client) return;
   const L = UNITS.filter(u => u.alive && !u.isPlayer && !u.player && !u.inVeh && !u.mirror && !u.remote && !u.rplayer).map(u => [u, u.pos.distanceTo(B.real)]).filter(q => q[1] < 3500).sort((a, b) => a[1] - b[1]).slice(0, 40);
@@ -61,7 +61,7 @@ function doomTick(dt) {
   // the fireball swells and climbs, then dies down inside the cap
   const top = 400 + 1550 * (1 - Math.exp(-t / 7)), R = 1050 * (1 - Math.exp(-t / 1.3)), hot = clamp(1 - t / 6, 0, 1);
   B.ball.visible = hot > 0; B.ball.position.y = at.y + top * k; B.ball.scale.setScalar(Math.max(1, R * k)); B.ball.material.opacity = Math.min(1, hot * 1.6); B.ball.material.color.setRGB(1, 0.35 + 0.6 * hot * hot, 0.1 + 0.75 * hot ** 4);
-  const r1 = B.D * t / DOOM.wave; B.dome.scale.setScalar(Math.max(1, r1)); B.dome.material.uniforms.a.value = clamp(1.3 - t / DOOM.wave, 0, 1); B.dome.visible = t < DOOM.wave * 1.3;
+  const r1 = B.D * t / (B.D / BW.c); B.dome.scale.setScalar(Math.max(1, r1)); B.dome.material.uniforms.a.value = clamp(1.3 - t / (B.D / BW.c), 0, 1); B.dome.visible = t < (B.D / BW.c) * 1.3;
   // the stem
   while (B.n < Math.min(420, t * 45)) {
     B.n++; const a = rand(0, 6.28), h = rand(0, top - 200), r = rand(0, 230 + 500 * Math.max(0, 1 - h / 700));
@@ -74,12 +74,12 @@ function doomTick(dt) {
     if (t < 13 && B.m % 2 === 0) F.add(at.x + Math.cos(a) * r * 0.75 * k, at.y + (top + rand(-250, 150)) * k, at.z + Math.sin(a) * r * 0.75 * k, 0, 30 * k, 0, rand(4, 9), 350 * k, 620 * k, 0xffb860, 0x982c04, 0.55, 0, 0.1, 0);
   }
   // the wall of dust that runs along the ground
-  if (t < DOOM.wave * 1.2) for (B.w += dt * 60; B.w >= 1; B.w--) {
-    const a = Math.atan2(camera.position.z - at.z, camera.position.x - at.x) + rand(-1.3, 1.3), x = at.x + Math.cos(a) * r1, z = at.z + Math.sin(a) * r1, v = B.D / DOOM.wave * 0.6;
+  if (t < (B.D / BW.c) * 1.2) for (B.w += dt * 60; B.w >= 1; B.w--) {
+    const a = Math.atan2(camera.position.z - at.z, camera.position.x - at.x) + rand(-1.3, 1.3), x = at.x + Math.cos(a) * r1, z = at.z + Math.sin(a) * r1, v = B.D / (B.D / BW.c) * 0.6;
     S.add(x, heightAt(x, z) + 40 * k, z, Math.cos(a) * v, 15, Math.sin(a) * v, rand(3, 5), 120 * k, 330 * k, 0xcdb28a, 0xb49c7c, 0.75, 0, 0.5, 0);
   }
   if (!B.hit && t > 2) CAM.shake = Math.max(CAM.shake, 0.25);
-  if (t >= DOOM.wave && !B.hit) doomHit(B);
+  if (t >= (B.D / BW.c) && !B.hit) doomHit(B);
 }
 const _doomAtmo = updateAtmo;
 updateAtmo = function (dt) { _doomAtmo(dt); if (GAME.state === 'pause' && !MP.on || !DOOM.b) return; doomTick(dt); if (DOOM.b) { DOOM.sm.update(dt); DOOM.fi.update(dt); } };

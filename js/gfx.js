@@ -165,7 +165,7 @@ function shockFx(p, size, air) {
   let s = SHOCKS.find(q => !q.on);
   if (!s) { if (SHOCKS.length > 30) return; s = { wave: new THREE.Mesh(SPH, shockMat()), core: new THREE.Mesh(SPH, coreMat()) }; scene.add(s.wave, s.core); SHOCKS.push(s); }
   s.on = true; s.t = 0; s.size = size; s.R = 3 + size * 5 * (size > 10 ? 3 : 1); s.life = 0.35 + Math.sqrt(size) * 0.12; s.air = air;
-  s.wave.position.copy(p); s.core.position.copy(p); s.wave.visible = s.core.visible = true;
+  s.wave.position.copy(p); s.core.position.copy(p); s.core.visible = true; s.wave.visible = size < 4.5;   // a big charge has a real wave (shock.js)
   s.wave.scale.set(0.1, air ? 0.1 : 0.05, 0.1);
 }
 function updateShocks(dt) {

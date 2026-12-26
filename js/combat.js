@@ -737,7 +737,6 @@ function explode(p, at, hit) {
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + rand(-0.2, 0.2), d = rand(25, 75), q = V3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d); q.y = heightAt(q.x, q.z); setTimeout(() => explosionFx(q, 4), rand(120, 900)); }
     if (typeof megaCloud === 'function') megaCloud(at);
     for (let i = 0; i < 6; i++) { const q = V3(at.x + rand(-40, 40), 0, at.z + rand(-40, 40)); q.y = heightAt(q.x, q.z); if (typeof addFire === 'function') addFire(scene, q, 3, 40); }
-    if (camera.position.distanceTo(at) < 2500) CAM.shake = Math.max(CAM.shake, 1.6);
   }
   if (S.cluster) for (let i = 0; i < S.cluster; i++) { const a = rand(0, 6.28), d = rand(4, 34), q = V3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d); q.y = heightAt(q.x, q.z); setTimeout(() => { explosionFx(q, 1.4); MP.q++; try { blast(q, 1.6, 9, 260, p.owner, 'blast'); } finally { MP.q--; } }, rand(80, 900)); }
   if (S.fire && typeof addFire === 'function') for (let i = 0; i < 5; i++) { const q = V3(at.x + rand(-12, 12), 0, at.z + rand(-12, 12)); q.y = heightAt(q.x, q.z); addFire(scene, q, 2, 25); }
