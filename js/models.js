@@ -82,7 +82,11 @@ function bake(g) {
   return g;
 }
 function wheels(par, list, r, w, mat = M.rubber, hub = M.greenD) {
-  for (const [x, y, z] of list) { tubeX(par, r, w, mat, x, y, z, 16); tubeX(par, r * 0.55, w + 0.04, hub, x, y, z, 10); }
+  for (const [x, y, z] of list) {
+    tubeX(par, r * 0.97, w, mat, x, y, z, 20); tubeX(par, r * 0.88, w + 0.05, mat, x, y, z, 20); tubeX(par, r * 0.58, w + 0.07, hub, x, y, z, 14); tubeX(par, r * 0.2, w + 0.16, hub, x, y, z, 8);
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; tubeX(par, r * 0.055, w + 0.1, M.steel, x, y + Math.cos(a) * r * 0.38, z + Math.sin(a) * r * 0.38, 6); }
+    for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10; part(par, BOX(w * 0.44, 0.03, r * 0.15), mat, x + (i % 2 ? 1 : -1) * w * 0.24, y + Math.cos(a) * r * 0.975, z + Math.sin(a) * r * 0.975, a, 0, 0); }   // tread
+  }
 }
 const mark = (par, name, x, y, z) => { const o = new THREE.Object3D(); o.position.set(x, y, z); o.name = name; par.add(o); return o; };
 
@@ -373,31 +377,31 @@ const smat = (c, r = 0.9) => { const k = c + '|' + r; if (!matCache.has(k)) matC
 // plain hex colours are sRGB: convert untextured materials to linear once, or they look washed out
 function linMat(m) { if (m && m.color && !m.map && !m.isShaderMaterial && !m.userData.lin) { m.color.convertSRGBToLinear(); m.userData.lin = true; } return m; }
 function gunModel(par, kind) {
-  const g = grp(par);
+  const g = grp(par), S = smat(0x262624, 0.45), D = smat(0x1a1a1a, 0.6), W = smat(kind === 'ak74' ? 0x7a3417 : 0x6b4526, 0.55), G = smat(0x434b34, 0.6);
+  const b = (m, w, h, d, x, y, z, rx = 0) => part(g, BOX(w, h, d), m, x, y, z, rx), t = (m, r, l, x, y, z, r2) => tubeZ(g, r, l, m, x, y, z, 8, r2);
+  const grip = (m, z) => b(m, 0.034, 0.11, 0.05, 0, -0.09, z, -0.3), sight = (z, y = 0.06) => { b(D, 0.01, 0.055, 0.012, 0, y, z); b(D, 0.03, 0.02, 0.03, 0, y - 0.02, z); };
   if (kind === 'rpg') {
-    tubeZ(g, 0.045, 0.95, smat(0x3c4232, 0.6), 0, 0, 0, 10); tubeZ(g, 0.07, 0.2, smat(0x6b4a2c), 0, 0, 0.05, 10);
-    part(g, new THREE.ConeGeometry(0.06, 0.25, 10), smat(0x4a5238), 0, 0, -0.62, -Math.PI / 2); tubeZ(g, 0.04, 0.15, smat(0x4a5238), 0, 0, -0.45, 8);
+    t(G, 0.04, 0.95, 0, 0, 0); t(W, 0.056, 0.36, 0, 0, 0.02); t(D, 0.05, 0.14, 0, 0, 0.5, 0.038); t(D, 0.045, 0.04, 0, 0, -0.46); grip(W, -0.12); grip(D, 0.12); b(D, 0.03, 0.09, 0.14, -0.07, 0.08, -0.08); t(D, 0.018, 0.16, -0.07, 0.11, -0.08); sight(-0.3, 0.08);
+    t(G, 0.022, 0.22, 0, 0, -0.56); part(g, new THREE.ConeGeometry(0.058, 0.12, 10), G, 0, 0, -0.64, Math.PI / 2); part(g, new THREE.ConeGeometry(0.058, 0.26, 10), G, 0, 0, -0.83, -Math.PI / 2); t(D, 0.01, 0.06, 0, 0, -0.97);
   } else if (kind === 'cg') {
-    tubeZ(g, 0.06, 1.1, smat(0x4a5236, 0.6), 0, 0, -0.05, 12); tubeZ(g, 0.085, 0.16, smat(0x2a2a28, 0.5), 0, 0, 0.5, 12, 0.06);
-    part(g, BOX(0.04, 0.1, 0.05), smat(0x2a2a28), 0, -0.09, 0.02); part(g, BOX(0.04, 0.05, 0.08), smat(0x2a2a28), -0.07, 0.04, -0.1);
-  } else if (kind === 'm60') {
-    part(g, BOX(0.075, 0.12, 0.6), smat(0x1e1e1d, 0.5), 0, 0, 0); tubeZ(g, 0.02, 0.62, smat(0x1a1a1a, 0.5), 0, 0.02, -0.58, 6); part(g, BOX(0.05, 0.1, 0.32), smat(0x262624), 0, -0.02, 0.43);
-    part(g, BOX(0.07, 0.07, 0.22), smat(0x262624), 0, -0.01, -0.36);
+    t(G, 0.06, 1.1, 0, 0, -0.05); t(D, 0.09, 0.18, 0, 0, 0.52, 0.06); t(D, 0.066, 0.05, 0, 0, -0.58); for (const z of [-0.35, 0.25]) t(D, 0.064, 0.03, 0, 0, z); grip(D, -0.05); grip(D, -0.26); b(D, 0.05, 0.05, 0.16, 0, -0.07, 0.18); t(D, 0.02, 0.2, -0.085, 0.05, -0.1); b(D, 0.04, 0.03, 0.05, -0.06, 0.03, -0.1);
+  } else if (kind === 'm60' || kind === 'pkm') {
+    const w = kind === 'pkm';
+    b(S, 0.07, 0.1, 0.44, 0, 0, 0.04); b(D, 0.072, 0.03, 0.34, 0, 0.06, 0.02); t(S, 0.018, 0.7, 0, 0.025, -0.52); t(S, 0.011, 0.42, 0, w ? -0.03 : -0.02, -0.38); t(D, 0.026, 0.09, 0, 0.025, -0.88); b(w ? S : D, w ? 0.05 : 0.07, 0.06, 0.2, 0, -0.005, -0.28);
+    if (w) { b(W, 0.04, 0.035, 0.26, 0, 0.02, 0.4); b(W, 0.04, 0.03, 0.24, 0, -0.07, 0.4); b(W, 0.042, 0.13, 0.05, 0, -0.025, 0.52); } else b(D, 0.05, 0.1, 0.3, 0, -0.015, 0.41);
+    grip(w ? W : D, 0.17); b(w ? G : smat(0x5a5f3e, 0.7), 0.1, 0.13, 0.17, -0.03, -0.12, -0.03); b(D, 0.012, 0.012, 0.15, 0, 0.11, -0.12); sight(-0.82, 0.07);
+    for (const s of [-1, 1]) t(D, 0.007, 0.3, s * 0.022, -0.02, -0.66);
+    for (let i = 0; i < 4; i++) b(M.brassS || (M.brassS = smat(0xa8842f, 0.35)), 0.05, 0.012, 0.012, -0.05, -0.035 + i * 0.022, -0.05);
   } else if (kind === 'm16') {
-    part(g, BOX(0.055, 0.09, 0.42), smat(0x1e1e1d, 0.5), 0, 0, 0); tubeZ(g, 0.012, 0.42, smat(0x1a1a1a, 0.5), 0, 0.02, -0.42, 6);
-    part(g, BOX(0.045, 0.08, 0.3), smat(0x222221, 0.6), 0, -0.01, 0.35); part(g, BOX(0.02, 0.04, 0.16), smat(0x1a1a1a), 0, 0.08, 0.02);   // stock, carry handle
-    part(g, BOX(0.036, 0.18, 0.06), smat(0x2a2a28, 0.5), 0, -0.12, -0.06); tubeZ(g, 0.028, 0.22, smat(0x222221, 0.6), 0, 0.01, -0.22, 8);
-  } else if (kind === 'pkm') {
-    part(g, BOX(0.07, 0.12, 0.6), smat(0x2a2a28, 0.5), 0, 0, 0); tubeZ(g, 0.018, 0.65, smat(0x222222, 0.5), 0, 0.02, -0.6, 6); part(g, BOX(0.05, 0.1, 0.3), smat(0x6b4a2c), 0, -0.02, 0.42);
+    b(S, 0.045, 0.075, 0.24, 0, 0, 0.03); b(S, 0.04, 0.05, 0.1, 0, -0.045, -0.02); t(D, 0.011, 0.5, 0, 0.018, -0.5); t(D, 0.017, 0.05, 0, 0.018, -0.75); t(D, 0.032, 0.3, 0, 0.012, -0.25); for (let i = 0; i < 5; i++) t(S, 0.034, 0.012, 0, 0.012, -0.36 + i * 0.055);
+    b(D, 0.018, 0.02, 0.17, 0, 0.09, 0.03); for (const z of [-0.045, 0.1]) b(D, 0.018, 0.045, 0.025, 0, 0.06, z); b(D, 0.014, 0.075, 0.03, 0, 0.06, -0.42, 0.2);
+    b(D, 0.036, 0.06, 0.26, 0, 0.005, 0.28); b(D, 0.038, 0.11, 0.06, 0, -0.02, 0.4); grip(D, 0.12); b(S, 0.026, 0.12, 0.062, 0, -0.12, -0.03, 0.08); b(S, 0.026, 0.07, 0.06, 0, -0.2, -0.045, 0.28);
   } else if (kind === 'svd') {
-    part(g, BOX(0.05, 0.08, 0.5), smat(0x2a2a28, 0.5), 0, 0, 0); tubeZ(g, 0.012, 0.62, smat(0x222222, 0.5), 0, 0.02, -0.55, 6);
-    part(g, BOX(0.045, 0.09, 0.34), smat(0x6b4526, 0.6), 0, -0.02, 0.38); part(g, BOX(0.05, 0.05, 0.3), smat(0x6b4526), 0, 0.01, -0.25);
-    tubeZ(g, 0.02, 0.24, smat(0x1a1a1a, 0.4), 0, 0.08, 0, 8);
+    b(S, 0.045, 0.07, 0.34, 0, 0, 0); b(D, 0.047, 0.02, 0.3, 0, 0.042, 0.01); t(D, 0.011, 0.62, 0, 0.018, -0.55); t(D, 0.018, 0.09, 0, 0.018, -0.84); b(W, 0.048, 0.055, 0.28, 0, 0.012, -0.29); for (let i = 0; i < 3; i++) b(D, 0.05, 0.02, 0.04, 0, 0.018, -0.38 + i * 0.09);
+    b(W, 0.036, 0.035, 0.3, 0, 0.0, 0.33); b(W, 0.036, 0.03, 0.24, 0, -0.085, 0.33, -0.12); b(W, 0.038, 0.14, 0.05, 0, -0.04, 0.47); b(W, 0.036, 0.1, 0.045, 0, -0.07, 0.2, -0.3); b(S, 0.03, 0.09, 0.09, 0, -0.075, -0.05); t(D, 0.019, 0.2, 0, 0.1, 0.02); t(D, 0.027, 0.06, 0, 0.1, -0.1); t(D, 0.024, 0.04, 0, 0.1, 0.13); b(D, 0.02, 0.05, 0.06, 0, 0.06, 0.03); sight(-0.75);
   } else {
-    part(g, BOX(0.055, 0.09, 0.45), smat(0x2a2a28, 0.5), 0, 0, 0); tubeZ(g, 0.014, 0.42, smat(0x222222, 0.5), 0, 0.02, -0.42, 6);
-    part(g, BOX(0.045, 0.07, 0.3), smat(kind === 'ak74' ? 0x7a3417 : 0x6b4a2c, 0.6), 0, -0.02, 0.36);
-    const mag = part(g, BOX(0.04, 0.2, 0.07), smat(kind === 'ak74' ? 0x7a3417 : 0x2a2a28, 0.6), 0, -0.13, -0.08); mag.rotation.x = 0.35;
-    part(g, BOX(0.045, 0.05, 0.22), smat(0x6b4a2c), 0, 0.01, -0.22);
+    b(S, 0.046, 0.065, 0.26, 0, 0, 0.03); b(D, 0.044, 0.024, 0.22, 0, 0.042, 0.04); t(D, 0.011, 0.46, 0, 0.008, -0.38); t(D, 0.019, 0.08, 0, 0.008, -0.64); b(W, 0.046, 0.045, 0.19, 0, -0.002, -0.2); t(W, 0.017, 0.17, 0, 0.042, -0.2); t(D, 0.012, 0.1, 0, 0.04, -0.33); b(D, 0.025, 0.05, 0.03, 0, 0.025, -0.38); sight(-0.52); b(D, 0.022, 0.022, 0.05, 0, 0.055, -0.09);
+    b(W, 0.036, 0.075, 0.24, 0, -0.018, 0.28); b(W, 0.037, 0.115, 0.05, 0, -0.03, 0.41); grip(W, 0.13); for (const [y, z, a] of [[-0.075, -0.06, 0.12], [-0.135, -0.075, 0.32], [-0.19, -0.1, 0.55]]) b(W, 0.028, 0.075, 0.066, 0, y, z, a); b(D, 0.03, 0.012, 0.03, 0.03, 0.02, 0.05);
   }
   bake(g); return g;
 }
@@ -435,47 +439,108 @@ function camoMat(id) {
 const camoMatch = (id, biome) => CAMO[id] ? CAMO[id].match[biome] ?? 0.5 : 0.5;
 // the gun model a soldier carries for each weapon
 const gunKind = (side, w) => side === 'muj' ? (w === 'rpg' || w === 'stinger' ? 'cg' : w === 'pkm' ? 'm60' : w === 'svd' || w === 'bur' ? 'svd' : 'm16') : w === 'rpg' || w === 'stinger' ? 'rpg' : w === 'pkm' ? 'pkm' : w === 'svd' || w === 'bur' ? 'svd' : 'ak74';
+// ---- models for a distance: one mesh per joint, the colours in its vertices, no small parts ----
+const LODS = [], FARM = linMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, vertexColors: true })), farCol = new Map(); let lodN = 0;
+function farColor(m) {   // the colour of a material, for a camouflage the average of its picture
+  let c = farCol.get(m); if (c) return c; c = m.color.clone();
+  if (m.map && m.map.image) try {
+    const k = document.createElement('canvas'); k.width = k.height = 8; const x = k.getContext('2d'); x.drawImage(m.map.image, 0, 0, 8, 8); const d = x.getImageData(0, 0, 8, 8).data, q = [0, 0, 0];
+    for (let i = 0; i < 256; i++) if (i % 4 < 3) q[i % 4] += d[i] / 255 / 64;
+    const v = new THREE.Color(q[0], q[1], q[2]); if (m.map.encoding === THREE.sRGBEncoding) v.convertSRGBToLinear(); c.multiply(v);
+  } catch (e) { }
+  farCol.set(m, c); return c;
+}
+function farParts(root) {   // to be called before bake: [group, geometry] of every joint
+  const out = [];
+  root.traverse(g => {
+    const gs = [];
+    for (const c of g.children) if (c.isMesh && !Array.isArray(c.material)) {
+      const G = c.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); const r = G.boundingSphere.radius;
+      if (!g.userData.gun && (r < 0.056 || (G.type === 'SphereGeometry' && r < 0.09))) continue;
+      c.updateMatrix(); const q = (G.index ? G.toNonIndexed() : G.clone()).applyMatrix4(c.matrix); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k);
+      const n = q.attributes.position.count, col = new Float32Array(n * 3), v = farColor(c.material); for (let i = 0; i < n; i++) { col[i * 3] = v.r; col[i * 3 + 1] = v.g; col[i * 3 + 2] = v.b; }
+      q.setAttribute('color', new THREE.BufferAttribute(col, 3)); gs.push(q);
+    }
+    if (gs.length) out.push([g, THREE.BufferGeometryUtils.mergeBufferGeometries(gs)]);
+  });
+  return out;
+}
+function lodAdd(root, far, dist) {
+  const N = [], F = []; root.traverse(o => { if (o.isMesh) N.push(o); });
+  for (const [g, geo] of far) { const m = new THREE.Mesh(geo, FARM); m.castShadow = m.receiveShadow = true; m.visible = false; g.add(m); F.push(m); }
+  LODS.push({ root, N, F, d2: dist * dist, far: false, miss: 0 });
+}
+function lodSet(l, far) { if (l.far === far) return; l.far = far; for (const o of l.N) o.visible = !far; for (const o of l.F) o.visible = far; }
+function lodStep() {   // every few frames; a scope brings the near model back
+  if (lodN++ % 5) return;
+  const z = Math.tan(camera.fov * Math.PI / 360) / 0.7, c = camera.position;
+  for (let i = LODS.length - 1; i >= 0; i--) {
+    const l = LODS[i]; let o = l.root; while (o.parent) o = o.parent;
+    if (o !== scene) { if (++l.miss > 60) { lodSet(l, false); LODS.splice(i, 1); } continue; }
+    l.miss = 0; const e = l.root.matrixWorld.elements, x = e[12] - c.x, y = e[13] - c.y, w = e[14] - c.z, d = (x * x + y * y + w * w) * z * z;
+    lodSet(l, d > l.d2 * (l.far ? 0.85 : 1));
+  }
+}
 function buildSoldier(side, weapon, look = {}) {
   const C = side === 'sov' ? SOLD.sov : Object.assign({ hat: pick([0x6b5f4a, 0x8a7d66, 0x3d3a33, 0xd8d0be]), skin: pick([0xc08d6a, 0xa8775a, 0xb9876a]), gear: 0x4b4636 }, pick(SOLD.muj));
   const cloth = look.camo ? camoMat(look.camo) : smat(C.body), pants = look.camo ? cloth : smat(C.pants);
   const hat = look.hat || (side === 'sov' ? 'panama' : Math.random() < 0.6 ? 'pakol' : 'turban');
   const root = new THREE.Group(), body = grp(root);
   const hip = grp(body, 0, 0.95, 0), legs = [], arms = [];
+  const boot = smat(side === 'sov' ? 0x1c1a17 : 0x4a3a2a, 0.6), gear = smat(C.gear), lea = smat(0x3f2c1c, 0.7), skin = smat(C.skin, 0.7), met = smat(0x55564e, 0.5);
+  // a limb: a tapered tube, flattened a little front to back
+  const limb = (par, r0, r1, len, mat, y, k = 1.1) => { const g = CYL(r0, r1, len, 9); g.scale(1, 1, k); return part(par, g, mat, 0, y, 0); }, ball = (par, r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, 9, 7); g.scale(sx, sy, sz); return part(par, g, mat, x, y, z); };
   for (const s of [-1, 1]) {
-    const th = grp(hip, s * 0.11, 0, 0); part(th, BOX(0.15, 0.46, 0.17), pants, 0, -0.23, 0);
-    const kn = grp(th, 0, -0.46, 0); part(kn, BOX(0.13, 0.44, 0.15), pants, 0, -0.22, 0); part(kn, BOX(0.14, 0.09, 0.27), smat(side === 'sov' ? 0x1c1a17 : 0x4a3a2a), 0, -0.45, -0.05);
+    const th = grp(hip, s * 0.11, 0, 0); ball(th, 0.1, pants, 0, -0.02, 0, 0.95, 1, 1.05); limb(th, 0.098, 0.072, 0.42, pants, -0.22); part(th, BOX(0.035, 0.15, 0.12), pants, s * 0.09, -0.24, 0);   // the thigh and its pocket
+    const kn = grp(th, 0, -0.46, 0); ball(kn, 0.074, pants, 0, 0, 0); limb(kn, 0.072, 0.066, 0.2, pants, -0.1); ball(kn, 0.078, pants, 0, -0.21, 0, 1, 0.55, 1.1);   // the trousers bloused over the boot
+    limb(kn, 0.062, 0.05, 0.2, boot, -0.31); part(kn, BOX(0.1, 0.07, 0.17), boot, 0, -0.425, -0.02); ball(kn, 0.055, boot, 0, -0.43, -0.125, 0.95, 0.75, 1.15); part(kn, BOX(0.108, 0.025, 0.27), smat(0x12110f), 0, -0.468, -0.045); part(kn, BOX(0.1, 0.03, 0.07), smat(0x12110f), 0, -0.475, 0.055);
+    for (let i = 0; i < 4; i++) part(kn, BOX(0.05, 0.008, 0.012), gear, 0, -0.27 - i * 0.035, -0.063);   // laces
     legs.push({ th, kn });
   }
   const torso = grp(hip, 0, 0, 0);
-  part(torso, BOX(0.4, 0.58, 0.24), cloth, 0, 0.3, 0);
+  { const g = CYL(0.2, 0.165, 0.36, 12); g.scale(1, 1, 0.62); part(torso, g, cloth, 0, 0.36, 0); const w = CYL(0.165, 0.18, 0.2, 12); w.scale(1, 1, 0.66); part(torso, w, cloth, 0, 0.09, 0); const sl = CYL(0.085, 0.2, 0.09, 12); sl.scale(1, 1, 0.62); part(torso, sl, cloth, 0, 0.583, 0); }   // chest, waist, shoulders
+  { const g = new THREE.TorusGeometry(0.068, 0.02, 5, 12); part(torso, g, cloth, 0, 0.62, 0, Math.PI / 2 - 0.15); }   // collar
+  part(torso, BOX(0.012, 0.4, 0.012), gear, 0, 0.34, -0.123); for (const s of [-1, 1]) part(torso, BOX(0.1, 0.085, 0.02), cloth, s * 0.09, 0.45, -0.122);   // the placket and breast pockets
+  { const g = CYL(0.186, 0.186, 0.045, 14); g.scale(1, 1, 0.68); part(torso, g, lea, 0, 0.03, 0); part(torso, BOX(0.055, 0.045, 0.014), met, 0, 0.03, -0.13); }   // belt and buckle
+  for (const s of [-1, 1]) { part(torso, BOX(0.045, 0.36, 0.014), gear, s * 0.105, 0.37, -0.126); part(torso, BOX(0.045, 0.02, 0.27), gear, s * 0.105, 0.585, 0.0, 0, 0, -s * 0.2); }   // straps over the shoulders
   if (side === 'muj') {
-    part(torso, CYL(0.22, 0.3, 0.55, 10), cloth, 0, -0.2, 0);   // the long shirt to the knees
-    part(torso, BOX(0.42, 0.4, 0.26), smat(0x2f2c26), 0, 0.33, 0);   // waistcoat
-  } else part(torso, BOX(0.42, 0.3, 0.27), smat(C.gear), 0, 0.22, -0.01);   // chest rig with magazines
-  part(torso, BOX(0.3, 0.38, 0.16), smat(C.gear), 0, 0.33, 0.2);   // pack
+    { const g = CYL(0.17, 0.25, 0.5, 12, 1); g.scale(1, 1, 0.75); part(torso, g, cloth, 0, -0.17, 0); }   // the long shirt to the knees
+    const vest = smat(0x2f2c26); for (const s of [-1, 1]) { const g = new THREE.CylinderGeometry(0.212, 0.19, 0.42, 7, 1, true, s > 0 ? 0.25 : Math.PI + 0.35, Math.PI - 0.6); g.scale(1, 1, 0.68); part(torso, g, vest, 0, 0.35, 0); part(torso, BOX(0.02, 0.4, 0.02), vest, s * 0.075, 0.35, -0.136); }   // the waistcoat, open in front
+    const br = smat(0xa8842f, 0.35); for (let i = 0; i < 9; i++) { const k = i / 8, x = lerp(-0.16, 0.15, k), y = lerp(0.53, 0.12, k), z = -0.137 - 0.02 * Math.sin(k * Math.PI); part(torso, BOX(0.045, 0.05, 0.02), lea, x, y, z, 0, 0, 0.65); part(torso, BOX(0.012, 0.055, 0.014), br, x, y, z - 0.014, 0, 0, 0.65); }   // a bandolier
+    { const g = new THREE.TorusGeometry(0.27, 0.045, 6, 14, Math.PI * 1.15); g.scale(0.72, 1, 1); part(torso, g, smat(0x7a6a50), 0.02, 0.33, 0.12, 0, 0.1, 0.5); }   // a rolled blanket across the back
+    part(torso, BOX(0.17, 0.16, 0.07), lea, 0.2, -0.05, 0.05); part(torso, BOX(0.175, 0.07, 0.075), gear, 0.2, 0.0, 0.05);   // satchel
+  } else {
+    for (const x of [-0.125, -0.042, 0.042, 0.125]) { part(torso, BOX(0.074, 0.17, 0.05), gear, x, 0.2, -0.142 + Math.abs(x) * 0.2, 0, -x * 1.6); part(torso, BOX(0.078, 0.05, 0.056), cloth, x, 0.27, -0.143 + Math.abs(x) * 0.2, 0, -x * 1.6); }   // the chest rig, four pouches with flaps
+    part(torso, CYL(0.05, 0.05, 0.13, 9), gear, 0.17, -0.03, 0.06); part(torso, CYL(0.02, 0.02, 0.03, 7), met, 0.17, 0.05, 0.06);   // canteen
+    part(torso, BOX(0.03, 0.2, 0.035), smat(0x1f1d1a), -0.19, -0.06, 0.02); part(torso, BOX(0.032, 0.08, 0.04), smat(0x6b3a1c), -0.19, 0.07, 0.02);   // bayonet
+    part(torso, BOX(0.11, 0.14, 0.03), gear, -0.09, -0.05, 0.14); part(torso, BOX(0.022, 0.2, 0.022), M.wood, -0.09, -0.17, 0.14);   // entrenching tool
+  }
+  part(torso, BOX(0.27, 0.32, 0.12), gear, 0, 0.33, 0.185); part(torso, BOX(0.275, 0.09, 0.13), cloth, 0, 0.46, 0.187); part(torso, BOX(0.17, 0.14, 0.05), gear, 0, 0.27, 0.265); for (const s of [-1, 1]) { part(torso, BOX(0.055, 0.17, 0.09), gear, s * 0.16, 0.28, 0.185); part(torso, BOX(0.02, 0.33, 0.012), lea, s * 0.07, 0.34, 0.25); }   // the pack, its flap, pockets and straps
+  tubeX(torso, 0.055, 0.34, side === 'sov' ? smat(0x6a6442) : smat(0x5d5243), 0, 0.545, 0.19, 9); for (const s of [-1, 1]) tubeX(torso, 0.058, 0.02, lea, s * 0.09, 0.545, 0.19, 9);   // the bedroll
   const head = grp(torso, 0, 0.72, 0);
-  part(head, new THREE.SphereGeometry(0.115, 12, 10), smat(C.skin, 0.7), 0, 0, 0);
+  part(head, CYL(0.05, 0.06, 0.1, 9), skin, 0, -0.1, 0.01); ball(head, 0.112, skin, 0, 0, 0, 0.88, 1.08, 0.98); ball(head, 0.07, skin, 0, -0.055, -0.03, 0.95, 0.8, 0.95);   // neck and a smooth head: no face on purpose
   const hatC = look.camo ? cloth : smat(C.hat);
-  if (hat === 'panama') { part(head, CYL(0.12, 0.125, 0.09, 12), hatC, 0, 0.08, 0); part(head, CYL(0.2, 0.2, 0.015, 14), hatC, 0, 0.045, 0); }
-  else if (hat === 'helmet') { part(head, new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), smat(0x4a5638, 0.6), 0, 0.02, 0); }
+  if (hat === 'panama') { part(head, CYL(0.1, 0.12, 0.085, 14), hatC, 0, 0.095, 0); part(head, CYL(0.122, 0.122, 0.022, 14), gear, 0, 0.065, 0); const g = CYL(0.12, 0.205, 0.035, 16); part(head, g, hatC, 0, 0.045, 0); part(head, BOX(0.02, 0.02, 0.008), smat(0xa8241c, 0.4), 0, 0.1, -0.113); }
+  else if (hat === 'helmet') { part(head, new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), smat(0x4a5638, 0.6), 0, 0.02, 0).scale.set(0.95, 0.98, 1.08); const g = new THREE.TorusGeometry(0.149, 0.009, 5, 18); g.scale(0.96, 1.09, 1); part(head, g, smat(0x3a4430, 0.6), 0, 0.02, 0, Math.PI / 2); for (const s of [-1, 1]) { part(head, BOX(0.01, 0.15, 0.016), lea, s * 0.103, -0.045, -0.02, 0, 0, s * 0.14); ball(head, 0.009, met, s * 0.142, 0.05, 0.03); } part(head, BOX(0.12, 0.012, 0.016), lea, 0, -0.122, -0.03); }
   else if (hat === 'beret') { const g = new THREE.SphereGeometry(0.13, 12, 6); g.scale(1.05, 0.35, 1.05); part(head, g, smat(0x2b4f8a, 0.8), 0.03, 0.1, 0); }
   else if (hat === 'tank') { part(head, new THREE.SphereGeometry(0.14, 12, 8), smat(0x1d1c1a, 0.9), 0, 0.03, 0.01); for (const s of [-1, 1]) part(head, BOX(0.04, 0.09, 0.08), smat(0x1d1c1a), s * 0.13, -0.02, 0); }
   else if (hat === 'pilot') { part(head, new THREE.SphereGeometry(0.155, 14, 10), smat(0xd8d8d0, 0.4), 0, 0.03, 0.01); part(head, BOX(0.2, 0.07, 0.05), smat(0x222a30, 0.1), 0, 0.03, -0.13); }
   else if (hat === 'pakol') { part(head, CYL(0.13, 0.13, 0.08, 12), hatC, 0, 0.09, 0); part(head, new THREE.TorusGeometry(0.12, 0.035, 6, 14), hatC, 0, 0.075, 0, Math.PI / 2); }
-  else if (hat === 'turban') part(head, new THREE.SphereGeometry(0.14, 10, 8), hatC, 0, 0.06, 0);
-  if (side === 'muj') part(head, BOX(0.17, 0.12, 0.08), smat(0x1d1813), 0, -0.07, -0.07);   // beard
+  else if (hat === 'turban') { ball(head, 0.115, hatC, 0, 0.07, 0, 1, 0.85, 1); for (let i = 0; i < 4; i++) { const g = new THREE.TorusGeometry(0.115 - i * 0.012, 0.034, 6, 14); part(head, g, hatC, 0, 0.045 + i * 0.03, 0, Math.PI / 2 + (i % 2 ? 0.22 : -0.2), i % 2 ? 0.16 : -0.14); } part(head, BOX(0.06, 0.26, 0.02), hatC, 0.07, -0.08, 0.115, 0.12); }
+  if (side === 'muj') ball(head, 0.075, smat(0x1d1813), 0, -0.075, -0.045, 0.95, 0.8, 0.85);   // beard
   if (look.ghillie === 'grass') {   // strands of dry and green grass all over: the sniper's suit from the films
     const gm = [smat(0x6f7a3a), smat(0x8f8f4e), smat(0x56602c), smat(0xa39a5c)];
     for (let i = 0; i < 70; i++) { const onHead = i < 20, l = rand(0.18, 0.4), s = part(onHead ? head : torso, BOX(0.025, l, 0.012), gm[i % 4], rand(-0.2, 0.2), onHead ? rand(-0.02, 0.16) : rand(0.0, 0.62), rand(-0.14, 0.2), rand(-0.6, 0.6), rand(0, 3), rand(-0.6, 0.6)); s.castShadow = false; }
     for (const l of legs || []) for (let i = 0; i < 10; i++) part(l.th || l, BOX(0.025, rand(0.15, 0.3), 0.012), gm[i % 4], rand(-0.1, 0.1), rand(-0.45, 0), rand(-0.1, 0.1), rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5));
   } else if (look.ghillie) for (let i = 0; i < 9; i++) { const g = new THREE.IcosahedronGeometry(0.11 + Math.random() * 0.06, 0); part(i < 3 ? head : torso, g, cloth, rand(-0.2, 0.2), i < 3 ? rand(0, 0.12) : rand(0.1, 0.6), rand(-0.05, 0.2)); }
   for (const s of [-1, 1]) {
-    const sh = grp(torso, s * 0.25, 0.52, 0); part(sh, BOX(0.11, 0.3, 0.12), cloth, 0, -0.15, 0);
-    const el = grp(sh, 0, -0.3, 0); part(el, BOX(0.1, 0.28, 0.1), cloth, 0, -0.14, 0); part(el, BOX(0.08, 0.08, 0.09), smat(C.skin, 0.7), 0, -0.3, 0);
+    const sh = grp(torso, s * 0.25, 0.52, 0); ball(sh, 0.077, cloth, -s * 0.02, 0.0, 0, 1, 0.95, 1); limb(sh, 0.066, 0.053, 0.28, cloth, -0.15); if (side === 'sov') part(sh, BOX(0.02, 0.08, 0.08), cloth, s * 0.062, -0.13, 0);
+    const el = grp(sh, 0, -0.3, 0); ball(el, 0.055, cloth, 0, 0, 0); limb(el, 0.053, 0.04, 0.22, cloth, -0.11); limb(el, 0.047, 0.047, 0.03, cloth, -0.215); limb(el, 0.032, 0.028, 0.05, skin, -0.245);   // rolled cuff, wrist
+    part(el, BOX(0.045, 0.075, 0.072), skin, 0, -0.295, 0); for (let i = 0; i < 4; i++) part(el, BOX(0.04, 0.05, 0.014), skin, -s * 0.012, -0.345, -0.027 + i * 0.018, 0, 0, -s * 0.35); part(el, BOX(0.018, 0.05, 0.018), skin, -s * 0.028, -0.29, -0.042, 0.4); if (s < 0) limb(el, 0.034, 0.034, 0.016, smat(0x1a1815), -0.25);   // hand with fingers, a watch
     arms.push({ sh, el });
   }
-  const gun = gunModel(torso, gunKind(side, weapon)); gun.userData.rpg = weapon === 'rpg' || weapon === 'stinger';
-  bake(body);
+  const gun = gunModel(torso, gunKind(side, weapon)); gun.userData.gun = true; gun.userData.rpg = weapon === 'rpg' || weapon === 'stinger';
+  const far = farParts(body); bake(body); lodAdd(body, far, 28);
   return { root, body, hip, torso, head, legs, arms, gun, ph: Math.random() * 6 };
 }
 // in deep water: a front crawl when moving, treading water when not; the root stands at the water surface - 1.2
@@ -505,6 +570,15 @@ function swimSoldier(m, dt, spd) {
   // the head looks ahead over the water and turns to the side to breathe
   m.head.rotation.x = lerp(0, 1.0, M) * k; m.head.rotation.y = Math.sin(m.ph) * 0.45 * M;
 }
+// bend an arm so that its hand comes to a point of the weapon, the elbow down and out
+const _aT = V3(), _aP = V3(), _aW = V3(), _aM = new THREE.Matrix4(), _aN = new THREE.Matrix4(), _aU = V3(), _aV = V3(), _aX = V3();
+function armTo(arm, sx, gun, x, y, z, s) {
+  _aT.set(x, y, z).applyMatrix4(gun.matrix); _aT.x -= sx; _aT.y -= 0.52;
+  const A = 0.3, B = 0.31, d = clamp(_aT.length(), 0.14, 0.605), be = Math.acos(clamp((d * d - A * A - B * B) / (2 * A * B), -1, 1));
+  _aT.normalize(); _aP.set(s * 0.55, -1, 0.25); _aP.addScaledVector(_aT, -_aP.dot(_aT)).normalize(); _aW.crossVectors(_aT, _aP); _aM.makeBasis(_aT, _aP, _aW);
+  _aU.set(0, -(A + B * Math.cos(be)), -B * Math.sin(be)).normalize(); _aV.set(0, 0, 1).addScaledVector(_aU, -_aU.z).normalize(); _aX.crossVectors(_aU, _aV); _aN.makeBasis(_aU, _aV, _aX).transpose();
+  arm.sh.quaternion.setFromRotationMatrix(_aM.multiply(_aN)); arm.el.rotation.set(be, 0, 0);
+}
 // pose a soldier: walk/run cycle, crouch, aiming the weapon along `pitch`, or falling dead
 function animSoldier(m, dt, spd, crouch, pitch, aim, dead, swim) {
   m.sw = lerp(m.sw || 0, swim && !dead ? 1 : 0, Math.min(1, dt * 4));
@@ -523,12 +597,12 @@ function animSoldier(m, dt, spd, crouch, pitch, aim, dead, swim) {
   m.legs.forEach((l, i) => { const s = i ? -sw : sw; l.th.rotation.x = s + m.cr * 1.1; l.kn.rotation.x = -Math.max(0, -s) * 0.9 - m.cr * 1.6; });   // positive x: thigh forward; the knee folds the shin back
   m.torso.rotation.x = -m.cr * 0.25 + (spd > 3.5 ? -0.25 : 0);
   const ap = aim ? pitch : -0.5;
-  // both hands on the weapon, the weapon along the line of sight
-  // positive x swings an arm forward; aiming up lifts the arms, the low ready lowers them
-  m.arms[0].sh.rotation.set(1.25 + ap * 0.9, 0, -0.35); m.arms[0].el.rotation.set(0.25, 0, 0);
-  m.arms[1].sh.rotation.set(1.05 + ap * 0.9, 0, 0.45); m.arms[1].el.rotation.set(0.95, 0, 0);
-  m.gun.position.set(0.03, 0.42 + ap * 0.3, -0.32 - ap * 0.06); m.gun.rotation.set(ap, aim ? 0 : 0.3, 0);
-  if (m.gun.userData.rpg) { m.gun.position.set(0.18, 0.62, -0.1); m.gun.rotation.set(ap, 0, 0); }
+  // the weapon along the line of sight, its butt at the shoulder (or held low across the body), both hands on it
+  const G = m.gun, rpg = G.userData.rpg;
+  if (rpg) { G.position.set(0.18, 0.62, -0.1); G.rotation.set(ap, 0, 0); }
+  else if (aim) { G.position.set(0.1, 0.55 + Math.sin(ap) * 0.36, -Math.cos(ap) * 0.36); G.rotation.set(ap, 0, 0); }
+  else { G.position.set(0.07, 0.34, -0.29); G.rotation.set(ap, 0.45, 0); }
+  G.updateMatrix(); armTo(m.arms[1], 0.25, G, 0, -0.1, rpg ? -0.1 : 0.14, 1); armTo(m.arms[0], -0.25, G, 0, -0.045, rpg ? -0.27 : -0.13, -1);
   m.head.rotation.x = aim ? ap * 0.5 : 0;
 }
 
@@ -883,7 +957,7 @@ function buildM60() {
     const x = s * 1.45;
     part(hull, BOX(0.6, 0.07, 6.2), M.track, x, 0.95, 0); part(hull, BOX(0.6, 0.07, 5.2), M.track, x, 0.04, 0);
     tubeX(hull, 0.4, 0.6, M.track, x, 0.5, -3.0); tubeX(hull, 0.4, 0.6, M.track, x, 0.5, 3.0);
-    for (let i = 0; i < 6; i++) { tubeX(hull, 0.34, 0.5, M.wgrey, x, 0.38, -2.4 + i * 0.95, 16); tubeX(hull, 0.13, 0.54, D, x, 0.38, -2.4 + i * 0.95, 8); }
+    for (let i = 0; i < 6; i++) { tubeX(hull, 0.34, 0.5, M.rubber, x, 0.38, -2.4 + i * 0.95, 16); tubeX(hull, 0.27, 0.52, O, x, 0.38, -2.4 + i * 0.95, 14); tubeX(hull, 0.13, 0.54, D, x, 0.38, -2.4 + i * 0.95, 8); }
     for (let i = 0; i < 3; i++) tubeX(hull, 0.09, 0.5, D, x, 0.9, -1.8 + i * 1.8, 8);   // return rollers
     part(hull, BOX(0.5, 0.4, 2.2), O, s * 1.45, 1.6, 1.4);   // fender stowage boxes
   }
@@ -914,7 +988,7 @@ function buildM113() {
     const x = s * 1.32;
     part(hull, BOX(0.4, 0.06, 4.8), M.track, x, 0.82, 0); part(hull, BOX(0.4, 0.06, 4.1), M.track, x, 0.04, 0);
     tubeX(hull, 0.33, 0.4, M.track, x, 0.45, -2.4); tubeX(hull, 0.33, 0.4, M.track, x, 0.45, 2.3);
-    for (let i = 0; i < 5; i++) { tubeX(hull, 0.32, 0.4, M.wgrey, x, 0.36, -1.85 + i * 0.92, 16); tubeX(hull, 0.11, 0.44, D, x, 0.36, -1.85 + i * 0.92, 8); }
+    for (let i = 0; i < 5; i++) { tubeX(hull, 0.32, 0.4, M.rubber, x, 0.36, -1.85 + i * 0.92, 16); tubeX(hull, 0.25, 0.42, O, x, 0.36, -1.85 + i * 0.92, 14); tubeX(hull, 0.11, 0.44, D, x, 0.36, -1.85 + i * 0.92, 8); }
   }
   part(hull, BOX(2.3, 1.2, 0.08), O, 0, 1.05, 2.46);   // the rear ramp
   part(hull, BOX(0.8, 1.0, 0.06), M.wgrey, -0.5, 1.1, 2.51);   // door in the ramp
@@ -1069,7 +1143,7 @@ function buildMLRS() {
   for (const s of [-1, 1]) {
     const x = s * 1.35;
     part(hull, BOX(0.45, 0.06, 6.6), M.track, x, 0.85, 0); part(hull, BOX(0.45, 0.06, 6.0), M.track, x, 0.04, 0);
-    for (let i = 0; i < 6; i++) { tubeX(hull, 0.33, 0.45, M.wgrey, x, 0.38, -2.6 + i * 1.05, 16); tubeX(hull, 0.12, 0.5, D, x, 0.38, -2.6 + i * 1.05, 8); }
+    for (let i = 0; i < 6; i++) { tubeX(hull, 0.33, 0.45, M.rubber, x, 0.38, -2.6 + i * 1.05, 16); tubeX(hull, 0.26, 0.47, O, x, 0.38, -2.6 + i * 1.05, 14); tubeX(hull, 0.12, 0.5, D, x, 0.38, -2.6 + i * 1.05, 8); }
   }
   bake(hull);
   const turret = grp(root, 0, 1.55, 1.2);
