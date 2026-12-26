@@ -140,7 +140,7 @@ function netGuestData(d) {
     clearWorld(); MISSION = null; GAME.state = 'wait'; openLoadout(false);
   } else if (d.k === 's') { for (const m of d.n) NET.metaQ.push(m); NET.snap = d; }   // the unit descriptions come once: keep every one
   else if (d.k === 'e') netEvents(d.e, null);
-  else if (d.k === 'wq') { warUnpack(d.s); cycUnpack(d.cy); }   // the big war: the squads far away, the hour and the weather
+  else if (d.k === 'wq') { warUnpack(d.s); cycUnpack(d.cy); nkUnpack(d.nk); }   // the big war: the squads far away, the hour and the weather
   else if (d.k === 'peers') { NET.peerIds = d.ids; voiceCallAll(); }
   else if (d.k === 'ptt') voicePtt(d);
 }
@@ -311,8 +311,9 @@ function netEvent(e, c) {
     if (a.kind === 'veh') for (const u of UNITS) if (u.inVeh === a) u.inVeh = null;
     kill(a, netUnit(e[2]), KINDS[e[3]] || 'bullet');
   } else if (t === 'c' && c) {   // a guest called for support: the host sends the aircraft or the shells
-    const fn = [callAirstrike, callBombers, callMortars, callRockets, (p, s) => callHeavy(p, s, 1), (p, s) => callHeavy(p, s, 2)][e[1]]; if (fn) fn(V3(e[2], e[3], e[4]), e[5] === 'muj' ? 'muj' : 'sov');
+    const fn = [callAirstrike, callBombers, callMortars, callRockets, (p, s) => callHeavy(p, s, 1), (p, s) => callHeavy(p, s, 2), (p, s) => callHeavy(p, s, 3, netAvatarOf(c))][e[1]]; if (fn) fn(V3(e[2], e[3], e[4]), e[5] === 'muj' ? 'muj' : 'sov');
   } else if (t === 'td') { if (!c) setDayTime(e[1] ? 'night' : 'day');   // the host's code for day or night
+  } else if (t === 'nk') { if (!c) nkSay(e[1], e[2], e[3], e[4]);   // nuclear escalation: the host's news
   } else if (t === 'dg') {   // someone dug a parapet or a dugout, or set a lamp down
     digBuild(e[1] | 0, +e[2], +e[3], +e[4], +e[5] || 0, true);
     if (c) NET.rel.push([c, e]);
@@ -414,8 +415,8 @@ function netTick(dt) {
   }
   if (MP.host && (NET.snapT -= dt) <= 0) { NET.snapT = 0.1; netSnapshot(); }
   if (MP.host && WAR.on && (NET.wqT = (NET.wqT || 0) - dt) <= 0) {   // the big war: squads, hour and weather twice a second
-    NET.wqT = 0.5; const s = warPack(), cy = cycPack();
-    for (const c of NET.conns) if (c.open && c.side) try { c.send({ k: 'wq', s, cy }); } catch (e) {}
+    NET.wqT = 0.5; const s = warPack(), cy = cycPack(), nk = nkPack();
+    for (const c of NET.conns) if (c.open && c.side) try { c.send({ k: 'wq', s, cy, nk }); } catch (e) {}
   }
   if (MP.client && (NET.stT -= dt) <= 0) { NET.stT = 0.066; netOwnState(); }
 }

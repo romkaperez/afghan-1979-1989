@@ -73,7 +73,7 @@ function updateMan(u, dt) {
   if (A.t <= 0) {
     A.t = rand(0.3, 0.55);
     const range = u.weapon === 'rpg' ? 260 : u.weapon === 'stinger' ? 2300 : u.weapon === 'svd' || u.weapon === 'bur' ? 480 : A.range || 200;
-    const t = findTarget(u, range, u.weapon === 'stinger' ? (t => isAir(t) && !t.S.high) : u.weapon === 'rpg' ? (t => t.kind === 'veh' && (!isAir(t) || t.pos.y - heightAt(t.pos.x, t.pos.z) < 150) || Math.random() < 0.15) : null);
+    const t = findTarget(u, range, u.weapon === 'stinger' ? (t => isAir(t) && (!t.S.high || t.nk)) : u.weapon === 'rpg' ? (t => t.kind === 'veh' && (!isAir(t) || t.pos.y - heightAt(t.pos.x, t.pos.z) < 150) || Math.random() < 0.15) : null);
     if (!t && A.target && A.target.alive) { A.lostT = (A.lostT || 0) + 0.45; if (A.lostT > 3.5) { A.target = null; A.lostT = 0; } }   // out of sight: keep the last place in mind a little, then give up
     else { A.lostT = 0; if (t !== A.target) { if (t && !A.target) A.react = rand(0.5, 1.1) / DIFF.acc; A.target = t; } if (t) A.lastSeen = unitCenter(t, A.lastSeen || V3()).clone(); }
     if (!t && A.target && !A.target.alive) A.target = null;

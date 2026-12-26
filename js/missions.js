@@ -407,7 +407,7 @@ const WAR_BATTLES = BATTLES.map(b => {
   const own = md.points.map((id, i) => { const j = MAPS[b.map].points.indexOf(id); return j >= 0 ? b.own[j] : md.ptZ[i] < -2500 ? 'sov' : md.ptZ[i] > 2500 ? 'muj' : null; });
   return { id: b.id + '_war', war: true, map: b.map + '_war', base: b.id, own, tickets: { sov: 2000, muj: 2000 }, force: { sov: x3('sov'), muj: x3('muj') }, name: { sov: nm(b.name.sov), muj: nm(b.name.muj) }, brief: { sov: br(b.brief.sov), muj: br(b.brief.muj) } };
 });
-const battleById = id => BATTLES.find(b => b.id === id) || WAR_BATTLES.find(b => b.id === id) || null;
+const battleById = id => BATTLES.find(b => b.id === id) || WAR_BATTLES.find(b => b.id === id) || NUKE_BATTLES.find(b => b.id === id) || null;
 
 // ======================= THE BATTLE DIRECTOR =======================
 function placeR(P) { return P.kind === 'village' ? Math.min(P.r * 0.6, 60) : P.kind === 'post' ? P.r + 4 : P.r; }

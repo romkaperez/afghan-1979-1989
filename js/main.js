@@ -247,7 +247,7 @@ function missionMenu(side) {
   GAME.side = side; const box = $('mList'); box.innerHTML = '';
   $('mSide').textContent = tr(side === 'sov' ? 'sideSov' : 'sideMuj');
   const head = t => { const h = document.createElement('div'); h.className = 'sect'; h.textContent = t; box.appendChild(h); };
-  for (const d of [...BATTLES, ...(MP.on ? [] : NUKE_BATTLES), ...WAR_BATTLES]) {   // (the nuclear mode is for one player)
+  for (const d of [...BATTLES, ...NUKE_BATTLES, ...WAR_BATTLES]) {
     if (d === NUKE_BATTLES[0]) head(tr('nkSect'));
     if (d === WAR_BATTLES[0]) head(tr('warSect'));
     const b = document.createElement('button'); b.className = 'mis' + (d.war ? ' war' : '');
@@ -298,6 +298,7 @@ function openLoadout(respawn, fromPause = false) {
 }
 function optBtn(box, html, on, click, dis) { const b = document.createElement('button'); b.innerHTML = html; if (on) b.classList.add('on'); if (dis) b.disabled = true; b.onclick = click; box.appendChild(b); return b; }
 function renderLoadout() {
+  nkLoadout();
   const side = GAME.side, L = curLoad(), d = GAME.mission, biome = MAPS[d.map].biome;
   const cb = $('lChar'); cb.innerHTML = '';
   for (const c of CHARS[side]) optBtn(cb, `<b>${Lx(c.name)}</b><small>${Lx(c.desc)}</small>`, c.id === L.char, () => {
@@ -321,7 +322,7 @@ function renderLoadout() {
   else GAME.respOwn = false;
   for (const id of VEH_CHOICE[side]) {
     const wait = MISSION && MISSION.vcd[id] > MISSION.t ? Math.ceil(MISSION.vcd[id] - MISSION.t) : 0;
-    optBtn(vb, (id === 'foot' ? tr('foot') : tr('veh_' + id)) + (wait ? ` <small>${tr('vehWait')} ${wait} ${tr('u_s')}</small>` : ''), id === L.veh && !GAME.respOwn, () => { L.veh = id; GAME.respOwn = false; renderLoadout(); }, wait > 0);
+    optBtn(vb, (id === 'foot' ? tr('foot') : (d.nuke && NK_PLANES.includes(id) ? '☢ ' : '') + tr('veh_' + id)) + (wait ? ` <small>${tr('vehWait')} ${wait} ${tr('u_s')}</small>` : ''), id === L.veh && !GAME.respOwn, () => { L.veh = id; GAME.respOwn = false; renderLoadout(); }, wait > 0);
   }
   const seats = VSPEC[L.veh] && VSPEC[L.veh].seats, rb = $('lRole'); rb.innerHTML = ''; $('lRoleL').style.display = seats ? 'block' : 'none';
   if (!seats || L.role !== 'ride') L.role = seats ? L.role || 'drive' : 'drive';
