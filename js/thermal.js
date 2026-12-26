@@ -55,7 +55,7 @@ renderFrame = function (dt) {
     const m = u.root, heat = thHeat(u); if (!m || !m.visible || camera.position.distanceToSquared(u.pos) > 1.6e7) return;
     m.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || o.material.transparent) return; S.push(o, o.material); o.material = thMat(heat, o.isSkinnedMesh); });
   };
-  try { for (const u of UNITS) seen(u); for (const o of [WAR.imp, WAR.truck]) if (o && o.visible) { S.push(o, o.material); o.material = thMat(0.94); }   // the distant squads of the big war
+  try { for (const u of UNITS) seen(u); for (const o of [WAR.imp, WAR.truck, ...(WAR.near || [])]) if (o && o.visible) { S.push(o, o.material); o.material = thMat(0.94); }   // the distant squads of the big war
     _thFrame(dt); }
   finally {
     for (let i = 0; i < S.length; i += 2) S[i].material = S[i + 1]; S.length = 0;

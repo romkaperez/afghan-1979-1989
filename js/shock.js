@@ -31,14 +31,38 @@ function bwHit(w, d) {
     const f = Math.min(1, P / 55), v = V3(c.x - w.p.x, 0, c.z - w.p.z).normalize(); PL.body.vel.addScaledVector(v, 9 * f); PL.vy = Math.max(PL.vy, 3.5 * f); PL.onGround = false; PL.pitch = clamp(PL.pitch + 0.3 * f, -1.4, 1.4);
   }
 }
+// The blasts have a way out of their own: a limiter, then a soft clip that packs them up to full volume and gives the bass
+// overtones small speakers can play. Everything else steps back for a moment (BW.duck), so the blast stands out.
+function bwBus(C) {
+  if (BW.bus && BW.bus.context === C) return BW.bus;
+  const l = BW.bus = C.createDynamicsCompressor(), dr = C.createGain(), sh = C.createWaveShaper(), n = 1025, a = new Float32Array(n);
+  l.threshold.value = -14; l.knee.value = 6; l.ratio.value = 14; l.attack.value = 0.004; l.release.value = 0.25;
+  for (let i = 0; i < n; i++) a[i] = Math.tanh((i / (n - 1) * 2 - 1) * 3) / Math.tanh(3);
+  sh.curve = a; dr.gain.value = 0.75; l.connect(dr); dr.connect(sh); sh.connect(AU.out);
+  return l;
+}
+const _bwChain = audioChain;
+audioChain = function () {
+  _bwChain(); const C = AU.ctx; if (!BW.duck || BW.duck.context !== C) { BW.duck = C.createGain(); BW.duck.connect(AU.out); }
+  AU.comp.disconnect(); AU.comp.connect(BW.duck);
+};
+function bwDuck(k, T) { const C = AU.ctx, g = BW.duck && BW.duck.context === C && BW.duck.gain; if (!g) return; const t = C.currentTime; g.cancelScheduledValues(t); g.setTargetAtTime(1 - k, t, 0.01); g.setTargetAtTime(1, t + T, T * 0.6); }
+// shells, grenades and rockets go the same way
+const _bwBoom = SND.boom;
+SND.boom = function (pos, size = 1) {
+  const C = AU.ctx, m = AU.master; if (!C || !AU.out) return;
+  if (!BW.small || BW.small.context !== C) { BW.small = C.createGain(); BW.small.gain.value = 0.8; BW.small.connect(bwBus(C)); }
+  AU.master = BW.small; try { _bwBoom.call(SND, pos, size); } finally { AU.master = m; }
+};
 // crack, roar, the long rumble and what comes back from the mountains. It goes past the deafness filter: the ears ring after it, not during it
 function bwSound(w, d, P) {
   const C = AU.ctx; if (!C || !AU.out || P < 0.03) return;
-  if (!BW.bus || BW.bus.context !== C) { const l = BW.bus = C.createDynamicsCompressor(); l.threshold.value = -9; l.knee.value = 6; l.ratio.value = 18; l.attack.value = 0.002; l.release.value = 0.2; l.connect(AU.out); }   // a limiter of their own: a near blast is louder than a rifle
-  const t = anow(), k = Math.cbrt(w.W), v = clamp(0.62 * P ** 0.5, 0.02, 2.2), T = clamp(1.6 + k * 0.05 + d / 1500, 2, 14);   // the farther, the longer it rolls
+  bwBus(C);
+  const t = anow(), k = Math.cbrt(w.W), v = clamp(1.15 * P ** 0.62, 0.04, 3.2), T = clamp(1.6 + k * 0.05 + d / 1500, 2, 14);   // the farther, the longer it rolls
   const g = C.createGain(), pn = C.createStereoPanner ? C.createStereoPanner() : null; g.gain.value = v;
   if (pn) { const x = w.p.x - camera.position.x, z = w.p.z - camera.position.z, q = d > 1 ? (x * Math.cos(camera.rotation.y) - z * Math.sin(camera.rotation.y)) / d : 0; pn.pan.value = clamp(q * 0.5 * lrSign(), -0.5, 0.5); g.connect(pn); pn.connect(BW.bus); } else g.connect(BW.bus);
   setTimeout(() => { g.disconnect(); if (pn) pn.disconnect(); }, (T * 1.5 + 6) * 1000);
+  if (v > 0.6) bwDuck(Math.min(0.65, v * 0.25), Math.min(3.5, T * 0.3));
   const hi = clamp(5200 / (1 + d / 700), 700, 5200);   // the air takes the high notes away
   burst(g, t, 'lowpass', hi, 0.6, 0.35 + k * 0.004, 1.5, 0.002);
   if (k > 6) burst(g, t + 0.09 + k * 0.0011, 'lowpass', hi * 0.7, 0.6, 0.5, 0.9, 0.004);   // the second clap: the end of the pressure

@@ -1,23 +1,24 @@
 'use strict';
 // ======================= THE BIG WAR =======================
-// A thousand men a side on a 25 km map. Near a player every man is a real soldier with his own eyes and rifle; further
+// A thousand men a side on a 25 km map, two thousand in the nuclear escalation (WAR.size). Near a player every man is a real soldier with his own eyes and rifle; further
 // off the men live as squads of ten: a spot on the map and a head count that marches, fights and takes points by
 // simple rules, drawn as cheap distant figures. A squad turns into soldiers when a player comes near and folds back
 // into a spot when everyone has gone. The host runs all of it; a guest only gets the squads to draw.
-const WAR = { on: false, sq: [], id: 1, tick: 0, fightT: 0, absT: 2, reT: 20, real: 0, cap: 110, Rin: 650, imp: null, truck: null, obs: [] };
-const WAR_FIELD = 1000, SQ_N = 10;
+const WAR = { on: false, sq: [], id: 1, tick: 0, fightT: 0, absT: 2, reT: 20, real: 0, size: 1000, cap: 110, Rin: 650, imp: null, truck: null, obs: [] };
+const SQ_N = 10, WAR_FIG = 5000;
 
 function warStart(M) {
   WAR.on = true; WAR.sq.length = 0; WAR.id = 1; WAR.real = 0; WAR.tick = 0; WAR.fightT = 0; WAR.absT = 2; WAR.reT = 20;
   WAR.cap = CFG.gfx === 'low' ? 70 : CFG.gfx === 'high' ? 150 : 110;   // how many squad soldiers may be real at once
+  WAR.size = M.def.nuke ? 2000 : 1000;   // the cap stays: it is what the frame rate can carry
   warMeshes();
   if (MP.client) return;   // the host sends the squads
-  // garrisons on the points each side holds, the rest of the thousand spread over its own half of the valley
+  // garrisons on the points each side holds, the rest spread over its own half of the valley
   for (const s of ['sov', 'muj']) {
     let n = 0;
     for (const p of M.pts.filter(p => p.owner === s)) for (let k = 0; k < 3; k++) { const q = warSpot(p.x, p.z, p.r * 0.8), sq = warSquad(s, q.x, q.z); sq.hold = rand(120, 400); sq.pt = p; n++; }
     const b = MAP.bases[s], eb = MAP.bases[other(s)];
-    for (; n < WAR_FIELD / SQ_N; n++) { const z = lerp(b.z, eb.z, rand(0.04, 0.42)), x = rand(-1, 1) * (WORLD.play - 1200), q = warSpot(x, z, 400); warSquad(s, q.x, q.z); }   // across the whole width
+    for (; n < WAR.size / SQ_N; n++) { const z = lerp(b.z, eb.z, rand(0.04, 0.42)), x = rand(-1, 1) * (WORLD.play - 1200), q = warSpot(x, z, 400); warSquad(s, q.x, q.z); }   // across the whole width
   }
   for (const q of WAR.sq) if (!q.hold) warOrder(q);
 }
@@ -171,16 +172,74 @@ function warFight(dt) {
   for (let i = L.length - 1; i >= 0; i--) if (L[i].n <= 0 && !L[i].real) L.splice(i, 1);
 }
 // bombs, shells and rockets hit squads that are only spots on the map too
-function warBlast(p, radius, from) {
+function warBlast(p, radius, from, dmg = 400) {
   if (!WAR.on || MP.client) return;
   for (const q of WAR.sq) {
     if (q.real || q.n <= 0) continue;
-    const R = radius + 12, d = Math.hypot(q.x - p.x, q.z - p.z); if (d > R) continue;
+    const R = radius + 12, d = Math.hypot(q.x - p.x, q.z - p.z); if (d > R + 6) continue;
+    if (q.truck && q.mv) {   // a truck takes the blast as one machine: from its middle, by its own strength
+      const D = Math.max(0, Math.hypot(q.rx + Math.sin(q.yaw) * 1.9 - p.x, heightAt(q.rx, q.rz) + 1.5 - p.y, q.rz + Math.cos(q.yaw) * 1.9 - p.z) - 2.5);
+      if (D < radius) warTruckHit(q, dmg * (1 - D / radius) ** 1.6, from); continue;
+    }
+    if (d > R) continue;
     const k = q.n * (1 - d / R) ** 1.3 * 0.9 * warCover(q);
     warHit(q, Math.floor(k) + (Math.random() < k % 1 ? 1 : 0), from); q.fight = 4;
   }
 }
-const _blastW = blast; blast = function (p, size, radius, dmg, from, kind) { _blastW(p, size, radius, dmg, from, kind); if (dmg > 60) warBlast(p, radius, from); };
+const _blastW = blast; blast = function (p, size, radius, dmg, from, kind) { _blastW(p, size, radius, dmg, from, kind); if (dmg > 60) warBlast(p, radius, from, dmg); };
+// ---- a shot at a distant truck or figure hits it like any other target ----
+function warTruckHit(q, dmg, from) {
+  if (MP.client || q.n <= 0) return;
+  q.thp = (q.thp ?? 180) - dmg; if (q.thp > 0) return;
+  const at = V3(q.rx + Math.sin(q.yaw) * 1.9, heightAt(q.rx, q.rz) + 1, q.rz + Math.cos(q.yaw) * 1.9);
+  q.loss = 0; warHit(q, q.n, from);   // everyone in it is lost
+  explosionFx(at, 3.5); if (typeof addFire === 'function') addFire(scene, at, 2.5, 25);
+}
+// where man i of a squad stands, the same for the picture and for a bullet
+function warPose(q, i, o) {   // a loose column on the march, a ragged line in a fight or at rest
+  let ox = ((i & 1) - 0.5) * 4 + Math.sin(q.id * 7 + i * 3.1) * 1.2, oz = (i >> 1) * 4.5 + Math.cos(q.id * 3 + i * 1.7) * 1.2;
+  if (q.fight > 0 || !q.mv) { ox = (i - q.n / 2) * 5 + Math.sin(q.id + i) * 1.5; oz = Math.sin(q.id + i * 2.3) * 3; }
+  const cs = Math.cos(q.yaw), sn = Math.sin(q.yaw); o.x = q.rx + ox * cs + oz * sn; o.z = q.rz - ox * sn + oz * cs; return o;
+}
+const _wq = { x: 0, z: 0 };
+function warBox(ox, oy, oz, dx, dy, dz, x0, y0, z0, x1, y1, z1) {   // a ray against a box: the distance or -1
+  let a = 0, b = 1e9;
+  for (const [o, d, l, h] of [[ox, dx, x0, x1], [oy, dy, y0, y1], [oz, dz, z0, z1]]) {
+    if (Math.abs(d) < 1e-7) { if (o < l || o > h) return -1; continue; }
+    const p = (l - o) / d, q = (h - o) / d; a = Math.max(a, Math.min(p, q)); b = Math.min(b, Math.max(p, q));
+  }
+  return a <= b ? a : -1;
+}
+function rayWar(o, d, maxD) {
+  let best = null, bt = maxD;
+  for (const q of WAR.sq) {
+    if (q.real || q.n <= 0) continue;
+    const x = q.rx - o.x, z = q.rz - o.z, al = clamp(x * d.x + z * d.z, 0, bt); if ((x - d.x * al) ** 2 + (z - d.z * al) ** 2 > 1100) continue;
+    const cs = Math.cos(q.yaw), sn = Math.sin(q.yaw), loc = (px, pz, b) => {
+      const ex = o.x - px, ez = o.z - pz, y = o.y - heightAt(px, pz), t = warBox(ex * cs - ez * sn, y, ex * sn + ez * cs, d.x * cs - d.z * sn, d.y, d.x * sn + d.z * cs, ...b);
+      if (t >= 0 && t < bt) { bt = t; best = q; }
+    };
+    if (q.truck && q.mv) loc(q.rx, q.rz, [-1.25, 0, -1.5, 1.25, 3.2, 5.5]);
+    else for (let i = 0; i < q.n; i++) { warPose(q, i, _wq); loc(_wq.x, _wq.z, [-0.27, 0, -0.2, 0.27, q.fight > 0 && i % 3 ? 1.1 : 1.75, 0.2]); }
+  }
+  return best && { t: bt, type: 'squad', sq: best };
+}
+const _wRay = castRay; castRay = function (o, d, maxD, ignore) { const r = _wRay(o, d, maxD, ignore); return WAR.on && rayWar(o, d, r ? r.t : maxD) || r; };
+function warShot(q, dmg, kind, from) {
+  if (MP.client) return; q.fight = Math.max(q.fight, 3);
+  if (q.truck && q.mv) warTruckHit(q, dmg * (ARMF[kind] ? ARMF[kind][0] : 1), from); else warHit(q, Math.min(1, dmg / 70), from);
+}
+const _wBullet = fireBullet;
+fireBullet = function (o, dir, cal, shooter, spread = 0) {
+  const r = _wBullet(o, dir, cal, shooter, spread);
+  if (r && r.sq) { const C = CAL[cal]; warShot(r.sq, C.dmg, C.kind, shooter); if (shooter && (shooter.isPlayer || shooter.player)) HUD.hitMark(r.sq.n > 0 ? 1 : 2); }
+  return r;
+};
+const _wExplode = explode;
+explode = function (p, at, hit) {
+  if (hit && hit.sq) { warShot(hit.sq, p.S.dmg, p.S.kind, p.owner); if (p.player || p.owner && (p.owner.isPlayer || p.owner.player)) HUD.hitMark(hit.sq.n > 0 ? 1 : 2); }
+  _wExplode(p, at, hit);
+};
 // ---- the AI's aircraft hunt the far columns too ----
 // an enemy squad for an attack aircraft: one its side has spotted near where it patrols, or one right under it;
 // bigger squads and squads in a fight first
@@ -256,12 +315,12 @@ function warUpdate(dt) {
   for (const [, q] of want) { if (made >= 2 || WAR.real + q.n > WAR.cap) break; warReal(q); WAR.real += q.n; made++; }
   if ((WAR.fightT -= T) <= 0) { WAR.fightT = 1; warFight(1); }
   if ((WAR.absT -= T) <= 0) { WAR.absT = 2; warAbsorb(); }
-  // reinforcements from the reserve while the field is short of a thousand
+  // reinforcements from the reserve while the field is short of men
   if ((WAR.reT -= T) <= 0) {
     WAR.reT = 20;
     for (const s of ['sov', 'muj']) {
       const f = warField(s);
-      for (let k = 0; k < 3 && f + k * SQ_N < WAR_FIELD - 5 && MISSION.tickets[s] > f + (k + 1) * SQ_N; k++) {
+      for (let k = 0; k < WAR.size / 333 && f + k * SQ_N < WAR.size - 5 && MISSION.tickets[s] > f + (k + 1) * SQ_N; k++) {
         const r = warRear(s, 900 + rand(0, 400)), p = warSpot(Math.random() < 0.35 ? r.x : rand(-1, 1) * (WORLD.play - 1200), r.z, 300);   // anywhere along the rear line
         if (warObsGap(p.x, p.z) < 0) continue;   // not out of thin air in front of a player
         warOrder(warSquad(s, p.x, p.z));
@@ -279,39 +338,56 @@ function warMeshes() {
   const hd = new THREE.SphereGeometry(0.13, 6, 4); hd.translate(0, 1.6, 0); parts.push(hd.toNonIndexed());
   const g = THREE.BufferGeometryUtils.mergeBufferGeometries(parts);
   const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-  WAR.imp = new THREE.InstancedMesh(g, mat, 2600); WAR.imp.frustumCulled = false; WAR.imp.receiveShadow = true;
+  WAR.imp = new THREE.InstancedMesh(g, mat, WAR_FIG); WAR.imp.frustumCulled = false; WAR.imp.receiveShadow = true;
   WAR.col = { sov: new THREE.Color(0x5e5f3e).convertSRGBToLinear(), muj: new THREE.Color(0x6e5a44).convertSRGBToLinear() };
   WAR.imp.setColorAt(0, WAR.col.sov); WAR.imp.count = 0; scene.add(WAR.imp);
   const tg = THREE.BufferGeometryUtils.mergeBufferGeometries([box(2.4, 1.3, 2.2, 1.35), box(2.4, 2.1, 4.4, 1.75)].map((x, i) => { if (i) x.translate(0, 0, 2.6); return x; }));
   WAR.truck = new THREE.InstancedMesh(tg, mat, 300); WAR.truck.frustumCulled = false; WAR.truck.castShadow = false; WAR.truck.setColorAt(0, WAR.col.sov); WAR.truck.count = 0; scene.add(WAR.truck);
 }
+// near figures: the real models (the plain ones made for a distance) as one mesh with the colours in its vertices. A missile
+// camera, a jet or field glasses can come close to squads that are not soldiers yet
+function warModel(m, dz) {
+  const l = LODS.length && LODS[LODS.length - 1].root === (m.body || m.root) || LODS.length && m.root.getObjectById(LODS[LODS.length - 1].root.id) ? LODS.pop() : null, L = [], gs = [];
+  if (l) L.push(...l.F); else m.root.traverse(o => { if (o.isMesh && !Array.isArray(o.material)) L.push(o); });
+  m.root.updateMatrixWorld(true);
+  for (const o of L) {
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), n = g.attributes.position.count;
+    if (!o.material.vertexColors || !g.attributes.color) { const c = farColor(o.material), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k); gs.push(g);
+  }
+  const G = THREE.BufferGeometryUtils.mergeBufferGeometries(gs); G.translate(0, 0, dz); return G;
+}
+function warNearMeshes() {
+  if (WAR.near) return;
+  const mk = (g, n) => { const m = new THREE.InstancedMesh(g, FARM, n); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; };
+  WAR.near = [mk(warModel(buildSoldier('sov', 'ak'), 0), 150), mk(warModel(buildSoldier('muj', 'ak'), 0), 150), mk(warModel(VSPEC.zil.build(), 1.9), 40)];
+}
 const _wO = new THREE.Object3D();
 function warFrame(dt) {
-  const m = WAR.imp; if (!m) return;
-  if (!WAR.on || (GAME.state !== 'play' && GAME.state !== 'pause' && GAME.state !== 'respawn' && GAME.state !== 'end')) { m.count = 0; WAR.truck.count = 0; return; }
+  const m = WAR.imp; if (!m) return; warNearMeshes(); const N = WAR.near, nk = [0, 0, 0], zm = (Math.tan(camera.fov * Math.PI / 360) / 0.7) ** 2;
+  if (!WAR.on || (GAME.state !== 'play' && GAME.state !== 'pause' && GAME.state !== 'respawn' && GAME.state !== 'end')) { m.count = 0; WAR.truck.count = 0; for (const o of N) o.count = 0; return; }
   let k = 0, kt = 0; const cam = camera.position, t = GAME.t, kl = Math.min(1, dt * 3);
   for (const q of WAR.sq) {
     if (q.n <= 0) continue;
     q.rx += (q.x - q.rx) * kl; q.rz += (q.z - q.rz) * kl;   // smooth between the half-second steps
     const dx = q.rx - cam.x, dz = q.rz - cam.z, d2 = dx * dx + dz * dz; if (d2 > 4200 * 4200) continue;
     if (q.real && !(MP.client && d2 > 2900 * 2900)) continue;   // real soldiers draw themselves (a guest gets only those within 3 km)
-    const cs = Math.cos(q.yaw), sn = Math.sin(q.yaw);
     if (q.truck && q.mv) {
       if (kt >= 300) continue;
       _wO.position.set(q.rx, heightAt(q.rx, q.rz), q.rz); _wO.rotation.set(0, q.yaw, 0); _wO.scale.set(1, 1, 1); _wO.updateMatrix();
+      if (d2 * zm < 400 * 400 && nk[2] < 40) { N[2].setMatrixAt(nk[2]++, _wO.matrix); continue; }
       WAR.truck.setMatrixAt(kt, _wO.matrix); WAR.truck.setColorAt(kt++, WAR.col[q.side]); continue;
     }
-    const line = q.fight > 0 || !q.mv;
-    for (let i = 0; i < q.n && k < 2600; i++) {
-      // a loose column on the march, a ragged line in a fight or at rest
-      let ox = ((i & 1) - 0.5) * 4 + Math.sin(q.id * 7 + i * 3.1) * 1.2, oz = (i >> 1) * 4.5 + Math.cos(q.id * 3 + i * 1.7) * 1.2;
-      if (line) { ox = (i - q.n / 2) * 5 + Math.sin(q.id + i) * 1.5; oz = Math.sin(q.id + i * 2.3) * 3; }
-      const x = q.rx + ox * cs + oz * sn, z = q.rz - ox * sn + oz * cs;
+    const line = q.fight > 0 || !q.mv, s = q.side === 'sov' ? 0 : 1, near = d2 * zm < 170 * 170;
+    for (let i = 0; i < q.n && k < WAR_FIG; i++) {
+      const { x, z } = warPose(q, i, _wq);
       _wO.position.set(x, heightAt(x, z) + (q.mv ? Math.abs(Math.sin(t * 6 + i)) * 0.08 : 0), z); _wO.rotation.set(0, q.yaw, 0);
       _wO.scale.set(1, line && q.fight > 0 && i % 3 ? 0.62 : 1, 1); _wO.updateMatrix();
+      if (near && nk[s] < 150) { N[s].setMatrixAt(nk[s]++, _wO.matrix); continue; }
       m.setMatrixAt(k, _wO.matrix); m.setColorAt(k++, WAR.col[q.side]);
     }
   }
+  for (let i = 0; i < 3; i++) { N[i].count = nk[i]; if (nk[i]) N[i].instanceMatrix.needsUpdate = true; }
   m.count = k; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
   WAR.truck.count = kt; WAR.truck.instanceMatrix.needsUpdate = true; if (WAR.truck.instanceColor) WAR.truck.instanceColor.needsUpdate = true;
 }
@@ -321,7 +397,7 @@ function warDrawMap(x, P, scale, R, big) {
   const seen = PL.side === 'sov' ? 1 : 2;
   for (const q of WAR.sq) {
     if (q.real || q.n <= 0) continue;
-    const fr = q.side === PL.side; if (!fr && !(q.sp & seen)) continue;
+    const fr = q.side === PL.side; if (!fr && !(q.sp & seen) && !(q.seenT > GAME.t)) continue;
     const px = (q.rx - P.x) * scale, pz = (q.rz - P.z) * scale; if (!big && px * px + pz * pz > R * R) continue;
     x.fillStyle = fr ? 'rgba(127,178,224,0.9)' : 'rgba(224,90,69,0.9)';
     const r = big ? 2.5 + q.n * 0.15 : 3; x.beginPath(); x.arc(px, pz, r, 0, 7); x.fill();
