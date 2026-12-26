@@ -65,12 +65,12 @@ const nkMe = () => PL.veh && PL.veh.alive ? PL.veh.pos : PL.body ? PL.body.pos :
 const nkPoint = (x, z) => { let b = null, bd = 1e9; for (const p of MISSION.pts) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return b ? b.name : '?'; };
 function nkHud() {
   const K = MISSION.nk, s = nkStep(MISSION), col = s <= 1 ? '#ff5a3c' : s === 2 ? '#ff9a3c' : s === 3 ? '#f2c94c' : '#9fd18a', me = nkMe();
-  let h = `<span style="color:${col}">☢ ${tr('nkEsc')} ${Math.floor(K.esc)}% · ${tr('nkStep')} ${s}</span> · ${tr('nkCh')} ${K.ch[PL.side]}${s > 3 ? ' (' + tr('nkFrom') + ')' : K.ch[PL.side] ? PL.side === 'sov' ? ' · N → 4 / 6' : ' · N → 4' : ' (' + Math.max(1, Math.ceil(K.gT[PL.side])) + ' ' + tr('u_s') + ')'}`;
+  let h = `<span style="color:${col}">☢ ${tr('nkEsc')} ${Math.floor(K.esc)}% · ${tr('nkStep')} ${s}</span> · ${tr('nkCh')} ${K.ch[PL.side]}${s > 3 ? ' (' + tr('nkFrom') + ')' : K.ch[PL.side] ? ' · N → 4 / 6' : ' (' + Math.max(1, Math.ceil(K.gT[PL.side])) + ' ' + tr('u_s') + ')'}`;
   h += `<div style="height:5px;margin-top:4px;background:rgba(255,255,255,.16)"><div style="height:5px;width:${Math.min(100, K.esc)}%;background:${col}"></div></div>`;
   if (K.fin) h += tsHud(K);
   for (const q of K.inc) {
     const d = Math.hypot(q.x - me.x, q.z - me.z), near = d < (q.big ? 2500 : NK.R + 100), km = d => d < 1000 ? Math.round(d) + ' ' + tr('u_m') : (d / 1000).toFixed(1) + ' ' + tr('u_km');
-    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${(q.cm === 2 ? tr('veh_x102') : tr('veh_' + (q.big ? tsPlane : nkPlane)(q.side)))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
+    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${(q.cm === 2 ? tr('cxM') + ' ' + cxName(q.side) : tr('veh_' + (q.big ? tsPlane : nkPlane)(q.side)))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
     h += `<div style="color:${near ? '#ff5a3c' : '#e8c9a0'}">☢ ${tr('nkHit')} ${nkPoint(q.x, q.z)}: ${Math.max(0, Math.ceil(q.t))} ${tr('u_s')} · ${km(d)}${near ? ' · ' + tr('nkRun') : ''}</div>`;
   }
   if (K.zones.some(z => Math.hypot(z.x - me.x, z.z - me.z) < NK.radR)) h += `<div style="color:#b7f05a">☢ ${tr('nkRad')}</div>`;

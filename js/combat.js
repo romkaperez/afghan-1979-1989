@@ -599,15 +599,16 @@ const _lzA = V3(), _lzB = V3();
 function laserOn(p, owner, target) {
   if (!p.aim) return;
   p.lase = { u: target && target.alive ? target : null, spot: V3().copy(target && target.alive ? target.pos : p.aim), v: V3(), last: null, vis: true, lk: 0, fk: 0.3,
-    free: owner && owner.player && typeof kabTarget === 'function' ? () => PL.veh === owner ? kabTarget(owner) : null : null };
+    free: owner && owner.player && typeof kabTarget === 'function' ? () => { const T = PL.veh === owner ? kabTarget(owner) : null; return T && T.p && p.S.nuke && Math.hypot(T.p.x - owner.pos.x, T.p.z - owner.pos.z) < 1500 ? null : T; } : null };
+  if (p.lase.free && !p.lase.u) p.lase.base = laserBases(owner).find(b => Math.hypot(b.x - p.aim.x, b.z - p.aim.z) < 1) || null;   // locked on a base: it stays there
 }
 function laserStep(p, dt) {
   const L = p.lase, own = p.owner;
   if (!own || !own.alive || own.falling) return;   // no designator: the weapon holds the last spot
   if (L.u && (!L.u.alive || L.u.inVeh)) { L.u = null; L.v.set(0, 0, 0); }
-  if (!L.u && L.free && (L.fk -= dt) <= 0) {   // the pilot holds the laser with the crosshair
+  if (!L.u && !L.base && L.free && (L.fk -= dt) <= 0) {   // the pilot holds the laser with the crosshair
     L.fk = 0.15; const T = L.free();
-    if (T && T.u) { L.u = T.u; L.last = null; L.vis = true; } else if (T && T.p) L.spot.copy(T.p);
+    if (T && T.u) { L.u = T.u; L.last = null; L.vis = true; } else if (T && T.b) { L.base = T.b; L.spot.copy(T.p); HUD.msg(tr('lzLock').replace('%', T.b.name)); } else if (T && T.p) L.spot.copy(T.p);
   }
   if (L.u) {
     const tp = L.u.pos;

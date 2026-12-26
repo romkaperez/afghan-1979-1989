@@ -373,7 +373,7 @@ function airFire(u, what, aimP, target = null) {
     const co = V3().copy(u.pos).add(V3(u.ammoC % 2 ? -3 : 3, -1.5, 0).applyEuler(u.root.rotation));
     const p = launch(u.cmK || 'cruise', co, V3().copy(u.vel).multiplyScalar(0.9).add(V3(0, -3, 0)), u);
     p.aim = aimP ? V3().copy(aimP) : V3().copy(u.pos).addScaledVector(fwd, 4000); p.aim.y = heightAt(p.aim.x, p.aim.z);
-    if (p.S.auto) p.seekU = target; else laserOn(p, u, target);   // the Kh-101 finds its way by itself
+    if (p.S.auto) p.seekU = target; laserOn(p, u, target);   // the Kh-101 and the nuclear missiles go on by themselves when the laser is lost
   } else if (what === 'agm') {
     if (u.ammoG <= 0) return; u.ammoG--;
     const go = V3().copy(u.pos).add(V3(u.ammoG % 2 ? -2 : 2, -0.8, 0).applyEuler(u.root.rotation));

@@ -718,6 +718,22 @@ function farAim(maxD) { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = 
 // the lock of a guided bomb: the circle goes where the crosshair meets the ground and snaps onto the enemy nearest
 // to that point (vehicles first, up to 150 m from it); with the crosshair on the sky, onto the enemy nearest the nose.
 // Returns { u: the locked enemy or null, p: the point }
+// what else the laser can lock on: the enemy's points, his airfield and his main base
+function laserBases(u) {
+  if (!MISSION || !MAP) return []; const out = [], en = other(u.side), add = (x, z, r, name) => out.push({ x, z, r, name, p: V3(x, heightAt(x, z), z) });
+  for (const p of MISSION.pts || []) if (p.owner === en) add(p.x, p.z, p.r, tr('point') + ' ' + p.name);
+  for (const F of aeroFields()) if (aeroOwner(F) === en) add(F.x, F.z, 260, tr('lzField'));
+  const b = MAP.bases && MAP.bases[en]; if (b) add(b.x, b.z, 150, tr('lzBase')); return out;
+}
+// the base under the crosshair: the point it meets the ground at lies inside, or the base is within 1.5 degrees of it
+function laserBase(u, p) {
+  const c = camera.position, d = V3(0, 0, -1).applyEuler(camera.rotation), v = V3(); let best = null, bs = 1;
+  for (const b of laserBases(u)) {
+    v.copy(b.p).sub(c); const L = v.length(); if (L > 14000) continue;
+    const k = Math.min(p ? Math.hypot(p.x - b.x, p.z - b.z) / (b.r + 80) : 9, Math.acos(clamp(v.dot(d) / L, -1, 1)) / 0.026); if (k < bs) { bs = k; best = b; }
+  }
+  return best;
+}
 function kabTarget(u) {
   const p = farAim(9000);
   const fw = V3(0, 0, -1).applyEuler(u.root.rotation); fw.y = 0; fw.normalize();
@@ -730,6 +746,9 @@ function kabTarget(u) {
       const a = -(dx * fw.x + dz * fw.z) / L * (t.kind === 'veh' ? 1.05 : 1); if (a < bs) { bs = a; best = t; }
     }
   }
+  // a base: when the crosshair is nearer to its middle than to an enemy machine; a nuclear warhead always takes the base
+  const b = laserBase(u, p), nuke = u.ammoC > 0 && u.cmK && PSPEC[u.cmK].nuke;
+  if (b && (nuke || !best || !p || best.kind !== 'veh' || Math.hypot(p.x - b.x, p.z - b.z) < Math.hypot(p.x - best.pos.x, p.z - best.pos.z))) return { u: null, p: b.p, b };
   return { u: best, p: best ? V3().copy(best.pos) : p };
 }
 function airWeapons(u, dt) {
@@ -739,9 +758,9 @@ function airWeapons(u, dt) {
     if (w === 'rocket') airFire(u, 'rocket', u.cls === 'plane' ? null : ap);
     else if (w === 'bomb') {
       const kab = PSPEC[u.bombK || 'bomb'].guided && u.mgT <= 0 && u.ammoB > 0, T = kab ? kabTarget(u) : null;
-      airFire(u, 'bomb', T && T.p, T && T.u); if (kab) HUD.msg(tr(T && T.u ? 'kabLock' : T && T.p ? 'kabGo' : 'kabNone'));
+      airFire(u, 'bomb', T && T.p, T && T.u); if (kab) HUD.msg(T && T.b ? tr('lzLock').replace('%', T.b.name) : tr(T && T.u ? 'kabLock' : T && T.p ? 'kabGo' : 'kabNone'));
     }
-    else if (w === 'cm' && u.mgT <= 0 && u.ammoC > 0) { const T = kabTarget(u); if (airFire(u, 'cm', T.p, T.u) !== false) HUD.msg(tr(u.cmK ? 'cxGo' : 'cmGo')); }
+    else if (w === 'cm' && u.mgT <= 0 && u.ammoC > 0) { const T = kabTarget(u); if (airFire(u, 'cm', T.p, T.u) !== false) HUD.msg(T.b ? tr('lzLock').replace('%', T.b.name) : tr(u.cmK && T.u ? 'cxGo' : 'cmGo')); }
     else if (w === 'agm' && PL.agmCd <= 0 && u.ammoG > 0) { PL.agmCd = 1.2; airFire(u, 'agm', ap); }
     else if (w === 'aam' && PL.lockU && PL.lockT > 1 && PL.aamCd <= 0) { airFire(u, 'aam', null, PL.lockU); PL.aamCd = 1.5; PL.lockT = 0; }
   };
@@ -877,18 +896,18 @@ function vehMarks() {
   }
   put('lead', lp);
   // the bomb sight: fall time from this height, the bomb keeps the aircraft's speed
-  let bp = null;
-  if (air) for (const p of PROJ) if (p.lase && p.owner === u) { bp = p.lase.spot; break; }   // the laser spot of a weapon in flight
-  if (!bp && air && u.ammoB > 0 && PSPEC[u.bombK || 'bomb'].guided) {   // a guided bomb: the mark shows the point it will go for
+  let bp = null, bl = '';
+  if (air) for (const p of PROJ) if (p.lase && p.owner === u) { const L = p.lase; bp = L.spot; bl = L.base ? L.base.name : L.u ? tr('lzUnit') : ''; break; }   // the laser spot of a weapon in flight
+  if (!bp && air && (u.ammoB > 0 && PSPEC[u.bombK || 'bomb'].guided || u.ammoC > 0 && (PL.sel === 'cm' || !(u.ammoB > 0)))) {   // a guided bomb: the mark shows the point it will go for
     const now = performance.now(); if (!PL.kabAt || now - PL.kabAt > 250) { PL.kabAt = now; PL.kabAim = kabTarget(u); }
-    bp = PL.kabAim;
+    const T = PL.kabAim; bp = T.p; bl = T.b ? T.b.name : T.u ? tr('lzUnit') : ''; if (bp && bl) bl += ' · ' + (bp.distanceTo(u.pos) / 1000).toFixed(1) + ' ' + tr('u_km');
   }
   if (!bp && air && u.ammoB > 0 && u.cls === 'plane') {
     const p = V3().copy(u.pos), v = V3().copy(u.vel);
     for (let i = 0; i < 200; i++) { v.y -= 9.8 * 0.1; p.addScaledVector(v, 0.1); if (p.y < heightAt(p.x, p.z)) break; }
     p.y = heightAt(p.x, p.z); bp = p;
   }
-  put('bsight', bp);
+  put('bsight', bp); { const e = $('bsight'); if (e.dataset.l !== bl) { e.dataset.l = bl; e.classList.toggle('lock', !!bl); } }
   put('gunret', !air && u.m.muz && u.cls !== 'static' ? muzzleWorld(u, V3()).addScaledVector(muzzleDir(u, V3()), 400) : null);
 }
 // ======================= PER FRAME =======================
