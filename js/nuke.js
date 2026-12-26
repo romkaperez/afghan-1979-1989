@@ -2,12 +2,12 @@
 // ======================= NUCLEAR ESCALATION =======================
 // The big war with a clock on it. Escalation climbs from 20% to 100% with time and with every nuclear blast; each point the
 // player's side takes and each warhead shot down brings it down a little. From step 3 (40%) both sides get tactical
-// warheads: the player calls his from the N menu (4), the enemy picks our thickest troops. At 100% a countdown to the
-// strategic exchange starts, and in that everyone loses; taking a point stops it. So: win before the world burns.
+// warheads: the player calls his from the N menu (4), the enemy picks our thickest troops. At 100% the race
+// for the last bomb starts (tsar.js): the side that drops its biggest bomb first wins.
 // The warhead is carried by a real bomber (Tu-160, B-52): shoot it down before the drop and there is no blast. A player can
 // fly such a bomber himself: the warhead is one of its loads. In a network game the host runs the scale, the charges and the
 // calls and sends them round (nkPack, nkSay); every player sees the blast from his own copy of the bomb.
-const NK = { R: 700, kill: 180, radR: 450, radT: 180, fly: 25, min: 900, steps: [40, 65, 85, 100], gap: { 3: 150, 2: 95, 1: 60 }, rate: 0.05, boom: 6, take: 4, save: 3, last: 90, alt: 1000, back: 8000, spd: 185, hp: 950, sink: 45, rel: 600 };
+const NK = { R: 700, kill: 180, radR: 450, radT: 180, fly: 25, min: 900, steps: [40, 65, 85, 100], gap: { 3: 150, 2: 95, 1: 60 }, rate: 0.05, boom: 6, take: 4, save: 3, alt: 1000, back: 8000, spd: 185, hp: 950, sink: 45, rel: 600 };
 const NK_FX = { clouds: [], balls: [], flash: 0, ash: 0 };
 const nkStep = M => M.nk.esc >= 85 ? 1 : M.nk.esc >= 65 ? 2 : M.nk.esc >= 40 ? 3 : M.nk.esc >= 25 ? 4 : 5;
 STRIKE.min[3] = NK.min;
@@ -16,9 +16,9 @@ PHP.tacnuke = 400;
 
 // ---- the battles ----
 const NK_PRE = {
-  ru: 'Ядерная эскалация: большая война, которая может кончиться поражением для всех. Шкала эскалации растёт со временем и от каждого взрыва. С третьей ступени обе стороны получают тактические заряды: N, затем 4. Заряд несёт бомбардировщик: собьёте его, и взрыва не будет. Можно и самому сесть за Ту-160 или B-52. Захват точек и сбитые бомбардировщики снижают шкалу. При 100% начинается отсчёт до обмена стратегическими ударами: проиграют все. Победите раньше. ',
-  uk: 'Ядерна ескалація: велика війна, яка може скінчитися поразкою для всіх. Шкала ескалації росте з часом і від кожного вибуху. З третього ступеня обидві сторони отримують тактичні заряди: N, потім 4. Заряд несе бомбардувальник: зіб’єте його, і вибуху не буде. Можна й самому сісти за Ту-160 чи B-52. Захоплення точок і збиті бомбардувальники знижують шкалу. При 100% починається відлік до обміну стратегічними ударами: програють усі. Переможіть раніше. ',
-  en: 'Nuclear escalation: a total war that everyone can lose. The escalation scale climbs with time and with every blast. From step three both sides get tactical warheads: N, then 4. A bomber carries the warhead: shoot it down and there is no blast. You can also fly a Tu-160 or a B-52 yourself. Taking points and shooting bombers down lowers the scale. At 100% the countdown to a strategic exchange starts, and then everyone loses. Win before that. ',
+  ru: 'Ядерная эскалация: большая война, в которой побеждает тот, кто первым сбросит главную бомбу. Шкала эскалации растёт со временем и от каждого взрыва. С третьей ступени обе стороны получают тактические заряды: N, затем 4. Заряд несёт бомбардировщик: собьёте его, и взрыва не будет. Можно и самому сесть за Ту-160 или B-52. Захват точек и сбитые бомбардировщики снижают шкалу. При 100% начинается отсчёт до обмена стратегическими ударами: проиграют все. Победите раньше. ',
+  uk: 'Ядерна ескалація: велика війна, у якій перемагає той, хто перший скине головну бомбу. Шкала ескалації росте з часом і від кожного вибуху. З третього ступеня обидві сторони отримують тактичні заряди: N, потім 4. Заряд несе бомбардувальник: зіб’єте його, і вибуху не буде. Можна й самому сісти за Ту-160 чи B-52. Захоплення точок і збиті бомбардувальники знижують шкалу. При 100% починається відлік до обміну стратегічними ударами: програють усі. Переможіть раніше. ',
+  en: 'Nuclear escalation: a total war won by whoever drops the biggest bomb first. The escalation scale climbs with time and with every blast. From step three both sides get tactical warheads: N, then 4. A bomber carries the warhead: shoot it down and there is no blast. You can also fly a Tu-160 or a B-52 yourself. Taking points and shooting bombers down lowers the scale. At 100% the race starts: the USSR has a Tu-95 with the Tsar Bomba, the mujahideen an American B-52 with the B53 bomb (N, then 5). Whoever drops first wins. ',
 };
 const NUKE_BATTLES = ['valley', 'pass', 'green', 'desert', 'gorge', 'airbase'].map(id => {
   const w = WAR_BATTLES.find(b => b.base === id), pre = s => { const o = {}; for (const l of ['ru', 'uk', 'en']) o[l] = NK_PRE[l] + w.brief[s][l].slice(WAR_PRE[l].length); return o; };
@@ -29,7 +29,7 @@ const NUKE_BATTLES = ['valley', 'pass', 'green', 'desert', 'gorge', 'airbase'].m
 const _nkStart = startMission;
 startMission = function (def, side, L) {
   nkArms(!!def.nuke); _nkStart(def, side, L); if (!def.nuke) return;
-  const M = MISSION; M.nk = { esc: 20, step: 5, ch: { sov: 0, muj: 0 }, gT: { sov: 0, muj: 0 }, aiT: 0, inc: [], waves: [], zones: [], booms: 0, count: null, own: M.pts.map(p => p.owner), was: 0, radT: 0, hudT: 0, who: null, spawnT: 0, beepT: 0 };
+  const M = MISSION; M.nk = { esc: 20, step: 5, ch: { sov: 0, muj: 0 }, gT: { sov: 0, muj: 0 }, aiT: 0, inc: [], waves: [], zones: [], booms: 0, fin: false, big: { sov: 0, muj: 0 }, aiB: rand(...TS.ai), own: M.pts.map(p => p.owner), was: 0, radT: 0, hudT: 0, who: null, spawnT: 0, beepT: 0 };
   M.nk.step = nkStep(M);
 };
 const _nkClear = clearWorld;
@@ -67,10 +67,10 @@ function nkHud() {
   const K = MISSION.nk, s = nkStep(MISSION), col = s <= 1 ? '#ff5a3c' : s === 2 ? '#ff9a3c' : s === 3 ? '#f2c94c' : '#9fd18a', me = nkMe();
   let h = `<span style="color:${col}">☢ ${tr('nkEsc')} ${Math.floor(K.esc)}% · ${tr('nkStep')} ${s}</span> · ${tr('nkCh')} ${K.ch[PL.side]}${s > 3 ? ' (' + tr('nkFrom') + ')' : K.ch[PL.side] ? ' · N → 4' : ' (' + Math.max(1, Math.ceil(K.gT[PL.side])) + ' ' + tr('u_s') + ')'}`;
   h += `<div style="height:5px;margin-top:4px;background:rgba(255,255,255,.16)"><div style="height:5px;width:${Math.min(100, K.esc)}%;background:${col}"></div></div>`;
-  if (K.count !== null) h += `<div style="color:#ff5a3c;font-size:18px">${tr('nkLast')} ${Math.ceil(K.count)} ${tr('u_s')}</div><div>${tr('nkStop')}</div>`;
+  if (K.fin) h += tsHud(K);
   for (const q of K.inc) {
-    const d = Math.hypot(q.x - me.x, q.z - me.z), near = d < NK.R + 100, km = d => d < 1000 ? Math.round(d) + ' ' + tr('u_m') : (d / 1000).toFixed(1) + ' ' + tr('u_km');
-    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${tr('veh_' + nkPlane(q.side))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
+    const d = Math.hypot(q.x - me.x, q.z - me.z), near = d < (q.big ? 2500 : NK.R + 100), km = d => d < 1000 ? Math.round(d) + ' ' + tr('u_m') : (d / 1000).toFixed(1) + ' ' + tr('u_km');
+    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${tr('veh_' + (q.big ? tsPlane : nkPlane)(q.side))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
     h += `<div style="color:${near ? '#ff5a3c' : '#e8c9a0'}">☢ ${tr('nkHit')} ${nkPoint(q.x, q.z)}: ${Math.max(0, Math.ceil(q.t))} ${tr('u_s')} · ${km(d)}${near ? ' · ' + tr('nkRun') : ''}</div>`;
   }
   if (K.zones.some(z => Math.hypot(z.x - me.x, z.z - me.z) < NK.radR)) h += `<div style="color:#b7f05a">☢ ${tr('nkRad')}</div>`;
@@ -97,7 +97,8 @@ function nkSay(code, side, x, z) {
   else if (code === 'drop') { HUD.radio(tr(mine ? 'nkDropO' : 'nkDropT').replace('%', at)); if (!mine) nkSiren(); }
   else if (code === 'down') HUD.radio(tr(mine ? 'nkLost' : 'nkKilled'));
   else if (code === 'save') HUD.radio(tr('nkSaved'));
-  else if (code === 'end') nkEnd();
+  else if (code === 'tgo') { HUD.radio(tr(mine ? 'tsOur' : 'tsTheir').replace('%', at)); if (!mine) { nkSiren(); HUD.warn(tr('nkBomber') + ' ' + tr('veh_' + tsPlane(side)) + '! ' + tr('nkShoot')); } }
+  else if (code === 'tsar') doomStart(side, x, z);
   if ((code === 'go' || code === 'drop') && d < NK.R + 400) HUD.warn(tr('nkWarn'));
 }
 // ---- a call: one bomber with one warhead, from NK.back metres away ----
@@ -235,47 +236,43 @@ updateMission = function (dt) {
   for (let i = K.inc.length - 1; i >= 0; i--) {
     const q = K.inc[i]; q.t -= dt; if (MP.client) { if (q.t < -2) K.inc.splice(i, 1); else if (q.b && q.v) q.b.addScaledVector(q.v, dt); continue; }
     if (q.p) { if (!PROJ.includes(q.p)) K.inc.splice(i, 1); }
-    else if (!q.u.alive || q.u.falling) { K.inc.splice(i, 1); q.u.nk = null; K.esc = Math.max(0, K.esc - NK.save); nkSay('down', q.side, q.x, q.z); }   // the bomber went down with its warhead
+    else if (!q.u.alive || q.u.falling) { K.inc.splice(i, 1); q.u.nk = null; if (q.big) K.big[q.side] = TS.again; K.esc = Math.max(0, K.esc - NK.save); nkSay('down', q.side, q.x, q.z); }   // the bomber went down with its warhead
     else if (q.u.gone || !UNITS.includes(q.u)) K.inc.splice(i, 1);
   }
   for (let i = K.zones.length - 1; i >= 0; i--) if ((K.zones[i].t -= dt) <= 0) K.zones.splice(i, 1);
   if ((K.radT -= dt) <= 0) { K.radT = 0.5; if (K.zones.length) nkRad(K, 0.5); }
   if ((K.hudT -= dt) <= 0) { K.hudT = 0.2; nkHud(); }
   nkMarks(); if (M.ended || K.over) return;
+  for (const a of ['sov', 'muj']) K.big[a] = Math.max(0, K.big[a] - dt);
   if (!MP.client) nkRule(M, K, dt); else for (const a of ['sov', 'muj']) K.gT[a] = Math.max(0, K.gT[a] - dt);
   if (M.ended) return;
   const s = nkStep(M); if (s !== K.step) { if (s < K.step) { HUD.radio(tr('nkS' + s)); nkSiren(); if (s <= 3) HUD.warn(tr('nkStep') + ' ' + s); } K.step = s; }
   const ch = K.ch[PL.side]; if (ch > K.was) { HUD.msg(tr('nkReady')); SND.beep(880, 0.2); } K.was = ch;
-  if (K.count !== null) {
-    if (!K.counting) { K.counting = true; HUD.radio(tr('nkS0')); nkSiren(); }
-    const was = K.count; K.count = Math.max(0, K.count - dt); if (Math.ceil(was) !== Math.ceil(K.count) && (K.count < 10 || Math.ceil(K.count) % 10 === 0)) SND.beep(K.count < 10 ? 1200 : 800, 0.12);
-    if (K.count <= 0 && !MP.client) nkSay('end', PL.side, 0, 0);
-  } else if (K.counting) { K.counting = false; HUD.radio(tr('nkHalt')); }
+  if (K.fin && !K.finS) { HUD.radio(tr('tsGo')); HUD.warn(tr('tsRace')); nkSiren(); } K.finS = K.fin;
 };
 // the sides that have a player: they fire their charges themselves
 const nkHumans = () => { const h = new Set([PL.side]); if (MP.host) for (const c of NET.conns) if (c.open && c.side) h.add(c.side); return h; };
 function nkRule(M, K, dt) {   // alone or on the host
   const men = nkHumans();
-  M.pts.forEach((p, i) => { if (p.owner !== K.own[i]) { if (men.has(p.owner)) { K.esc = Math.max(0, K.esc - NK.take); K.count = null; } K.own[i] = p.owner; } });
+  M.pts.forEach((p, i) => { if (p.owner !== K.own[i]) { if (men.has(p.owner)) K.esc = Math.max(0, K.esc - NK.take); K.own[i] = p.owner; } });
   K.esc = Math.min(100, K.esc + NK.rate * dt); const s = nkStep(M);
   for (const a of ['sov', 'muj']) {
     if (s <= 3 && K.ch[a] < 2 && (K.gT[a] -= dt) <= 0) { K.gT[a] = NK.gap[s]; K.ch[a]++; }
     if (men.has(a) || s > 3 || K.ch[a] < 1 || K.inc.some(q => q.side === a) || (K.aiT -= dt) > 0) continue;
     K.aiT = rand(15, 45); const q = nkTarget(a); if (q) nkLaunch(q.x + rand(-60, 60), q.z + rand(-60, 60), a, null);
   }
-  if (K.esc >= 100 && K.count === null) K.count = NK.last;
+  if (K.esc >= 100) K.fin = true; if (K.fin) { K.esc = 100; tsRule(K, dt, men); }   // the race: tsar.js
 }
-function nkEnd() { doomStart(); }   // the end of the world: doom.js
 // the host's state for the guests, twice a second
 function nkPack() {
   const K = MISSION && MISSION.nk; if (!K) return null; const R = Math.round;
-  return { e: r2(K.esc), c: [K.ch.sov, K.ch.muj], g: [r2(K.gT.sov), r2(K.gT.muj)], n: K.count === null ? -1 : r2(K.count), b: K.booms, z: K.zones.map(z => [R(z.x), R(z.z), r2(z.t)]),
-    i: K.inc.map(q => [R(q.x), R(q.z), q.side, r2(q.t), q.b ? [R(q.b.x), R(q.b.y), R(q.b.z), R(q.u.vel.x), R(q.u.vel.z)] : 0]) };
+  return { e: r2(K.esc), c: [K.ch.sov, K.ch.muj], g: [r2(K.gT.sov), r2(K.gT.muj)], n: K.fin ? 1 : 0, l: [r2(K.big.sov), r2(K.big.muj)], b: K.booms, z: K.zones.map(z => [R(z.x), R(z.z), r2(z.t)]),
+    i: K.inc.map(q => [R(q.x), R(q.z), q.side, r2(q.t), q.b ? [R(q.b.x), R(q.b.y), R(q.b.z), R(q.u.vel.x), R(q.u.vel.z)] : 0, q.big || 0]) };
 }
 function nkUnpack(d) {
   const K = MISSION && MISSION.nk; if (!K || !d) return;
-  K.esc = d.e; [K.ch.sov, K.ch.muj] = d.c; [K.gT.sov, K.gT.muj] = d.g; K.count = d.n < 0 ? null : d.n; K.booms = d.b; K.zones = d.z.map(z => ({ x: z[0], z: z[1], t: z[2] }));
-  K.inc = d.i.map(q => ({ x: q[0], z: q[1], side: q[2], t: q[3], u: null, p: null, b: q[4] ? V3(q[4][0], q[4][1], q[4][2]) : null, v: q[4] ? V3(q[4][3], 0, q[4][4]) : null }));
+  K.esc = d.e; [K.ch.sov, K.ch.muj] = d.c; [K.gT.sov, K.gT.muj] = d.g; K.fin = !!d.n; [K.big.sov, K.big.muj] = d.l; K.booms = d.b; K.zones = d.z.map(z => ({ x: z[0], z: z[1], t: z[2] }));
+  K.inc = d.i.map(q => ({ x: q[0], z: q[1], side: q[2], t: q[3], u: null, p: null, b: q[4] ? V3(q[4][0], q[4][1], q[4][2]) : null, v: q[4] ? V3(q[4][3], 0, q[4][4]) : null, big: q[5] }));
 }
 
 // ---- the look: the fireball, the mushroom, the flash, the ash in the sky ----
@@ -312,7 +309,7 @@ warDrawMap = function (x, P, scale, R, big) {
   const ring = (q, r, fill, line) => { x.beginPath(); x.arc((q.x - P.x) * scale, (q.z - P.z) * scale, Math.max(5, r * scale), 0, 7); x.fillStyle = fill; x.fill(); x.strokeStyle = line; x.lineWidth = 2; x.stroke(); };
   for (const z of K.zones) ring(z, NK.radR, 'rgba(170,230,60,0.25)', 'rgba(170,230,60,0.6)');
   for (const q of K.inc) {
-    const c = Math.floor(GAME.t * 4) % 2 ? '#ff5a3c' : '#ffd0a0'; ring(q, NK.R, 'rgba(255,70,40,0.3)', c);
+    const c = Math.floor(GAME.t * 4) % 2 ? '#ff5a3c' : '#ffd0a0'; ring(q, q.big ? 2500 : NK.R, 'rgba(255,70,40,0.3)', c);
     if (q.b) { ring(q.b, 0, q.side === PL.side ? '#4a8fd8' : '#e0452c', '#fff'); x.beginPath(); x.moveTo((q.b.x - P.x) * scale, (q.b.z - P.z) * scale); x.lineTo((q.x - P.x) * scale, (q.z - P.z) * scale); x.strokeStyle = c; x.lineWidth = 1; x.stroke(); }
   }
 };

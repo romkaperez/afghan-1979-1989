@@ -17,11 +17,11 @@ cheatAdd('nk:ch', 'заряд заряды заряди nuke ядерка'); che
 const CHEAT_ESC = { 1: 85, 2: 65, 3: 40, 4: 25, 5: 10 };
 function cheatNuke(k) {
   const K = MISSION.nk; if (!K) { HUD.msg(tr('chNuke')); return; }
-  if (CHEAT_ESC[k]) { K.esc = CHEAT_ESC[k]; K.count = null; HUD.msg(tr('nkEsc') + ' ' + K.esc + '% · ' + tr('nkStep') + ' ' + k); return; }
+  if (CHEAT_ESC[k]) { K.esc = CHEAT_ESC[k]; K.fin = false; HUD.msg(tr('nkEsc') + ' ' + K.esc + '% · ' + tr('nkStep') + ' ' + k); return; }
   if (k === 'ch') K.ch[PL.side] += 3;
   else if (k === 'raid') { const e = other(PL.side), at = nkMe(); K.ch[e]++; nkLaunch(at.x, at.z, e); }
   else if (k === 'end') K.esc = 100;
-  else { K.esc = 0; K.count = null; K.ch.sov = K.ch.muj = 0; }
+  else { K.esc = 0; K.fin = false; K.ch.sov = K.ch.muj = 0; }
   HUD.msg(tr('chOk'));
 }
 const CHEAT_VEH = { tank: ['t62', 'm60'], bmp: ['bmp', 'm113'], car: ['uaz', 'jeep'], grad: ['grad', 'mlrs'], heli: ['mi24', 'ah1'], jet: ['su25', 'f4'], tu160: ['tu160', 'b1b'] };

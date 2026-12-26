@@ -561,7 +561,7 @@ function updateOnFoot(dt, seat = null) {
     let tg = null;
     if (PL.zoom && W.mag > 0) {
       const d = V3(0, 0, -1).applyEuler(camera.rotation); let bestA = 0.97;
-      for (const u of UNITS) if (isAir(u) && u.alive && enemyOf(B, u)) { const c = unitCenter(u, _v2), to = V3().copy(c).sub(camera.position), L = to.length(); if (L > (u.nk || u.mirror && u.type === (u.side === 'muj' ? 'b52' : 'tu160') && MISSION && MISSION.nk ? 4000 : 2600)) continue; const a = to.divideScalar(L).dot(d); if (a > bestA) { bestA = a; tg = u; } }
+      for (const u of UNITS) if (isAir(u) && u.alive && enemyOf(B, u)) { const c = unitCenter(u, _v2), to = V3().copy(c).sub(camera.position), L = to.length(); if (L > (u.nk || u.mirror && NK_PLANES.includes(u.type) && MISSION && MISSION.nk ? 4000 : 2600)) continue; const a = to.divideScalar(L).dot(d); if (a > bestA) { bestA = a; tg = u; } }
     }
     if (tg && tg === PL.lockU) { PL.lockT += dt; if (Math.floor(PL.lockT * 8) !== Math.floor((PL.lockT - dt) * 8)) SND.beep(PL.lockT > 1.4 ? 1500 : 900, 0.05); } else { PL.lockU = tg; PL.lockT = 0; }
     if (MOUSE.l && !busy && PL.fireT <= 0 && W.mag > 0 && PL.lockT > 1.4) {
