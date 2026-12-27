@@ -596,6 +596,7 @@ const artyElev = (u, d) => u.S.arty.high ? 1.0 : clamp(0.15 + d / 6000, 0.15, 0.
 // follows the crosshair and locks onto an enemy when it comes under it. When the aircraft is shot down or loses sight
 // of the target, the weapon flies on to the last spot it saw; when the target dies the spot stays on the wreck.
 const _lzA = V3(), _lzB = V3();
+const AGM_LZ = Object.assign({}, PSPEC.agm, { guided: 'laser', life: 24 });   // a Kh-25 from a jet: about 8 km
 function laserOn(p, owner, target) {
   if (!p.aim) return;
   p.lase = { u: target && target.alive ? target : null, spot: V3().copy(target && target.alive ? target.pos : p.aim), v: V3(), last: null, vis: true, lk: 0, fk: 0.3,
@@ -690,6 +691,10 @@ function updateProjectiles(dt) {
       if (D.t >= 4 || !heatSteer(p, D.pos, null, dt)) p.decoy = null;
     } else if (S.guided === 'fpv' && p.steer) { _v1.copy(p.steer()).multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 3.2)); }   // the operator flies it through the fibre
     else if (S.guided === 'los' && p.aim && !p.past) { _v1.copy(p.aim()).sub(p.pos); if (p.t > 0.6 && _v1.dot(p.vel) < 0) { p.past = true; _v1.copy(p.vel); } _v1.normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 2)); }
+    else if (S.guided === 'laser' && p.aim) {   // under its own engine straight to the laser spot; one that has gone past flies on
+      _v1.copy(p.aim); if (p.lase && p.lase.u) _v1.y += 1; _v1.sub(p.pos); if (p.t > 0.8 && _v1.dot(p.vel) < 0) p.past = true;
+      if (!p.past) p.vel.lerp(_v1.normalize().multiplyScalar(S.v), Math.min(1, dt * (p.t < 0.5 ? 1 : 3)));
+    }
     else if (S.guided === 'kab' && p.aim) {
       // the guided bomb glides onto the point on its wings and fins: no flatter than 1 m down for every 6 forward
       // (so from 1 km up it reaches 6 km out), steeper when the point is close below; it never turns back

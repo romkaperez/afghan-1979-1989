@@ -761,7 +761,11 @@ function airWeapons(u, dt) {
       airFire(u, 'bomb', T && T.p, T && T.u); if (kab) HUD.msg(T && T.b ? tr('lzLock').replace('%', T.b.name) : tr(T && T.u ? 'kabLock' : T && T.p ? 'kabGo' : 'kabNone'));
     }
     else if (w === 'cm' && u.mgT <= 0 && u.ammoC > 0) { const T = kabTarget(u); if (airFire(u, 'cm', T.p, T.u) !== false) HUD.msg(T.b ? tr('lzLock').replace('%', T.b.name) : tr(u.cmK && T.u ? 'cxGo' : 'cmGo')); }
-    else if (w === 'agm' && PL.agmCd <= 0 && u.ammoG > 0) { PL.agmCd = 1.2; airFire(u, 'agm', ap); }
+    else if (w === 'agm' && PL.agmCd <= 0 && u.ammoG > 0) {
+      PL.agmCd = 1.2; if (u.cls !== 'plane') { airFire(u, 'agm', ap); return; }
+      const T = kabTarget(u); if (!T.p) { HUD.msg(tr('agmNone')); return; }   // nothing for the laser: the missile stays
+      airFire(u, 'agm', T.p, T.u); HUD.msg(tr(T.u ? 'agmLock' : 'agmGo'));
+    }
     else if (w === 'aam' && PL.lockU && PL.lockT > 1 && PL.aamCd <= 0) { airFire(u, 'aam', null, PL.lockU); PL.aamCd = 1.5; PL.lockT = 0; }
   };
   if (MOUSE.l && u.S.gun) airFire(u, 'gun', u.cls === 'plane' ? null : ap);
@@ -898,7 +902,7 @@ function vehMarks() {
   // the bomb sight: fall time from this height, the bomb keeps the aircraft's speed
   let bp = null, bl = '';
   if (air) for (const p of PROJ) if (p.lase && p.owner === u) { const L = p.lase; bp = L.spot; bl = L.base ? L.base.name : L.u ? tr('lzUnit') : ''; break; }   // the laser spot of a weapon in flight
-  if (!bp && air && (u.ammoB > 0 && PSPEC[u.bombK || 'bomb'].guided || u.ammoC > 0 && (PL.sel === 'cm' || !(u.ammoB > 0)))) {   // a guided bomb: the mark shows the point it will go for
+  if (!bp && air && (u.ammoB > 0 && PSPEC[u.bombK || 'bomb'].guided || u.ammoC > 0 && (PL.sel === 'cm' || !(u.ammoB > 0)) || u.cls === 'plane' && u.ammoG > 0 && (PL.sel === 'agm' || !(u.ammoB > 0)))) {   // a guided bomb or a Kh-25: the mark shows the point it will go for
     const now = performance.now(); if (!PL.kabAt || now - PL.kabAt > 250) { PL.kabAt = now; PL.kabAim = kabTarget(u); }
     const T = PL.kabAim; bp = T.p; bl = T.b ? T.b.name : T.u ? tr('lzUnit') : ''; if (bp && bl) bl += ' · ' + (bp.distanceTo(u.pos) / 1000).toFixed(1) + ' ' + tr('u_km');
   }

@@ -381,7 +381,8 @@ function airFire(u, what, aimP, target = null) {
     if (u.ammoG <= 0) return; u.ammoG--;
     const go = V3().copy(u.pos).add(V3(u.ammoG % 2 ? -2 : 2, -0.8, 0).applyEuler(u.root.rotation));
     const p = launch('agm', go, fwd.clone().multiplyScalar(Math.max(u.speed, 60) + 40), u);
-    p.aim = u.player ? () => vehAimPoint() : (() => { const T = aimP; return () => T; })();
+    if (u.cls === 'plane' && aimP) { p.S = AGM_LZ; p.aim = V3().copy(aimP); laserOn(p, u, target); }   // the Kh-25 and the Maverick of a jet: onto the laser spot, like the guided bombs
+    else p.aim = u.player ? () => vehAimPoint() : (() => { const T = aimP; return () => T; })();
   }
 }
 function airMove(u, dt, want, spd, turnK = 1.2) {
