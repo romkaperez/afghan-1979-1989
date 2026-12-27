@@ -300,3 +300,6 @@ updateMan = function (u, dt) {
   if ((A.nt = (A.nt ?? rand(1, 5)) - dt) > 0) return; A.nt = 1; const d = u.pos.distanceTo(T.pos); if (d < 14 || d > 32 || Math.random() < 0.5 || UNITS.some(o => o.alive && o.side === u.side && o.pos.distanceToSquared(T.pos) < 81)) return;
   A.nade = (A.nade ?? 2) - 1; A.nt = rand(7, 14); const e = unitEye(u, V3()), v = V3().copy(T.pos).sub(e); v.y = 0; v.normalize(); launch('grenade', e.addScaledVector(v, 0.6), v.multiplyScalar(Math.sqrt(d * 9.8) * 0.72).setY(Math.sqrt(d * 9.8) * 0.66), u);
 };
+Object.assign(NUKE_STR.ru, { seekLost: 'Ракета прошла мимо и потеряла захват' });
+Object.assign(NUKE_STR.uk, { seekLost: 'Ракета пройшла повз і втратила захоплення' });
+Object.assign(NUKE_STR.en, { seekLost: 'The missile went past and lost its lock' });

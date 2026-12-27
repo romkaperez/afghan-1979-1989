@@ -646,6 +646,17 @@ function heatTrack(p, tg, dt) {
     if (tg.player) HUD.msg(tr('flareOk'));
   } else if (tg.player) HUD.msg(tr(P < 0.15 ? 'flareHot' : 'flareMiss'));
 }
+// The seeker sees only a cone of 55 degrees round the nose, and the fins can bend the path no harder than 25-30 g: at full
+// speed that is a circle of a kilometre. A missile that has gone past has lost its target for good and flies straight on
+const SEEK_COS = Math.cos(55 * Math.PI / 180), _hd = V3(), _hv = V3(), _hx = V3();
+function heatSteer(p, at, vel, dt) {   // false: the target is out of the seeker's sight
+  const S = p.S, sp = p.vel.length() || 1, d = _hd.copy(at).sub(p.pos).length() || 1; _hv.copy(p.vel).divideScalar(sp);
+  if (p.t > 0.7 && _hd.dot(_hv) / d < SEEK_COS) return false;
+  if (vel) _hd.addScaledVector(vel, Math.min(d / Math.max(sp, S.v * 0.6), 4));   // it leads a target that crosses
+  _hd.normalize(); const a = _hv.angleTo(_hd), w = p.t < 0.8 ? 2.5 : (S.turn ? 30 : 25) * 9.8 / Math.max(sp, 120);
+  if (a > 1e-4) { _hx.crossVectors(_hv, _hd); if (_hx.lengthSq() > 1e-8) _hv.applyAxisAngle(_hx.normalize(), Math.min(a, w * dt)); }
+  p.vel.copy(_hv).multiplyScalar(lerp(sp, S.v, Math.min(1, dt * 2.5))); return true;
+}
 function flareChance(p, tg) {
   const toT = _v1.copy(tg.pos).sub(p.pos), d = toT.length() || 1, v = p.htV, sp = v.length();
   const beam = sp > 3 ? Math.sqrt(Math.max(0, 1 - (toT.dot(v) / (d * sp)) ** 2)) : 0;   // 1 flying across the missile's line, 0 straight away or at it
@@ -672,13 +683,13 @@ function updateProjectiles(dt) {
       if (!tg.alive && !tg.falling) p.target = null;
       else {
         heatTrack(p, tg, dt);
-        if (p.target) { _v1.copy(unitCenter(tg, _v2)).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * (S.turn || 2.8))); }
+        if (p.target && !heatSteer(p, unitCenter(tg, _v2), p.htV, dt)) { p.target = null; if (tg.player) HUD.msg(tr('seekLost')); }
       }
     } else if (S.guided === 'heat' && p.decoy) {   // gone for a flare: it chases the burning flare as it falls behind
       const D = p.decoy; D.t += dt; D.vel.multiplyScalar(Math.max(0, 1 - dt * 1.5)); D.vel.y -= 3 * dt; D.pos.addScaledVector(D.vel, dt);
-      if (D.t < 4 && _v1.copy(D.pos).sub(p.pos).dot(p.vel) > 0) { _v1.normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * (S.turn || 2.8))); }
+      if (D.t >= 4 || !heatSteer(p, D.pos, null, dt)) p.decoy = null;
     } else if (S.guided === 'fpv' && p.steer) { _v1.copy(p.steer()).multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 3.2)); }   // the operator flies it through the fibre
-    else if (S.guided === 'los' && p.aim) { _v1.copy(p.aim()).sub(p.pos).normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 2)); }
+    else if (S.guided === 'los' && p.aim && !p.past) { _v1.copy(p.aim()).sub(p.pos); if (p.t > 0.6 && _v1.dot(p.vel) < 0) { p.past = true; _v1.copy(p.vel); } _v1.normalize().multiplyScalar(S.v); p.vel.lerp(_v1, Math.min(1, dt * 2)); }
     else if (S.guided === 'kab' && p.aim) {
       // the guided bomb glides onto the point on its wings and fins: no flatter than 1 m down for every 6 forward
       // (so from 1 km up it reaches 6 km out), steeper when the point is close below; it never turns back
@@ -703,7 +714,9 @@ function updateProjectiles(dt) {
     let hit = step > 0 ? castRay(p.pos, _v1, step, p.t < 0.3 || S.bombish || (p.armT && p.t < p.armT) ? p.owner && (p.owner.inVeh || p.owner) : null) : null;
     // a proximity fuse for the Stinger
     if (!hit && S.bombish && p.pos.y + p.vel.y * dt <= heightAt(p.pos.x, p.pos.z)) hit = { t: Math.max(0, (p.pos.y - heightAt(p.pos.x, p.pos.z)) / Math.max(1, -p.vel.y)) * p.vel.length(), type: 'ground' };
-    if (S.guided === 'heat' && p.target && p.target.alive && unitCenter(p.target, _v2).distanceTo(p.pos) < 6) hit = { t: 0, type: 'unit', u: p.target };
+    if (S.guided === 'heat' && p.target && p.target.alive) {   // the nearest point of this step to the target, not only its ends: a fast missile covers ten metres a frame
+      const s = clamp(_hd.copy(unitCenter(p.target, _v2)).sub(p.pos).dot(_v1), 0, step); if ((!hit || hit.t >= s) && _hd.addScaledVector(_v1, -s).length() < 8) hit = { t: s, type: 'unit', u: p.target };
+    }
     if (S.bounce) {
       if (hit && hit.type !== 'unit') { p.pos.addScaledVector(_v1, Math.max(0, hit.t - 0.1)); const n = hit.type === 'ground' ? normalAt(p.pos.x, p.pos.z, V3()) : _v1.clone().negate(); p.vel.reflect(n).multiplyScalar(0.35); hit = null; }
       else p.pos.addScaledVector(p.vel, dt);
