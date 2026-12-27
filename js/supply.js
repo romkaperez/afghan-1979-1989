@@ -228,10 +228,12 @@ function supDown(S, say) {
 }
 const _supHeli = transportHeli;
 transportHeli = function (u, dt, ground) {
-  const S = u.sling, A = u.ai; if (!S && A.up > 0) { A.up -= dt; A.phase = 'back'; supHover(u, V3(u.pos.x, u.pos.y + 12, u.pos.z), dt); return; }
+  const S = u.sling, A = u.ai; if (u.lift && !S) { liftHeli(u, dt, ground); return; }
+  if (!S && A.up > 0) { A.up -= dt; A.phase = 'back'; supHover(u, V3(u.pos.x, u.pos.y + 12, u.pos.z), dt); return; }
   if (!S) return _supHeli(u, dt, ground);
   const lz = A.lz, dh = Math.hypot(lz.x - u.pos.x, lz.z - u.pos.z), g = heightAt(lz.x, lz.z);
   if (dh < 500 && (A.fl = (A.fl || 0) - dt) <= 0) { A.fl = 5; u.flareT = 3; }   // flares on the way in: it hangs there an easy target
+  if (S.up) { supHover(u, V3(S.up.x, S.up.y + SUP_ROPE + S.top + 24, S.up.z), dt); if (S.v.pos.y - S.up.y > 17) S.up = null; return; }   // straight up with it first, over the trees and roofs
   if (A.phase === 'go') { airMove(u, dt, V3(lz.x, Math.max(ground + 55, g + 50), lz.z), dh > 420 ? u.S.maxV * 0.8 : Math.max(10, dh * 0.12), 1.2); if (dh < 60) A.phase = 'land'; return; }
   A.phase = 'land'; const low = dh < 3 ? g + SUP_ROPE + S.top - 0.6 : dh < 12 ? g + 26 : Math.max(g + 34, heightAt(u.pos.x, u.pos.z) + 30); supHover(u, V3(lz.x, low, lz.z), dt);
 };
@@ -250,8 +252,9 @@ function supSlings(dt) {
       S.vel.y -= 9.8 * dt; S.p.addScaledVector(S.vel, dt); v.pos.set(S.p.x, S.p.y - S.top - 0.9, S.p.z); v.roll += dt * 0.7; const g = heightAt(v.pos.x, v.pos.z);
       if (v.pos.y <= g) { const hard = -S.vel.y; supDown(S, false); SUP.slings.splice(i, 1); if (hard > 7) damage(v, 1e5, 'blast', null, 'body'); } else supPut(v); continue;
     }
-    supHang(S, dt); const g = heightAt(v.pos.x, v.pos.z);
-    if (v.player || v.pos.y <= g + 0.15 && u.ai.phase === 'land') { supDown(S, true); u.ai.up = 2.5; }
+    _spO.copy(v.pos); supHang(S, dt); const g = heightAt(v.pos.x, v.pos.z);
+    if (S.carry && PL.veh === v) { v.vel.copy(S.vel); camera.position.add(_spO.subVectors(v.pos, _spO)); }   // you are inside: the view goes with the machine, not a frame behind
+    if (v.player && !S.carry || v.pos.y <= g + 0.15 && u.ai.phase === 'land') { supDown(S, !S.carry); u.ai.up = 2.5; }
     else if (v.pos.y < g) { v.pos.y = g; supPut(v); }
   }
   supRopes();
@@ -267,6 +270,43 @@ function supRopes() {
     g.children.forEach((c, j) => { const p = j ? k : a, q = j ? v.root.localToWorld(V3((j & 1 ? 1 : -1) * h.x * 0.75, Math.min(top, h.y * 1.4), (j > 2 ? 1 : -1) * h.z * 0.65)) : k; c.position.copy(p).add(q).multiplyScalar(0.5); c.scale.y = p.distanceTo(q); c.quaternion.setFromUnitVectors(_spD.set(0, 1, 0), q.clone().sub(p).normalize()); });
   });
 }
+// ---- the player's own vehicle on the sling, with him inside (evac.js: I in a ground vehicle) ----
+const _spO = V3();
+const liftOn = v => !!v && SUP.slings.some(S => S.v === v && !S.off);
+function liftHeli(u, dt, ground) {   // to the vehicle, over it, down until the cables reach it
+  const v = u.lift, A = u.ai, P = v.pos, dh = Math.hypot(P.x - u.pos.x, P.z - u.pos.z); A.lz.set(P.x, 0, P.z);
+  if (dh < 500 && (A.fl = (A.fl || 0) - dt) <= 0) { A.fl = 5; u.flareT = 3; }
+  if (A.phase === 'go' || dh > 120) { A.phase = 'go'; airMove(u, dt, V3(P.x, Math.max(ground + 45, P.y + 45), P.z), dh > 420 ? u.S.maxV * 0.8 : Math.max(10, dh * 0.12), 1.2); if (dh < 60) A.phase = 'hook'; return; }
+  if (u.liftTop == null) { v.root.updateMatrixWorld(true); u.liftTop = clamp(new THREE.Box3().setFromObject(v.root).max.y - v.root.position.y, 0.8, 2.2); }
+  const y = P.y + u.liftTop + 0.8 + SUP_ROPE, still = Math.abs(v.speed) < 1;
+  supHover(u, V3(P.x, dh < 3 && still ? y : dh < 12 ? P.y + 24 : Math.max(P.y + 32, heightAt(u.pos.x, u.pos.z) + 28), P.z), dt);
+  if (still && dh < 1.5 && Math.abs(u.pos.y - y) < 0.6) liftHook(u, v);
+}
+function liftHook(u, v) {
+  for (const t of TOW.slice()) if (t.v === v || t.g === v) unhitch(t);   // a gun on the hook stays here
+  const top = u.liftTop, S = { u, v, top, p: V3(v.pos.x, v.pos.y + top + 0.9, v.pos.z), vel: V3(), t: 0, off: false, near: true, carry: true, up: v.pos.clone() };
+  u.lift = null; u.sling = S; SUP.slings.push(S); v.speed = 0; SND.clank(v.pos);
+  const D = EVAC.dest, dx = u.pos.x - D.x, dz = u.pos.z - D.z, L = Math.hypot(dx, dz) || 1, k = D.pick ? 0 : (D.r || 30) + 40, q = evacLZ(D.x + dx / L * k, D.z + dz / L * k, 20);
+  u.ai.lz.set(q.x, 0, q.z); u.ai.phase = 'go';
+}
+function liftUpdate() {
+  const u = EVAC.u, v = EVAC.v, B = PL.body, A = u.ai;
+  if (EVAC.stage === 'come') {
+    if (!u.alive || !UNITS.includes(u)) { HUD.radio(tr('evacLost')); evacRelease(); return; }
+    if (u.sling) { EVAC.stage = 'go'; EVAC.sl = u.sling; HUD.radio(tr('liftGo').replace('%', EVAC.dest.name || '')); return; }
+    if (!B || !B.alive || EVAC.t > EVAC_COME) { u.lift = null; if (B && B.alive) HUD.radio(tr('evacLeft')); evacRelease(); return; }
+    if (PL.veh !== v || !v.alive) {   // you got out (or it was knocked out): it lands beside you and takes you alone
+      const q = evacLZ(B.pos.x + (u.pos.x > B.pos.x ? 25 : -25), B.pos.z, 14); u.lift = null; A.lz.set(q.x, 0, q.z); A.phase = 'go'; EVAC.kind = 'air'; EVAC.reT = 3; PL.smoke = { p: V3(q.x, q.y, q.z), t: 45 };
+    }
+    return;
+  }
+  const S = EVAC.sl; if (!S.off && SUP.slings.includes(S)) return;
+  if (S.off && !S.fall && v.alive) HUD.radio(tr('liftThere'));
+  EVAC.u = EVAC.v = EVAC.sl = null; EVAC.stage = '';   // (it flies home by itself)
+}
+const _liftDrive = driveVeh, _liftExit = exitVeh;
+driveVeh = function (u, thr, steer, dt) { if (u.player && liftOn(u)) { u.speed = 0; return; } return _liftDrive(u, thr, steer, dt); };   // the wheels are off the ground
+exitVeh = function () { const v = PL.veh; if (v && v.alive && liftOn(v)) { HUD.msg(tr('liftNoExit')); return; } return _liftExit(); };
 function supUpdate(dt) {
   if (GAME.state !== 'play' && !(MP.on && GAME.state === 'pause')) return;
   if (SUP.open) { const w = Math.floor(GAME.t || 0); if ((SUP.t -= dt) <= 0 || PL.veh || PL.ride || !PL.body || !PL.body.alive) supShow(false); else if (w !== SUP.w) { SUP.w = w; supDraw(); } }

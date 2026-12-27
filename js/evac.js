@@ -3,7 +3,7 @@
 // On foot U calls a BMP (the mujahideen get an M113), I a Mi-8 (they get a UH-1). It comes to where you stand and waits
 // for you: F into the troop compartment, T up on the armour. Then it takes you to the nearest point your side holds
 // (or the base) and stops there; E lets you out. The helicopter lands by the red smoke, and flies home after.
-// I works from a ground vehicle too (at the wheel, behind the gun or up on the armour): it lands beside the machine, you get out and go over.
+// I from a ground vehicle: the helicopter takes it on a sling with you inside (supply.js, liftUpdate). From up on the armour it lands beside the machine.
 const EVAC = { u: null, kind: '', stage: '', t: 0, cd: 0, dest: null, end: null, reT: 0, offT: 0 };
 const EVAC_CD = 90, EVAC_WAIT = 75, EVAC_COME = 240;
 const evacWet = (x, z) => waterAt(x, z) - heightAt(x, z) > 0.3;
@@ -50,13 +50,14 @@ function evacCall(air, pick) {
   const dx = F.x - p.x, dz = F.z - p.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
   const type = air ? (side === 'muj' ? 'uh1' : 'mi8') : (side === 'muj' ? 'm113' : 'bmp');
   const yaw = Math.atan2(ux, uz);   // it comes from the friendlies' side, facing the player
-  let u;
+  let u; const lift = air && PL.veh && !PL.veh.kit ? PL.veh : null;
   if (air) {
     const k = Math.min(L, 1400);
     u = addVeh(type, side, p.x + ux * k, p.z + uz * k, yaw, { alt: 90 }); u.speed = 30;
     const A = u.ai, b = MAP.bases[side] || D, q = evacLZ(p.x + ux * 28, p.z + uz * 28, 14);
     A.lz = V3(q.x, 0, q.z); A.phase = 'go'; A.home = V3(b.x, 0, b.z); A.bt = 999;
-    PL.smoke = { p: V3(q.x, q.y, q.z), t: 45 };   // the red smoke: land here
+    if (lift) { A.lz.set(p.x, 0, p.z); u.lift = lift; }   // it hovers over the machine and hooks it up
+    else PL.smoke = { p: V3(q.x, q.y, q.z), t: 45 };   // the red smoke: land here
   } else {
     let s = null;
     for (const k of [420, 320, 520, 240, 180]) { const kk = Math.min(k, L * 0.9), q = freeSpot(p.x + ux * kk, p.z + uz * kk, 25); if (!evacWet(q.x, q.z)) { s = q; break; } }
@@ -66,8 +67,8 @@ function evacCall(air, pick) {
   }
   u.evac = true; u.cargo = 0; u.crew = true;
   if (MP.client) u.own = true;   // a guest's transport is his own machine: the host sees it like his others
-  Object.assign(EVAC, { u, kind: air ? 'air' : 'ground', stage: 'come', t: 0, dest: D, end: null, reT: 1.5, offT: 0, cd: now + EVAC_CD, best: 1e9, bestT: 0 });
-  HUD.radio(tr(air ? PL.veh || PL.armor ? 'evacAirV' : 'evacAir' : 'evacGround')); SND.click();
+  Object.assign(EVAC, { u, kind: lift ? 'lift' : air ? 'air' : 'ground', v: lift, stage: 'come', t: 0, dest: D, end: null, reT: 1.5, offT: 0, cd: now + EVAC_CD, best: 1e9, bestT: 0 });
+  HUD.radio(tr(lift ? 'liftCall' : air ? PL.veh || PL.armor ? 'evacAirV' : 'evacAir' : 'evacGround')); SND.click();
 }
 // on board: off to the friendlies
 function evacGo() {
@@ -99,6 +100,7 @@ function evacUpdate(dt) {
   const u = EVAC.u; if (!u) return;
   if (GAME.state !== 'play' && !(MP.on && GAME.state === 'pause')) return;
   EVAC.t += dt;
+  if (EVAC.kind === 'lift') { liftUpdate(); return; }
   const B = PL.body, A = u.ai, aboard = PL.ride === u || !!(PL.armor && PL.armor.v === u);
   if (!u.alive || !UNITS.includes(u)) { if (EVAC.stage === 'come' || EVAC.stage === 'wait' || EVAC.stage === 'go') HUD.radio(tr('evacLost')); evacRelease(); return; }
   if (EVAC.stage === 'come' || EVAC.stage === 'wait') {

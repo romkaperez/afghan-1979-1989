@@ -788,7 +788,7 @@ function updateTraps() {
     if (!t.armed) continue;
     for (const u of UNITS) {
       if (!u.alive || u.inVeh || isAir(u) || u.cls === 'static') continue;
-      if (t.kind === 'tm62') { if (u.kind === 'veh' && Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 1.8) { triggerTrap(t, u); break; } }
+      if (t.kind === 'tm62') { if (u.kind === 'veh' && u.pos.y - t.pos.y < 3 && Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 1.8) { triggerTrap(t, u); break; } }
       else if (u.kind !== 'man') continue;
       else if (t.kind === 'pmn') { if (Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 0.55) { triggerTrap(t, u); break; } }
       else if (segDist2(u.pos, t.pos, t.b) < 0.09 && !u.crouchSafe) { triggerTrap(t, u); break; }
