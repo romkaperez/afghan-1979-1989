@@ -18,13 +18,22 @@ const supMats = {};
 const supMat = k => supMats[k] || (supMats[k] = new THREE.MeshStandardMaterial({ roughness: 0.9, map:
   k === 'ration' ? supTex('#6e7448', '#23251a', [['СУХОЙ ПАЁК', 34], ['ЭТАЛОН № 1', 20], ['МО СССР', 18]]) : k === 'card' ? supTex('#a98a5c', '#3d2c18', [['КОНСЕРВЫ', 32], ['ТУШЁНКА · 48 БАНОК', 19]])
     : k === 'bread' ? supTex('#9b7443', '#3a2612', [['ХЛЕБ', 40]], true) : k === 'rpg' ? supTex('#59603a', '#d8d2a6', [['ПГ-7В', 36], ['ОСТОРОЖНО', 20]], true) : supTex('#4c5634', '#d8d2a6', [['5,45 ПС', 34], ['2160 ШТ. · БРУТТО 39 КГ', 17]], true) }));
-function supTruck(food) {
-  const m = buildZIL('open'), b = m.root.children[0], box = (w, h, d, k, x, y, z, ry = 0) => part(b, BOX(w, h, d), supMat(k), x, y, z, 0, ry, 0);
+function supTruck(food) {   // true: provisions, false: ammunition, 'warm': the stove, clothes and tea of the winter supplies (cold.js)
+  const m = buildZIL('open'), b = m.root.children[0], box = (w, h, d, k, x, y, z, ry = 0) => part(b, BOX(w, h, d), supMat(k), x, y, z, 0, ry, 0), box2 = (w, h, d, m_, x, y, z, ry) => part(b, BOX(w, h, d), m_, x, y, z, 0, ry, 0);
   for (const s of [-1, 1]) { for (const y of [1.82, 2.04]) part(b, BOX(0.05, 0.16, 4.05), M.greenD, s * 1.2, y, 1.6); for (let i = 0; i < 5; i++) part(b, BOX(0.06, 0.55, 0.08), M.steel, s * 1.2, 1.9, -0.35 + i * 0.97); }
   for (const y of [1.82, 2.04]) part(b, BOX(2.4, 0.16, 0.05), M.greenD, 0, y, -0.42);
   for (let i = 0; i < 4; i++) { const g = new THREE.TorusGeometry(1.2, 0.022, 6, 18, Math.PI); g.scale(1, 0.62, 1); part(b, g, M.steel, 0, 2.15, -0.35 + i * 1.3); }   // bare hoops: the load is open to see
   for (const s of [-1, 1]) part(b, BOX(0.05, 0.04, 3.95), M.steel, s * 0.6, 2.8, 1.6);
-  if (food) {
+  if (food === 'warm') {
+    const iron = smat(0x2b2a28, 0.6), glow = new THREE.MeshBasicMaterial({ color: 0xff8a30 }), quilt = smat(0x6d6a48, 1), felt = smat(0x55524c, 1), fur = smat(0xd9cdb2, 1);
+    part(b, CYL(0.27, 0.27, 0.7, 16), iron, 0.75, 2.15, 0.1); part(b, CYL(0.3, 0.3, 0.05, 16), iron, 0.75, 2.52, 0.1); part(b, CYL(0.065, 0.065, 1.25, 10), iron, 0.75, 3.12, 0.1); part(b, CYL(0.12, 0.05, 0.08, 10), iron, 0.75, 3.76, 0.1);   // the stove and its pipe
+    for (const [x, ry] of [[1.02, Math.PI / 2], [0.75, 0]]) part(b, BOX(0.2, 0.16, 0.03), glow, x, 2.05, ry ? 0.1 : 0.37, 0, ry, 0); for (const s of [-1, 1]) part(b, BOX(0.05, 0.12, 0.05), iron, 0.75 + s * 0.2, 1.8, 0.1);
+    part(b, CYL(0.13, 0.15, 0.2, 14), M.silver, 0.75, 2.64, 0.1); part(b, CYL(0.02, 0.03, 0.14, 8), M.silver, 0.92, 2.68, 0.1, 0, 0, -0.8);   // the kettle
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 5 - i % 2; j++) box2(0.62, 0.13, 0.5, j % 4 === 3 ? fur : quilt, -0.8 + i * 0.02, 1.86 + j * 0.135, 0.0 + i * 0.6, (i + j) % 3 * 0.06);   // padded jackets in piles
+    for (let i = 0; i < 6; i++) { const x = 0.35 + (i % 3) * 0.3, z = 1.25 + Math.floor(i / 3) * 0.4; for (const s of [-1, 1]) { part(b, CYL(0.06, 0.07, 0.36, 10), felt, x + s * 0.065, 1.98, z); part(b, BOX(0.11, 0.09, 0.24), felt, x + s * 0.065, 1.83, z + 0.07); } }   // felt boots
+    for (let i = 0; i < 12; i++) part(b, CYL(0.07, 0.075, 1.0, 8), M.wood, -0.75 + (i % 6) * 0.29, 1.86 + Math.floor(i / 6) * 0.15, 2.9, Math.PI / 2);   // firewood
+    for (const x of [-0.2, 0.2]) { part(b, CYL(0.17, 0.17, 0.5, 16), M.green, x, 1.98, 2.0); part(b, CYL(0.12, 0.16, 0.08, 16), M.steel, x, 2.26, 2.0); }   // tea in big flasks
+  } else if (food) {
     for (let i = 0; i < 4; i++) for (const s of [-1, 1]) for (let j = 0; j < 2; j++) box(0.62, 0.34, 0.5, j ? 'ration' : 'card', s * 0.8, 1.88 + j * 0.35, -0.1 + i * 0.56, (i + j) % 3 * 0.05);
     for (let i = 0; i < 7; i++) { const g = new THREE.SphereGeometry(1, 14, 10); g.scale(0.3, 0.17, 0.42); part(b, g, M.tarp, (i % 3 - 1) * 0.62, 1.86 + Math.floor(i / 3) * 0.24, 2.6 + (i % 2) * 0.35, 0, i * 0.4, 0); }   // flour and groats
     for (let i = 0; i < 3; i++) box(0.62, 0.16, 1.2, 'bread', 0, 1.8 + i * 0.18, 0.4);
@@ -45,12 +54,12 @@ if (typeof ENG !== 'undefined' && ENG.zil) ENG.zilf = ENG.zila = ENG.zil;
 const supBox = document.createElement('div');
 supBox.style.cssText = strikeBox.style.cssText; $('hud').appendChild(supBox);
 const supWait = k => Math.max(0, Math.ceil(SUP.cd[k] - (GAME.t || 0)));
-const supKinds = () => ['zilf', 'zila', ...SUP_LIFT[PL.side === 'muj' ? 'muj' : 'sov']];
-const supCdOf = k => k === 'zilf' || k === 'zila' ? k : 'lift';
+const supKinds = () => ['zilf', 'zila', ...(coldAir() < COLD_ON ? ['zilw'] : []), ...SUP_LIFT[PL.side === 'muj' ? 'muj' : 'sov']];
+const supCdOf = k => k === 'zilf' || k === 'zila' || k === 'zilw' ? k : 'lift';
 function supShow(on) { SUP.open = on; SUP.t = 9; supBox.style.display = on ? 'block' : 'none'; if (on) { strikeShow(false); supDraw(); } }
 function supDraw() {
   const heli = tr(PL.side === 'muj' ? 'supUh' : 'supMi');
-  supBox.innerHTML = `<b style="color:#f2c94c">${tr('supTitle')}</b>` + supKinds().map((k, i) => { const w = supWait(supCdOf(k)); return `<br><b style="color:#f2c94c">${i + 1}</b> — ${i < 2 ? tr('sup_' + k) : heli + ': ' + tr('veh_' + k)}${w ? ` <span style="color:#e8836f">${w} ${tr('u_s')}</span>` : ''}`; }).join('') + `<br><small>${tr('supHint')}</small>`;
+  supBox.innerHTML = `<b style="color:#f2c94c">${tr('supTitle')}</b>` + supKinds().map((k, i) => { const w = supWait(supCdOf(k)); return `<br><b style="color:#f2c94c">${i + 1}</b> — ${supCdOf(k) !== 'lift' ? tr('sup_' + k) : heli + ': ' + tr('veh_' + k)}${w ? ` <span style="color:#e8836f">${w} ${tr('u_s')}</span>` : ''}`; }).join('') + `<br><small>${tr('supHint')}</small>`;
 }
 const _supKey = playerKey;
 playerKey = function (code) {
@@ -60,7 +69,7 @@ playerKey = function (code) {
     if (PL.evacMap === 'sup' && code === 'KeyY') { PL.evacMap = null; SND.click(); return; }
     if (!PL.evacMap) {
       if (SUP.open) {
-        const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code), k = supKinds()[i];
+        const i = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'].indexOf(code), k = supKinds()[i];
         if (k) {
           SND.click(); SUP.t = 9; const w = supWait(supCdOf(k)); if (w) { HUD.msg(tr('supCd').replace('%', w)); return; }
           supShow(false); SUP.pick = k; const s = 640 / (WORLD.play * 2.1);
@@ -117,7 +126,8 @@ function supTrucks(dt) {
         const q = freeSpot(c.x + (u.pos.x - c.x) * 40 / d, c.z + (u.pos.z - c.z) * 40 / d, 15); R.bestT = R.t;
         if (!evacWet(q.x, q.z)) { u.pos.set(q.x, q.y, q.z); u.speed = 0; A.stuckT = 0; A.revT = 0; R.best = 40; R.re = 0; }
       }
-      if (d < (R.c ? 10 : 13)) { A.halt = true; R.stage = 'wait'; R.t = 0; HUD.radio(tr('supHere_' + u.type)); }
+      if (d < (R.c ? 10 : 13) || d < 32 && R.t - R.bestT > 10) {   // there, or close by with something in the way
+        A.halt = true; R.stage = 'wait'; R.t = 0; HUD.radio(tr('supHere_' + u.type)); }
       else if (R.t > 240) { HUD.radio(tr('evacLeft')); supLeave(R); }
     } else if (R.stage === 'wait') { if (R.t > SUP_WAIT || (u.stock ?? SUP_STOCK) <= 0) { HUD.radio(tr('supBye')); supLeave(R); } }
     else { const d = B ? Math.hypot(B.pos.x - u.pos.x, B.pos.z - u.pos.z) : 1e9; if (d > 350 || R.t > 60 && d > 120 || R.t > 180) { u.gone = true; SUP.list.splice(i, 1); } }
@@ -126,7 +136,7 @@ function supTrucks(dt) {
   if ((SUP.healT -= dt) > 0) return; SUP.healT = 1;
   for (const v of UNITS) if (v.S && v.S.sup && v.alive && Math.abs(v.speed) < 1.5) for (const m of UNITS) {
     if (m.kind !== 'man' || !m.alive || m.isPlayer || m.mirror || m.remote || m.inVeh || m.side !== v.side || m.pos.distanceToSquared(v.pos) > 625) continue;
-    if (v.S.sup === 'food') m.hp = Math.min(m.maxHp || 100, m.hp + 5); else if (m.role === 'storm' && m.ai) m.ai.nade = Math.max(m.ai.nade || 0, 2);
+    if (v.S.sup === 'food') m.hp = Math.min(m.maxHp || 100, m.hp + 5); else if (v.S.sup === 'ammo' && m.role === 'storm' && m.ai) m.ai.nade = Math.max(m.ai.nade || 0, 2);
   }
 }
 function supNear(moving = false) {
@@ -144,6 +154,7 @@ function supFill() {   // everything you carry, back to a full load; false if th
 function supTake() {
   const u = supNear(); if (!u) { if (!supNear(true)) return false; HUD.msg(tr('supRoll')); return true; }
   if ((u.stock ?? SUP_STOCK) <= 0) { HUD.msg(tr('supEmpty')); return true; }
+  if (u.S.sup === 'warm') { coldTake(u); return true; }
   if (u.S.sup === 'food') { if (PL.food >= RATION_MAX) { HUD.msg(tr('foodFull')); return true; } PL.food++; supUse(u); HUD.msg(tr('foodGot').replace('%', PL.food)); }
   else if (PL.reloadT > 0) return true;
   else if (supFill()) { supUse(u); HUD.msg(tr('ammoGot')); } else HUD.msg(tr('ammoFull'));
@@ -159,7 +170,7 @@ function supRearm() {
 function supPrompt(p) {   // the line at the bottom of the screen
   if (PL.ride || PL.armor || !PL.body || !PL.body.alive) return p; if (!PL.veh && PL.w === 'shovel' && PIT.list.length && digRoomOf(PL.body.pos)) return tr('digRoomHint'); const u = supNear(); if (!u) return p;
   if (PL.veh) return u.S.sup === 'ammo' && (PL.veh.S.fiber || PL.veh.S.sam) ? 'F — ' + tr('supVeh') + ' · ' + p : p;
-  const n = Math.ceil(u.stock ?? SUP_STOCK); return tr('veh_' + u.type) + ': F — ' + tr(u.S.sup === 'food' ? 'supFood' : 'supAmmo') + ' (' + n + ') · E — ' + tr('drive');
+  const n = Math.ceil(u.stock ?? SUP_STOCK); return tr('veh_' + u.type) + ': F — ' + tr(u.S.sup === 'food' ? 'supFood' : u.S.sup === 'warm' ? 'supWarm' : 'supAmmo') + ' (' + n + ') · E — ' + tr('drive');
 }
 
 // ---- the ration ----
@@ -316,15 +327,15 @@ const _supUnits = updateUnits;
 updateUnits = function (dt) { _supUnits(dt); if (SUP.list.length || SUP.slings.length || SUP.ropes.length || MP.on) supSlings(dt); if (GAME.state !== 'menu') supTrucks(dt); };
 function supClear() { supShow(false); SUP.list.length = SUP.slings.length = 0; for (const k in SUP.cd) SUP.cd[k] = 0; for (const g of SUP.ropes) g.visible = false; }
 
-Object.assign(NUKE_STR.ru, { digRoomHint: 'Смотри на стену и держи ЛКМ — прокопать ещё одну комнату', digRoom: 'Копаешь комнату…', digRoomOk: 'Комната готова — блиндаж стал больше', digMany: 'Больше комнат здесь не выкопать', digMeets: 'Там уже выкопано — выбери другую стену', hunger: 'Сытость', hunLow: 'Ты голоден: бегаешь медленнее. Съешь сухпай — 9', hunZero: 'Ты совсем без сил от голода: здоровье уходит. Сухпай — 9, провизия — Y', supTitle: 'СНАБЖЕНИЕ', sup_zilf: 'грузовик с провизией', sup_zila: 'грузовик с патронами', supMi: 'Ми-8 привезёт', supUh: 'UH-1 привезёт', supHint: '1–5 — вызвать, место на карте · Y — закрыть', supCd: 'Будет готово через % с',
+Object.assign(NUKE_STR.ru, { digRoomHint: 'Смотри на стену и держи ЛКМ — прокопать ещё одну комнату', digRoom: 'Копаешь комнату…', digRoomOk: 'Комната готова — блиндаж стал больше', digMany: 'Больше комнат здесь не выкопать', digMeets: 'Там уже выкопано — выбери другую стену', hunger: 'Сытость', hunLow: 'Ты голоден: бегаешь медленнее. Съешь сухпай — 9', hunZero: 'Ты совсем без сил от голода: здоровье уходит. Сухпай — 9, провизия — Y', supTitle: 'СНАБЖЕНИЕ', sup_zilf: 'грузовик с провизией', sup_zila: 'грузовик с патронами', supMi: 'Ми-8 привезёт', supUh: 'UH-1 привезёт', supHint: 'Цифра — вызвать, место на карте · Y — закрыть', supCd: 'Будет готово через % с',
   emap_sup: 'СНАБЖЕНИЕ: мышь — куда · ЛКМ — туда · ПКМ — ко мне · Y — отмена', veh_zilf: 'ЗИЛ-131 с провизией', veh_zila: 'ЗИЛ-131 с патронами', supGo_zilf: 'Грузовик с провизией выехал', supGo_zila: 'Грузовик с патронами выехал — береги его от огня', supHere_zilf: 'Провизия на месте. Подойди и жми F — сухпай', supHere_zila: 'Патроны на месте. Подойди и жми F',
   supBye: 'Грузовик уезжает', supLost: 'Грузовик снабжения уничтожен', supLostL: 'Груз на подвеске потерян', supLift: 'Вертолёт взял груз на подвеску: %. Садит у дыма', supDown: 'Груз на земле: %. Подойди и жми E', supEmpty: 'Кузов пуст', supFood: 'взять сухпай', supAmmo: 'пополнить боезапас', supVeh: 'загрузить ракеты', drive: 'за руль', supRoll: 'Грузовик ещё едет — дождись остановки', supStop: 'Остановись у грузовика',
   foodFull: 'Больше трёх сухпайков не унести', foodGot: 'Взял сухпай: % из 3. Съесть — 9', foodNone: 'Сухпайков нет — вызови грузовик с провизией (Y)', foodEat: 'Ешь сухпай…', foodDone: 'Подкрепился: здоровье растёт, две минуты бегаешь быстрее', ammoGot: 'Боезапас полон: патроны, гранаты, бинты', ammoGotV: 'Ракеты загружены', ammoFull: 'Всё и так полное', ration: 'сухпай', supKey: 'снабжение' });
-Object.assign(NUKE_STR.uk, { digRoomHint: 'Дивись на стіну й тримай ЛКМ — прокопати ще одну кімнату', digRoom: 'Копаєш кімнату…', digRoomOk: 'Кімната готова — бліндаж став більшим', digMany: 'Більше кімнат тут не викопати', digMeets: 'Там уже викопано — обери іншу стіну', hunger: 'Ситість', hunLow: 'Ти голодний: бігаєш повільніше. З’їж сухпай — 9', hunZero: 'Ти зовсім без сил від голоду: здоров’я тане. Сухпай — 9, провізія — Y', supTitle: 'ПОСТАЧАННЯ', sup_zilf: 'вантажівка з провізією', sup_zila: 'вантажівка з набоями', supMi: 'Мі-8 привезе', supUh: 'UH-1 привезе', supHint: '1–5 — викликати, місце на мапі · Y — закрити', supCd: 'Буде готово через % с',
+Object.assign(NUKE_STR.uk, { digRoomHint: 'Дивись на стіну й тримай ЛКМ — прокопати ще одну кімнату', digRoom: 'Копаєш кімнату…', digRoomOk: 'Кімната готова — бліндаж став більшим', digMany: 'Більше кімнат тут не викопати', digMeets: 'Там уже викопано — обери іншу стіну', hunger: 'Ситість', hunLow: 'Ти голодний: бігаєш повільніше. З’їж сухпай — 9', hunZero: 'Ти зовсім без сил від голоду: здоров’я тане. Сухпай — 9, провізія — Y', supTitle: 'ПОСТАЧАННЯ', sup_zilf: 'вантажівка з провізією', sup_zila: 'вантажівка з набоями', supMi: 'Мі-8 привезе', supUh: 'UH-1 привезе', supHint: 'Цифра — викликати, місце на мапі · Y — закрити', supCd: 'Буде готово через % с',
   emap_sup: 'ПОСТАЧАННЯ: миша — куди · ЛКМ — туди · ПКМ — до мене · Y — скасувати', veh_zilf: 'ЗІЛ-131 з провізією', veh_zila: 'ЗІЛ-131 з набоями', supGo_zilf: 'Вантажівка з провізією виїхала', supGo_zila: 'Вантажівка з набоями виїхала — бережи її від вогню', supHere_zilf: 'Провізія на місці. Підійди й тисни F — сухпай', supHere_zila: 'Набої на місці. Підійди й тисни F',
   supBye: 'Вантажівка їде', supLost: 'Вантажівку постачання знищено', supLostL: 'Вантаж на підвісі втрачено', supLift: 'Вертоліт узяв вантаж на підвіс: %. Ставить біля диму', supDown: 'Вантаж на землі: %. Підійди й тисни E', supEmpty: 'Кузов порожній', supFood: 'взяти сухпай', supAmmo: 'поповнити боєзапас', supVeh: 'завантажити ракети', drive: 'за кермо', supRoll: 'Вантажівка ще їде — дочекайся зупинки', supStop: 'Зупинись біля вантажівки',
   foodFull: 'Більше трьох сухпайків не понести', foodGot: 'Взяв сухпай: % із 3. З’їсти — 9', foodNone: 'Сухпайків немає — виклич вантажівку з провізією (Y)', foodEat: 'Їси сухпай…', foodDone: 'Підкріпився: здоров’я зростає, дві хвилини бігаєш швидше', ammoGot: 'Боєзапас повний: набої, гранати, бинти', ammoGotV: 'Ракети завантажено', ammoFull: 'Усе й так повне', ration: 'сухпай', supKey: 'постачання' });
-Object.assign(NUKE_STR.en, { digRoomHint: 'Face a wall and hold LMB — dig one more room', digRoom: 'Digging a room…', digRoomOk: 'The room is ready — the dugout is bigger', digMany: 'No more rooms can be dug here', digMeets: 'It is dug already — choose another wall', hunger: 'Food', hunLow: 'You are hungry: you run slower. Eat a ration — 9', hunZero: 'You are starving: health is draining. Ration — 9, provisions — Y', supTitle: 'SUPPLIES', sup_zilf: 'truck with provisions', sup_zila: 'truck with ammunition', supMi: 'Mi-8 brings', supUh: 'UH-1 brings', supHint: '1–5 — call, then the place on the map · Y — close', supCd: 'Ready in % s',
+Object.assign(NUKE_STR.en, { digRoomHint: 'Face a wall and hold LMB — dig one more room', digRoom: 'Digging a room…', digRoomOk: 'The room is ready — the dugout is bigger', digMany: 'No more rooms can be dug here', digMeets: 'It is dug already — choose another wall', hunger: 'Food', hunLow: 'You are hungry: you run slower. Eat a ration — 9', hunZero: 'You are starving: health is draining. Ration — 9, provisions — Y', supTitle: 'SUPPLIES', sup_zilf: 'truck with provisions', sup_zila: 'truck with ammunition', supMi: 'Mi-8 brings', supUh: 'UH-1 brings', supHint: 'Number — call, then the place on the map · Y — close', supCd: 'Ready in % s',
   emap_sup: 'SUPPLIES: mouse — where to · LMB — there · RMB — to me · Y — cancel', veh_zilf: 'ZIL-131 with provisions', veh_zila: 'ZIL-131 with ammunition', supGo_zilf: 'The provisions truck is on its way', supGo_zila: 'The ammunition truck is on its way — keep it out of the fire', supHere_zilf: 'Provisions are here. Walk up and press F for a ration', supHere_zila: 'Ammunition is here. Walk up and press F',
   supBye: 'The truck is leaving', supLost: 'The supply truck is destroyed', supLostL: 'The slung load is lost', supLift: 'The helicopter has the load on its sling: %. It sets it down by the smoke', supDown: 'The load is down: %. Walk up and press E', supEmpty: 'The truck is empty', supFood: 'take a ration', supAmmo: 'refill ammunition', supVeh: 'load missiles', drive: 'drive', supRoll: 'The truck is still moving — wait for it to stop', supStop: 'Stop by the truck',
   foodFull: 'You cannot carry more than three rations', foodGot: 'Ration taken: % of 3. Eat with 9', foodNone: 'No rations left — call the provisions truck (Y)', foodEat: 'Eating a ration…', foodDone: 'Fed: health is coming back, you run faster for two minutes', ammoGot: 'Fully loaded: ammunition, grenades, bandages', ammoGotV: 'Missiles loaded', ammoFull: 'Everything is full already', ration: 'ration', supKey: 'supplies' });

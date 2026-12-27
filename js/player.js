@@ -623,7 +623,7 @@ function updateOnFoot(dt, seat = null) {
 
 // ======================= VEHICLES =======================
 const _aim = V3();
-function vehAimPoint() { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, 1500, PL.veh); return _aim.copy(camera.position).addScaledVector(d, r ? r.t : 1500); }
+function vehAimPoint() { const d = V3(0, 0, -1).applyEuler(camera.rotation), rd = PL.veh && PL.veh.S.radar, far = rd ? CAL.zur.range : 1500, r = castRay(camera.position, d, far, PL.veh), T = !r && rd ? radarAir(PL.veh) : null; return _aim.copy(camera.position).addScaledVector(d, r ? r.t : T ? T.pos.distanceTo(camera.position) : far); }
 function updateInVeh(dt) {
   const u = PL.veh;
   if (!u.alive) {   // the vehicle burns: the player gets out if still alive
@@ -643,7 +643,7 @@ function updateInVeh(dt) {
   }
   if (PL.artyMap) { PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0; }
   if (fb) { PL.fbYaw -= MOUSE.dx * SENS.v * 0.6; PL.fbPitch = clamp(PL.fbPitch - MOUSE.dy * SENS.v * 0.6, -1.3, 0.6); if (MOUSE.l && fb.t > 0.6) fb.t = 1e3; }
-  else { PL.camYaw -= MOUSE.dx * SENS.v; PL.camPitch = clamp(PL.camPitch - MOUSE.dy * SENS.v, plane ? -1.45 : -1.2, plane ? 1.45 : 0.8); }
+  else { PL.camYaw -= MOUSE.dx * SENS.v; PL.camPitch = clamp(PL.camPitch - MOUSE.dy * SENS.v, plane ? -1.45 : -1.2, plane ? 1.45 : u.S.radar ? (MOUSE.r || PL.cam === 'fp' ? 1.4 : 1.1) : 0.8); }
   PL.vis = 1; $('scope').style.display = 'none'; $('rdot').style.display = 'none';
   PL.flareCd -= dt; PL.aamCd = (PL.aamCd || 0) - dt; PL.agmCd = (PL.agmCd || 0) - dt;
   if (u.cls === 'heli') flyHeli(u, dt);
@@ -898,6 +898,7 @@ function vehMarks() {
     for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > 1600) continue; const a = to.divideScalar(L).dot(fw); if (a > best) { best = a; T = t; } }
     if (T) { const d = T.pos.distanceTo(u.pos), tt = d / (CAL[u.S.gun].sp + u.speed); lp = V3().copy(T.pos).addScaledVector(T.vel, tt).addScaledVector(u.vel, -tt * 0.3); }
   }
+  if (u.S.radar) { const T = radarAir(u); if (T) lp = unitCenter(T, V3()); }
   put('lead', lp);
   // the bomb sight: fall time from this height, the bomb keeps the aircraft's speed
   let bp = null, bl = '';

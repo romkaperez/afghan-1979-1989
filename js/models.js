@@ -542,6 +542,7 @@ function buildSoldier(side, weapon, look = {}) {
     arms.push({ sh, el });
   }
   const gun = gunModel(torso, gunKind(side, weapon)); gun.userData.gun = true; gun.userData.rpg = weapon === 'rpg' || weapon === 'stinger';
+  if (typeof manCoat === 'function') manCoat({ look, torso, arms, cloth });   // winter clothes (cold.js), seen from afar too
   const far = farParts(body); if (typeof manMore === 'function') manMore({ side, weapon, look: { ...look, hat }, torso, head, legs, arms, gun, cloth, pants, gear, lea, met }); if (typeof manBake === 'function') manBake(body); bake(body); lodAdd(body, far, 28);
   return { root, body, hip, torso, head, legs, arms, gun, ph: Math.random() * 6 };
 }

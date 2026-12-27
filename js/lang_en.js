@@ -77,6 +77,7 @@ const EN = {
   "Долина Ширин-Дара": "Shirin-Dara Valley", "Зимний перевал Кафир-Кала": "Kafir-Kala Winter Pass", "Оазис Чахар-Бург": "Chahar-Burg Oasis", "Леса Даре-Нур": "Dara-i-Nur Forests", "Рубеж Сурх-Тепа": "Surkh-Tepa Line",
   // camouflage
   "«Афганка» (хаки)": "«Afghanka» (khaki)", "«Бутан»": "«Butan»", "КЗС «листва»": "KZS «foliage»", "Пустынный": "Desert", "«Горка» (горный)": "«Gorka» (mountain)", "Маскхалат «Трава» (гилли)": "«Grass» suit (ghillie)",
+  "Зимний бушлат": "Winter padded jacket", "Овчинный полушубок": "Sheepskin coat", "Ватный чапан": "Quilted chapan", "Пустин (овчинный тулуп)": "Pustin (long sheepskin)",
   "Зимний маскхалат": "Winter camo suit", "Светлый перахан": "Light perahan", "Бурая одежда": "Brown clothes", "Тёмная одежда": "Dark clothes", "Накидка-пату": "Patu cloak", "Американский «вудленд»": "American «woodland»",
   // characters
   "Мотострелок": "Motor rifleman", "Надёжный боец: автомат и РПГ-7.": "A reliable soldier: assault rifle and RPG-7.", "Десантник ВДВ": "VDV paratrooper", "Быстрее и крепче, шлем, чёрные очки и баф, пять гранат.": "Faster and tougher, helmet, black goggles and a neck gaiter, five grenades.",

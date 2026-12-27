@@ -176,10 +176,12 @@ function driveVeh(u, thr, steer, dt) {
 function aimTurret(u, p, dt) {
   const m = u.m; if (!m.turret) return false;
   const base = V3(); m.turret.getWorldPosition(base);
-  const yawW = Math.atan2(-(p.x - base.x), -(p.z - base.z)), local = wrapA(yawW - u.yaw);
+  // a radar-laid gun is stabilised: it allows for the tilt of the hull both ways, or on a slope it would miss an aircraft by a tenth of the range
+  const lv = u.S.radar && m.gun ? m.gun.getWorldPosition(V3()).sub(p).negate().applyQuaternion(u.root.quaternion.clone().invert()) : null;
+  const yawW = Math.atan2(-(p.x - base.x), -(p.z - base.z)), local = lv ? Math.atan2(-lv.x, -lv.z) : wrapA(yawW - u.yaw);
   const dy = wrapA(local - u.tYaw), tr = (u.S.tr || 1) * dt;
   u.tYaw += clamp(dy, -tr, tr);
-  const pitch = Math.atan2(p.y - base.y, Math.hypot(p.x - base.x, p.z - base.z)) - u.pitch * Math.cos(u.tYaw);
+  const pitch = lv ? Math.atan2(lv.y, Math.hypot(lv.x, lv.z)) : Math.atan2(p.y - base.y, Math.hypot(p.x - base.x, p.z - base.z)) - u.pitch * Math.cos(u.tYaw);
   u.gPitch += clamp(clamp(pitch, -0.12, u.S.aa ? 1.57 : u.cls === 'static' ? 1.3 : 0.35) - u.gPitch, -tr * 0.6, tr * 0.6);
   m.turret.rotation.y = u.tYaw; if (m.gun) m.gun.rotation.x = u.gPitch;
   return Math.abs(dy) < 0.04;

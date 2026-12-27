@@ -9,6 +9,7 @@ const AD_R = 3600, AD_BACK = 160;
 CAL.zur = Object.assign({}, CAL.zu, { range: 3600 });
 VSPEC.shilka = { cls: 'ifv', arm: 1, hp: 520, build: buildShilka, gun: 'zu', cal: 'zur', radar: true, aa: true, maxV: 14, acc: 3.6, turn: 0.75, tr: 5 };
 VSPEC.m163 = { cls: 'ifv', arm: 1, hp: 480, build: buildM163, gun: 'zu', cal: 'zur', radar: true, aa: true, maxV: 17, acc: 4, turn: 0.8, tr: 5 };
+VEH_CHOICE.sov.splice(VEH_CHOICE.sov.indexOf('strela10') + 1, 0, 'shilka');   // the player can take a Shilka of his own
 
 // ZSU-23-4: a low hull, a wide flat turret with four 23 mm barrels and the radar dish at the back
 function buildShilka() {
@@ -56,6 +57,15 @@ function radarProj(u) {
   }
   return best;
 }
+// the player's own radar: the enemy aircraft nearest the crosshair in range, not behind a hill. It gives the marks their
+// target and the gun its range; the aiming stays with the gunner
+function radarAir(u) {
+  const now = performance.now(); if (PL.adT && now - PL.adT < 120 && (!PL.adU || PL.adU.alive)) return PL.adU;
+  PL.adT = now; PL.adU = null;
+  const f = V3(0, 0, -1).applyEuler(camera.rotation), e = unitEye(u, V3()); let bs = 0.97;
+  for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const q = unitCenter(t, V3()), d = q.distanceTo(u.pos); if (d > CAL.zur.range) continue; const a = V3().copy(q).sub(camera.position).normalize().dot(f); if (a > bs && losClear(e, q)) { bs = a; PL.adU = t; } }
+  return PL.adU;
+}
 // never through one of our own aircraft: the line of fire has to pass it at a safe distance
 function radarSafe(u) {
   const o = muzzleWorld(u, V3()), d = muzzleDir(u, V3()), q = V3();
@@ -100,7 +110,7 @@ onProjDown = p => {
 
 // ======================= TEXT =======================
 const AD_STR = {
-  ru: { veh_shilka: 'ЗСУ-23-4 «Шилка»', veh_m163: 'ЗСУ M163 «Вулкан»', adSaved: 'ПВО аэродрома: ракету за тобой сбили, заходи на посадку!' },
-  uk: { veh_shilka: 'ЗСУ-23-4 «Шилка»', veh_m163: 'ЗСУ M163 «Вулкан»', adSaved: 'ППО аеродрому: ракету за тобою збили, заходь на посадку!' },
-  en: { veh_shilka: 'ZSU-23-4 «Shilka»', veh_m163: 'M163 «Vulcan»', adSaved: 'Airfield defence: the missile on your tail is down, come in to land!' },
+  ru: { cAA: 'Мышь — башня · ЛКМ четыре пушки (до 3,6 км) · радар обводит самолёт кружком — целься прямо в него · ПКМ прицел · V камера', veh_shilka: 'ЗСУ-23-4 «Шилка»', veh_m163: 'ЗСУ M163 «Вулкан»', adSaved: 'ПВО аэродрома: ракету за тобой сбили, заходи на посадку!' },
+  uk: { cAA: 'Миша — башта · ЛКМ чотири гармати (до 3,6 км) · радар обводить літак кружком — цілься просто в нього · ПКМ приціл · V камера', veh_shilka: 'ЗСУ-23-4 «Шилка»', veh_m163: 'ЗСУ M163 «Вулкан»', adSaved: 'ППО аеродрому: ракету за тобою збили, заходь на посадку!' },
+  en: { cAA: 'Mouse — turret · LMB four cannons (up to 3.6 km) · the radar circles an aircraft: aim straight at it · RMB sight · V camera', veh_shilka: 'ZSU-23-4 «Shilka»', veh_m163: 'M163 «Vulcan»', adSaved: 'Airfield defence: the missile on your tail is down, come in to land!' },
 };

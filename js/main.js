@@ -128,7 +128,7 @@ const HUD = {
         if (fl && canLift(fl)) p = tr('veh_' + fl.type) + ': ' + ((fl.S.seats || 0) > 0 ? 'F — ' + tr('rideIn') + (fl.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : 'F / T — ' + tr('rideTop'));
         else if (n) p =n.kind === 'veh' ? 'E — ' + tr('enter') + tr('veh_' + n.u.type) + (n.u.kit ? ' · F — ' + tr('kitFold') : '') + (canLift(n.u) ? (canRideIn(n.u) ? ' · F — ' + tr('rideIn') : '') + (n.u.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : '') : n.kind === 'trap' ? 'E ' + tr('hold') + ' — ' + tr('clear') : 'E ' + tr('hold') + ' — ' + (n.label || ''); }
       else if (V && liftOn(V)) p = tr('liftFly');
-      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? (V.onGear ? 'cRoll' : 'cPlane') : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : V.S.hunt ? 'cHunt' : 'cTank') + (V.S.fiber && !V.S.hunt ? ' · G ' + tr('fiberKey') : '') + (isAir(V) && !V.onGear ? ' · J ' + tr('ejKey') : '') + (V.cls === 'plane' && !V.onGear ? ' · L ' + tr('gearKey') + ' · Z ' + tr('brk') : '') + tr('callKeys') + (isAir(V) ? '' : ' · I ' + tr('heliKey')) + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
+      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? (V.onGear ? 'cRoll' : 'cPlane') : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : V.S.hunt ? 'cHunt' : V.S.radar ? 'cAA' : 'cTank') + (V.S.fiber && !V.S.hunt ? ' · G ' + tr('fiberKey') : '') + (isAir(V) && !V.onGear ? ' · J ' + tr('ejKey') : '') + (V.cls === 'plane' && !V.onGear ? ' · L ' + tr('gearKey') + ' · Z ' + tr('brk') : '') + tr('callKeys') + (isAir(V) ? '' : ' · I ' + tr('heliKey')) + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
       $('prompt').textContent = supPrompt(p);
       updateObjectives();
     }
@@ -310,7 +310,7 @@ function renderLoadout() {
   const kb = $('lCamo'); kb.innerHTML = '';
   for (const id of CAMO_CHOICE[side]) { const b = optBtn(kb, `<i class="sw"></i>${Lx(CAMO[id].name)}`, id === L.camo, () => { L.camo = id; renderLoadout(); }); b.querySelector('.sw').style.backgroundImage = `url(${camoCanvas(id).toDataURL()})`; }
   const m = camoMatch(L.camo, biome);
-  $('lCamoInfo').innerHTML = `${tr('camoFit')} «${Lx(MAPS[d.map].name)}»: <b class="${m > 0.75 ? 'good' : m > 0.5 ? 'mid' : 'bad'}">${tr(m > 0.75 ? 'fitGood' : m > 0.5 ? 'fitMid' : 'fitBad')}</b>`;
+  $('lCamoInfo').innerHTML = `${tr('camoFit')} «${Lx(MAPS[d.map].name)}»: <b class="${m > 0.75 ? 'good' : m > 0.5 ? 'mid' : 'bad'}">${tr(m > 0.75 ? 'fitGood' : m > 0.5 ? 'fitMid' : 'fitBad')}</b>` + coldInfo(L.camo, d);
   const pb = $('lPri'); pb.innerHTML = '';
   for (const id of PRI_CHOICE[side]) optBtn(pb, enText(WSPEC[id].name), id === L.pri, () => { L.pri = id; renderLoadout(); });
   const sb = $('lSec'); sb.innerHTML = '';
