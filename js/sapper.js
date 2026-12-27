@@ -5,7 +5,7 @@
 // behind the line. Then they man it: riflemen stand in the trenches, one serves the gun, two rest in the dugout until the
 // shooting starts. Points nobody is near are found already dug in. The host does all this; the guests get the
 // finished pieces like anything else dug (dig.js) and see the men and the guns as units.
-const SAP = { works: [], n: 0, max: 200, t: 0, q: [], qt: 0, asked: null };
+const SAP = { works: [], n: 0, max: 330, t: 0, q: [], qt: 0, asked: null };
 const SAP_NEED = { 6: 16, 5: 18, 1: 40 };   // seconds of one man's work
 
 // two more pieces for the shovel: 6 is a trench with sandbags along its edge, 5 a ring of sandbags round a machine gun
@@ -64,11 +64,13 @@ function sapPlan(p, side) {
     const at = (u, v) => [X + rx * u + fx * v, Z + rz * u + fz * v], it = [];
     const add = (type, kind, u, v, ya) => { const [x, z] = at(u, v), ok = sapSpotOk(kind, x, z, ya) && !it.some(o => Math.hypot(o.x - x, o.z - z) < (type === 6 ? 2.4 : 6)); if (ok) it.push({ type, x, z, yaw: ya, p: 0, men: 0 }); return ok; };
     // the line: two straight pieces, the ends bent back; the gun beside it; the dugout behind, its way in away from the enemy
+    const E = MAP.big ? 2.96 : 0; if (E) { add(6, 'trench', -4.44, 0, yaw); add(6, 'trench', 4.44, 0, yaw); }   // the big war digs longer lines
     add(6, 'trench', -1.48, 0, yaw); add(6, 'trench', 1.48, 0, yaw);
     if (it.length < 2) continue;
     const sg = Math.random() < 0.5 ? -1 : 1;
-    [[8.6, 0.6], [-8.6, 0.6], [8.6, -3], [-8.6, -3], [11, 3], [-11, 3], [0, 7]].some(([u, v]) => add(5, 'para', sg * u, v, yaw)); add(6, 'trench', -3.95, -1.02, yaw + Math.PI / 4); add(6, 'trench', 3.95, -1.02, yaw - Math.PI / 4);
+    [[8.6, 0.6], [-8.6, 0.6], [8.6, -3], [-8.6, -3], [11, 3], [-11, 3], [0, 7]].some(([u, v]) => add(5, 'para', sg * (u + Math.sign(u) * E), v, yaw)); add(6, 'trench', -3.95 - E, -1.02, yaw + Math.PI / 4); add(6, 'trench', 3.95 + E, -1.02, yaw - Math.PI / 4);
     const dy = Math.round(yaw / (Math.PI / 2)) * Math.PI / 2; [[-3, -10], [3, -10], [0, -13], [-9, -11], [9, -11], [-14, -7], [14, -7], [-5, -17], [5, -17], [18, -2], [-18, -2]].some(([u, v]) => add(1, 'dug', sg * u, v, dy));
+    if (E) [[8, -13], [-8, -13], [13, -9], [-13, -9], [0, -20], [9, -20], [-9, -20]].some(([u, v]) => add(7, 'dug', sg * u, v, dy));   // the garrison's camp
     if (t < 10 && !it.some(o => o.type === 1)) continue;   // a place with room for a dugout is worth looking for
     if (it.length < 4) continue;
     const w = { x: X, z: Z, yaw, pt: p, side, items: it, slots: [], gun: null, gunCd: 0, alarm: 0 }; SAP.works.push(w); SAP.n += it.length; return w;
@@ -81,16 +83,16 @@ function sapDone(w, it) {
   digBuild(it.type, it.x, 0, it.z, it.yaw);
   const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw), rx = -fz, rz = fx, slot = (k, u, v) => { const s = { k, x: it.x + rx * u + fx * v, z: it.z + rz * u + fz * v, yaw: it.yaw, u: null }; w.slots.push(s); return s; };
   if (it.type === 6) { slot('t', -0.75, 0.1); slot('t', 0.75, 0.1); }
+  else if (it.type === 7) return;
   else if (it.type === 5) { const s = slot('g', 0, -1); s.gx = it.x; s.gz = it.z; w.slots.unshift(w.slots.pop()); }
   else {
     for (const u of [-0.9, 0.9]) { const s = slot('r', u, 0.5); s.mx = it.x - fx * 5.4; s.mz = it.z - fz * 5.4; s.ix = it.x - fx * 1.7; s.iz = it.z - fz * 1.7; }
     digBuild(2, it.x + fx * 1.2, groundH(it.x, it.z) - PIT_DEPTH.dug + 0.01, it.z + fz * 1.2, 0);   // a lantern
   }
 }
-const sapFree = u => u.kind === 'man' && u.alive && u.ai && !u.ai.sap && u.ai.mode === 'hold' && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.post && u.weapon !== 'stinger';
+const sapFree = u => u.kind === 'man' && u.alive && u.ai && !u.ai.sap && u.ai.mode === 'hold' && (!u.squad || u.squad.role === 'hold' && !u.squad.goal) && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.post && u.weapon !== 'stinger';
 function sapGive(u, w, job) {
   const A = u.ai, now = GAME.t; A.sap = Object.assign({ w, st: 0, t0: now }, job); A.bt = rand(150, 260); A.home = u.pos.clone(); A.stand = true;
-  if (u.squad) u.squad.hold = Math.max(u.squad.hold, 160);
 }
 function sapDrop(u) {
   const J = u.ai && u.ai.sap; if (!J) return; u.ai.sap = null; u.ai.stand = false;
@@ -130,7 +132,7 @@ function sapUpdate(dt) {
       }
     }
     // plenty of idle men left and the first line is finished: a second one
-    if (W.length === 1 && !W[0].items.length && !p.contested && SAP.n < SAP.max && men.filter(u => !u.ai.sap).length > 4) sapPlan(p, side);
+    if (W.length < (MAP.big ? 3 : 2) && W.every(w => !w.items.length) && !p.contested && SAP.n < SAP.max && men.filter(u => !u.ai.sap).length > 4) sapPlan(p, side);
   }
   // the men on each item are counted again, so one who left or fell is replaced
   for (const w of SAP.works) { for (const it of w.items) it.men = 0; for (const s of w.slots) if (s.u && (!s.u.alive || !s.u.ai || !s.u.ai.sap || s.u.ai.sap.slot !== s)) { if (s.u.ai && s.u.ai.sap) sapDrop(s.u); s.u = null; } if (w.gun && w.gun.sapBy && !w.gun.sapBy.alive) { w.gun.sapBy = null; if (!w.gun.player) w.gun.crew = false; } }
@@ -173,7 +175,7 @@ updateMan = function (u, dt) {
   const near = camera.position.distanceToSquared(u.pos) < 200 * 200;
   if (T) w.alarm = GAME.t + 25;
   if (it) {
-    const back = it.type === 1 ? 4.9 : 1.5, a = it.type === 1 ? 0.55 : 0, fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw), hx = it.x - fx * back - fz * a * J.side, hz = it.z - fz * back + fx * a * J.side;
+    const back = it.type === 1 ? 4.9 : it.type === 7 ? 2.6 : 1.5, a = it.type === 1 ? 0.55 : 0, fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw), hx = it.x - fx * back - fz * a * J.side, hz = it.z - fz * back + fx * a * J.side;
     A.home.set(hx, 0, hz); const d = Math.hypot(hx - u.pos.x, hz - u.pos.z);
     _sapMan(u, dt);
     if (T || d > 1.7) { if (J.dig) { J.dig = false; if (u.m.sapSh) u.m.sapSh.visible = false; u.m.gun.visible = true; } }

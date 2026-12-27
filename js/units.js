@@ -31,9 +31,12 @@ function walkTo(u, tx, tz, speed, dt) {
   if (u.ai.side) { const s = u.ai.side; vx = vx * 0.3 - dz / d * s; vz = vz * 0.3 + dx / d * s; u.ai.sideT -= dt; if (u.ai.sideT <= 0) u.ai.side = 0; }
   const sl = 1 - normalAt(u.pos.x + vx, u.pos.z + vz, _v1).y; const k = (sl > 0.45 ? 0.5 : 1) * (swimDepthAt(u.pos.x, u.pos.z) > SWIM_DEPTH ? 0.45 : 1);   // swimming is slow
   u.pos.x += vx * speed * k * dt; u.pos.z += vz * speed * k * dt;
-  collideCircle(u.pos, 0.35); inWorld(u.pos); u.pos.y = heightAt(u.pos.x, u.pos.z);
+  COL_LOW = true; collideCircle(u.pos, 0.35); COL_LOW = false; inWorld(u.pos); u.pos.y = heightAt(u.pos.x, u.pos.z);
   const moved = Math.hypot(u.pos.x - ox, u.pos.z - oz);
   if (moved < speed * dt * 0.3) { u.ai.stuck = (u.ai.stuck || 0) + dt; if (u.ai.stuck > 0.6) { u.ai.side = Math.random() < 0.5 ? -1 : 1; u.ai.sideT = 1.2; u.ai.stuck = 0; } } else u.ai.stuck = 0;
+  // no nearer to the goal for a while (a wall, a yard, a pit): a longer way round, now to one side, now to the other; then let it be
+  const A = u.ai; if (A.wx !== tx || A.wz !== tz) { A.wx = tx; A.wz = tz; A.wd = d; A.wt = 0; A.wn = 0; }
+  if (d < A.wd - 1) { A.wd = d; A.wt = 0; } else if ((A.wt += dt) > 5) { A.wt = 0; A.wn++; A.side = A.wn % 2 ? 1 : -1; A.sideT = 2 + A.wn * 1.5; if (A.wn > 4) { A.wn = 0; A.wd = d + 40; if (A.mode === 'advance') { A.mode = 'hold'; A.home.copy(u.pos); A.side = 0; } } }
   u.spd = moved / dt; u.moveYaw = Math.atan2(-vx, -vz);
   return false;
 }
@@ -86,7 +89,7 @@ function updateMan(u, dt) {
     const yaw = Math.atan2(-(tc.x - eye.x), -(tc.z - eye.z)); u.yaw = angLerp(u.yaw, yaw, Math.min(1, dt * 6));
     u.pitch = Math.atan2(tc.y - eye.y, Math.hypot(tc.x - eye.x, tc.z - eye.z)); aim = true;
     // move up when far, crouch when close and under fire
-    if (A.mode === 'advance' && d > 60 && A.goal) { speed = 3.2; walkTo(u, A.goal.x, A.goal.z, speed, dt); aim = false; }
+    if (A.mode === 'advance' && A.goal && (d > 60 || brRush(u, d, dt))) { speed = u.role === 'storm' ? 4 : 3.2; if (walkTo(u, A.goal.x, A.goal.z, speed, dt)) { A.mode = 'hold'; A.home.copy(u.pos); } aim = false; }
     else if (A.mode === 'follow' && A.leader && A.leader.alive && u.pos.distanceTo(A.leader.pos) > 25) { speed = 4; walkTo(u, A.leader.pos.x + A.off.x, A.leader.pos.z + A.off.z, speed, dt); }
     else u.spd = 0;
     u.crouch = u.spd < 0.1 && (A.alert > 0 || d < 80) && !(A.mode === 'hold' && A.stand);

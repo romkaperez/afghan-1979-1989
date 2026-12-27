@@ -432,7 +432,7 @@ function startMission(def, side, L) {
   }
   updateFlags();
   GAME.side = side;
-  if (def.war) { warStart(M); cycleStart(MAP); }
+  if (def.war) { BR.M = null; warStart(M); cycleStart(MAP); }
   if (MAP.night) setDayTime('night');
   spawnPlayerBattle(L);
   if (def.war) terrainLod(PL.body ? PL.body.pos : camera.position, true);   // the ground round the player at full detail before the first frame

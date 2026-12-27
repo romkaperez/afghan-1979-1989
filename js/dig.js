@@ -184,7 +184,7 @@ function lampModel(kind) {
 
 // ---- what was dug: type 0 mound, 1 dugout, 4 trench; 2 lantern, 3 candle ----
 function digSolid(x0, x1, z0, z1, y0, y1) {
-  const b = solid(x0, x1, z0, z1, y0, y1, 'wall');
+  const b = solid(x0, x1, z0, z1, y0, y1, 'wall'); if (y1 - Math.max(groundH((x0 + x1) / 2, (z0 + z1) / 2), y0) < 0.85 && !(x1 - x0 > 2.5 && z1 - z0 > 2.5)) b.low = true;   // (not the roof of a dugout)
   for (let gx = Math.floor(b.x0 / BHS); gx <= Math.floor(b.x1 / BHS); gx++) for (let gz = Math.floor(b.z0 / BHS); gz <= Math.floor(b.z1 / BHS); gz++) { const k = gx * 10007 + gz; if (!BH.has(k)) BH.set(k, []); BH.get(k).push(b); }
   return b;
 }

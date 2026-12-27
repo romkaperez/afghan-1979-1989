@@ -205,7 +205,7 @@ function netRowOf(u) {
   const b = man ? 0 : u.m.gun ? u.m.gun.rotation.x : 0;
   return [u.pos.x, u.pos.y, u.pos.z, yaw, man ? pitch : u.pitch || 0, u.roll || 0, a, b, netFlags(u)];
 }
-const netMetaOf = u => ({ i: u.id, m: u.kind === 'man' ? 1 : 0, t: u.kind === 'man' ? u.weapon : u.type, s: u.side, o: u.owner || '', l: u.lid || 0, p: u.isPlayer || u.player || u.remote ? 1 : 0 });
+const netMetaOf = u => ({ i: u.id, m: u.kind === 'man' ? 1 : 0, t: u.kind === 'man' ? u.weapon : u.type, s: u.side, o: u.owner || '', l: u.lid || 0, p: u.isPlayer || u.player || u.remote ? 1 : 0, r: u.role });
 function netSnapshot() {
   const M = MISSION, f = new Float32Array(UNITS.length * 10); let n = 0;
   const pts = M.pts.map(p => [p.owner === 'sov' ? 1 : p.owner === 'muj' ? 2 : 0, r2(p.cap), p.contested ? 1 : 0]);
@@ -238,7 +238,7 @@ function netApply(s) {
     if (NET.map.has(m.i)) continue;
     if (m.o && m.o === NET.myId) { const own = UNITS.find(u => u.id === m.l && (u.isPlayer || u.own)); if (own) { own.hid = m.i; NET.map.set(m.i, own); } continue; }
     let u;
-    if (m.m) u = addMan(m.s, 0, 0, m.t, {});
+    if (m.m) u = addMan(m.s, 0, 0, m.t, {}, m.r ? brLook(m.s, m.t, m.r) : undefined);
     else { if (!VSPEC[m.t]) continue; u = addVeh(m.t, m.s, 0, 0, 0, { alt: 0 }); }
     u.mirror = true; u.hid = m.i; u.rplayer = !!m.p; NET.map.set(m.i, u);
   }

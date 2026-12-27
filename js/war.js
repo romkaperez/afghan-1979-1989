@@ -16,7 +16,7 @@ function warStart(M) {
   // garrisons on the points each side holds, the rest spread over its own half of the valley
   for (const s of ['sov', 'muj']) {
     let n = 0;
-    for (const p of M.pts.filter(p => p.owner === s)) for (let k = 0; k < 3; k++) { const q = warSpot(p.x, p.z, p.r * 0.8), sq = warSquad(s, q.x, q.z); sq.hold = rand(120, 400); sq.pt = p; n++; }
+    for (const p of M.pts.filter(p => p.owner === s)) for (let k = 0; k < 3; k++) { const q = warSpot(p.x, p.z, p.r * 0.8), sq = warSquad(s, q.x, q.z, SQ_N, 'hold'); sq.hold = rand(240, 700); sq.pt = p; n++; }
     const b = MAP.bases[s], eb = MAP.bases[other(s)];
     for (; n < WAR.size / SQ_N; n++) { const z = lerp(b.z, eb.z, rand(0.04, 0.42)), x = rand(-1, 1) * (WORLD.play - 1200), q = warSpot(x, z, 400); warSquad(s, q.x, q.z); }   // across the whole width
   }
@@ -36,8 +36,8 @@ function warSpot(x, z, r) {
   }
   return { x, z };
 }
-function warSquad(side, x, z, n = SQ_N) {
-  const q = { id: WAR.id++, side, x, z, rx: x, rz: z, n, w: Array.from({ length: n }, () => pick(INF_MIX[side])), goal: null, pt: null, hold: 0, fight: 0, real: false, men: [], lane: rand(-45, 45), loss: 0, sp: 0, yaw: rand(-3, 3), mv: 0, truck: false };
+function warSquad(side, x, z, n = SQ_N, role = brRole()) {
+  const q = { id: WAR.id++, side, x, z, rx: x, rz: z, n, role, w: brArms(side, role, n), goal: null, pt: null, hold: 0, fight: 0, real: false, men: [], lane: rand(-45, 45), loss: 0, sp: 0, yaw: rand(-3, 3), mv: 0, truck: false };
   WAR.sq.push(q); return q;
 }
 // the next point for a squad: points to take and own points under attack, the nearer the likelier; some stay as a garrison
@@ -84,8 +84,8 @@ function warReal(q) {
   for (let i = 0; i < q.n; i++) {
     const a = i / q.n * 6.28 + rand(-0.3, 0.3), r = 3 + Math.sqrt(i) * 4;
     const p = freeSpot(q.x + Math.cos(a) * r, q.z + Math.sin(a) * r, 4);
-    const u = addMan(q.side, p.x, p.z, q.w[i] || 'ak', { mode: 'hold', yaw: q.yaw });
-    u.squad = q; q.men.push(u);
+    const u = addMan(q.side, p.x, p.z, q.w[i] || 'ak', { mode: 'hold', yaw: q.yaw }, brLook(q.side, q.w[i] || 'ak', q.role));
+    u.squad = q; u.role = q.role; q.men.push(u);
   }
   if (q.goal) warOrderMen(q);
 }
@@ -99,12 +99,12 @@ function warFold(q) {
 }
 // soldiers who belong to no squad (out of a BMP, off a parachute) and are far from every player join one
 function warAbsorb() {
-  const loose = UNITS.filter(u => u.kind === 'man' && u.alive && !u.squad && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && (u.side === 'sov' || u.side === 'muj') && warObsGap(u.pos.x, u.pos.z) > 320);
+  const loose = UNITS.filter(u => u.kind === 'man' && u.alive && !u.squad && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && (u.side === 'sov' || u.side === 'muj') && (warObsGap(u.pos.x, u.pos.z) > 320 || WAR.real < WAR.cap));
   for (const u of loose) {
     if (u.squad) continue;
     const grp = loose.filter(v => !v.squad && v.side === u.side && Math.hypot(v.pos.x - u.pos.x, v.pos.z - u.pos.z) < 120).slice(0, 12);
     const q = warSquad(u.side, u.pos.x, u.pos.z, 0); q.real = true; q.men = grp; for (const v of grp) v.squad = q;
-    warFold(q); warOrder(q);
+    q.n = grp.length; q.w = grp.map(v => v.weapon); if (warObsGap(u.pos.x, u.pos.z) > 320) warFold(q); else WAR.real += q.n; warOrder(q, u.ai.pt && !brOwn(u.ai.pt, u.side) ? u.ai.pt : undefined);
   }
 }
 
@@ -297,12 +297,15 @@ function warUpdate(dt) {
     WAR.real += live.length;
     const gap = warObsGap(q.x, q.z);
     if (gap > 300 && !q.fight || gap > 1500) warFold(q);   // nobody near: back to a spot (a far fight goes on by the simple rules)
-    else if (q.goal && live.every(u => u.ai.mode === 'hold')) { q.goal = null; q.hold = rand(60, 220); }
+    else if (q.goal) {   // most of them are there, or the time is up: nobody waits for one straggler
+      q.legT = (q.legT || 0) + T; const there = live.filter(u => u.ai.mode === 'hold').length;
+      if (there >= live.length * 0.6 || q.legT > (q.legMax || 120)) { for (const u of live) if (u.ai.mode === 'advance') { u.ai.mode = 'hold'; u.ai.home = u.pos.clone(); } brArrive(q); }
+    }
   }
   // the spots: march, hold, take new orders
   for (const q of WAR.sq) {
     if (!q.real) warMove(q, T);
-    if (!q.goal) { q.hold -= T; if (q.hold <= 0 || q.pt && q.pt.owner === q.side && !q.pt.contested && q.hold < 20 && Math.random() < 0.02) warOrder(q); }
+    if (!q.goal && q.n > 0) { q.hold -= T; if (q.hold <= 0) brDue(q); }
   }
   // spots near a player, or in a fight with real soldiers, become soldiers (the nearest first, two squads a tick)
   const want = [];
@@ -321,9 +324,9 @@ function warUpdate(dt) {
     for (const s of ['sov', 'muj']) {
       const f = warField(s);
       for (let k = 0; k < WAR.size / 333 && f + k * SQ_N < WAR.size - 5 && MISSION.tickets[s] > f + (k + 1) * SQ_N; k++) {
-        const r = warRear(s, 900 + rand(0, 400)), p = warSpot(Math.random() < 0.35 ? r.x : rand(-1, 1) * (WORLD.play - 1200), r.z, 300);   // anywhere along the rear line
-        if (warObsGap(p.x, p.z) < 0) continue;   // not out of thin air in front of a player
-        warOrder(warSquad(s, p.x, p.z));
+        const role = brRole(), b = MAP.bases[s], to = warPick(s, { x: rand(-1, 1) * (WORLD.play - 1200), z: lerp(b.z, 0, rand(0.2, 1)), role, n: 0 }), p = brRear(s, to, 1300);   // behind the point that needs them, all over the map
+        if (!p) continue;   // not out of thin air in front of a player
+        warOrder(warSquad(s, p.x, p.z, SQ_N, role), to);
       }
     }
   }
@@ -400,23 +403,25 @@ function warDrawMap(x, P, scale, R, big) {
     const fr = q.side === PL.side; if (!fr && !(q.sp & seen) && !(q.seenT > GAME.t)) continue;
     const px = (q.rx - P.x) * scale, pz = (q.rz - P.z) * scale; if (!big && px * px + pz * pz > R * R) continue;
     x.fillStyle = fr ? 'rgba(127,178,224,0.9)' : 'rgba(224,90,69,0.9)';
-    const r = big ? 2.5 + q.n * 0.15 : 3; x.beginPath(); x.arc(px, pz, r, 0, 7); x.fill();
+    const r = big ? 2.5 + q.n * 0.15 : 3, h = r * 1.25; x.beginPath();   // stormers a triangle, garrisons a square, scouts a diamond, the line a dot
+    if (!fr || q.role === 'push' || !q.role) x.arc(px, pz, r, 0, 7); else if (q.role === 'storm') { x.moveTo(px, pz - h * 1.15); x.lineTo(px + h, pz + h * 0.8); x.lineTo(px - h, pz + h * 0.8); } else if (q.role === 'hold') x.rect(px - r, pz - r, r * 2, r * 2); else { x.moveTo(px, pz - h * 1.2); x.lineTo(px + h, pz); x.lineTo(px, pz + h * 1.2); x.lineTo(px - h, pz); }
+    x.fill();
     if (q.fight > 0) { x.strokeStyle = 'rgba(255,210,90,0.8)'; x.lineWidth = 1; x.beginPath(); x.arc(px, pz, r + 2, 0, 7); x.stroke(); }
   }
 }
 // ---- the network: the host sends the spots, the guest draws them ----
 function warPack() {
   const a = [];
-  for (const q of WAR.sq) if (q.n > 0) a.push(q.id, q.side === 'sov' ? 0 : 1, Math.round(q.x), Math.round(q.z), q.n, q.real ? 1 : 0, q.sp, q.mv ? 1 : 0, q.fight > 0 ? 1 : 0, Math.round(q.yaw * 100), q.truck ? 1 : 0);
+  for (const q of WAR.sq) if (q.n > 0) a.push(q.id, q.side === 'sov' ? 0 : 1, Math.round(q.x), Math.round(q.z), q.n, q.real ? 1 : 0, q.sp, q.mv ? 1 : 0, q.fight > 0 ? 1 : 0, Math.round(q.yaw * 100), q.truck ? 1 : 0, BR_ROLES.indexOf(q.role));
   return a;
 }
 function warUnpack(a) {
   if (!WAR.on || !a) return;
   const old = new Map(WAR.sq.map(q => [q.id, q])), list = [];
-  for (let i = 0; i + 10 < a.length; i += 11) {
+  for (let i = 0; i + 11 < a.length; i += 12) {
     let q = old.get(a[i]);
     if (!q) q = { id: a[i], rx: a[i + 2], rz: a[i + 3], men: [], w: [] };
-    q.side = a[i + 1] ? 'muj' : 'sov'; q.x = a[i + 2]; q.z = a[i + 3]; q.n = a[i + 4]; q.real = !!a[i + 5]; q.sp = a[i + 6]; q.mv = a[i + 7]; q.fight = a[i + 8]; q.yaw = a[i + 9] / 100; q.truck = !!a[i + 10];
+    q.side = a[i + 1] ? 'muj' : 'sov'; q.x = a[i + 2]; q.z = a[i + 3]; q.n = a[i + 4]; q.real = !!a[i + 5]; q.sp = a[i + 6]; q.mv = a[i + 7]; q.fight = a[i + 8]; q.yaw = a[i + 9] / 100; q.truck = !!a[i + 10]; q.role = BR_ROLES[a[i + 11]];
     list.push(q);
   }
   WAR.sq = list;
