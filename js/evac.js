@@ -3,6 +3,7 @@
 // On foot U calls a BMP (the mujahideen get an M113), I a Mi-8 (they get a UH-1). It comes to where you stand and waits
 // for you: F into the troop compartment, T up on the armour. Then it takes you to the nearest point your side holds
 // (or the base) and stops there; E lets you out. The helicopter lands by the red smoke, and flies home after.
+// I works from a ground vehicle too (at the wheel, behind the gun or up on the armour): it lands beside the machine, you get out and go over.
 const EVAC = { u: null, kind: '', stage: '', t: 0, cd: 0, dest: null, end: null, reT: 0, offT: 0 };
 const EVAC_CD = 90, EVAC_WAIT = 75, EVAC_COME = 240;
 const evacWet = (x, z) => waterAt(x, z) - heightAt(x, z) > 0.3;
@@ -30,9 +31,10 @@ function evacDest(p, side) {
   if (b) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d > 200 && d < bd) { bd = d; best = { x: b.x, z: b.z, r: 30, name: tr('evacBase') }; } }
   return best;
 }
+const evacSeat = air => !!(PL.ride || PL.veh && (!air || isAir(PL.veh)) || PL.armor && !air);   // sitting where this transport cannot be called from
 function evacCall(air, pick) {
   if (!PL.body || !PL.body.alive) return;
-  if (PL.veh || PL.ride || PL.armor) { HUD.msg(tr('evacInVeh')); return; }
+  if (evacSeat(air)) { HUD.msg(tr('evacInVeh')); return; }
   if (EVAC.u) { HUD.msg(tr('evacBusy')); return; }
   const now = GAME.t || 0;
   if (EVAC.cd > now) { HUD.msg(tr('evacCd').replace('%', Math.ceil(EVAC.cd - now))); return; }
@@ -65,7 +67,7 @@ function evacCall(air, pick) {
   u.evac = true; u.cargo = 0; u.crew = true;
   if (MP.client) u.own = true;   // a guest's transport is his own machine: the host sees it like his others
   Object.assign(EVAC, { u, kind: air ? 'air' : 'ground', stage: 'come', t: 0, dest: D, end: null, reT: 1.5, offT: 0, cd: now + EVAC_CD, best: 1e9, bestT: 0 });
-  HUD.radio(tr(air ? 'evacAir' : 'evacGround')); SND.click();
+  HUD.radio(tr(air ? PL.veh || PL.armor ? 'evacAirV' : 'evacAir' : 'evacGround')); SND.click();
 }
 // on board: off to the friendlies
 function evacGo() {
@@ -113,7 +115,7 @@ function evacUpdate(dt) {
       if (EVAC.stage === 'come' && d < 13) { A.halt = true; EVAC.stage = 'wait'; EVAC.t = 0; HUD.radio(tr('evacHere')); }
       else if (EVAC.stage === 'wait' && d > 40) { A.halt = false; EVAC.stage = 'come'; EVAC.reT = 0; }   // you walked off: it follows
     } else {
-      if (EVAC.stage === 'come' && A.phase === 'wait') { EVAC.stage = 'wait'; EVAC.t = 0; HUD.radio(tr('evacHere')); }
+      if (EVAC.stage === 'come' && A.phase === 'wait') { EVAC.stage = 'wait'; EVAC.t = 0; HUD.radio(tr(PL.veh || PL.armor ? 'evacHereV' : 'evacHere')); }
       if (A.phase === 'wait') A.wt = Math.max(A.wt || 0, 1);   // it sits there with the rotor turning until you are in
       if (A.phase === 'go' && (EVAC.reT -= dt) <= 0) {   // you moved away before it came down: it lands where you are now
         EVAC.reT = 3;
@@ -189,7 +191,7 @@ function reinClear() { REIN.list.length = 0; REIN.men.length = 0; REIN.cd = 0; }
 const EMAP_KEY = { ground: 'KeyU', air: 'KeyI', rein: 'KeyO' };
 function evacMapOpen(kind) {
   if (!PL.body || !PL.body.alive) return;
-  if (PL.veh || PL.ride || PL.armor) { HUD.msg(tr('evacInVeh')); return; }
+  if (evacSeat(kind === 'air')) { HUD.msg(tr('evacInVeh')); return; }
   if (PL.evacMap === kind) { PL.evacMap = null; SND.click(); return; }
   const tr8 = kind === 'ground' || kind === 'air';
   if (tr8 && EVAC.u) { HUD.msg(tr('evacBusy')); return; }
@@ -198,6 +200,7 @@ function evacMapOpen(kind) {
   if (kind === 'rein' && REIN.cd > now) { HUD.msg(tr('reinCd').replace('%', Math.ceil(REIN.cd - now))); return; }
   if (kind === 'arty' && !artyCan()) return;
   const s = 640 / (WORLD.play * 2.1);
+  PL.artyMap = false; PL.callMap = null;   // one map at a time
   PL.evacMap = kind; PL.mapCur = { x: clamp(320 + PL.body.pos.x * s, 0, 640), y: clamp(320 + PL.body.pos.z * s, 0, 640) };
   PL.emapL = true; PL.emapR = true;   // a button already down does not count
   SND.click();
@@ -206,7 +209,7 @@ const _evacPlayer = updatePlayer;
 updatePlayer = function (dt) {
   const k = PL.evacMap;
   if (k) {
-    if (GAME.state !== 'play' || !PL.body || !PL.body.alive || PL.veh || PL.ride || PL.armor) PL.evacMap = null;
+    if (GAME.state !== 'play' || !PL.body || !PL.body.alive || evacSeat(k === 'air')) PL.evacMap = null;
     else {
       PL.mapCur.x = clamp(PL.mapCur.x + MOUSE.dx * 0.8, 0, 640); PL.mapCur.y = clamp(PL.mapCur.y + MOUSE.dy * 0.8, 0, 640); MOUSE.dx = MOUSE.dy = 0;
       const L = MOUSE.l && !PL.emapL, R = MOUSE.r && !PL.emapR; PL.emapL = MOUSE.l; PL.emapR = MOUSE.r;
@@ -227,5 +230,6 @@ updatePlayer = function (dt) {
 const _evacKey = playerKey;
 playerKey = function (code) {
   if ((code === 'KeyU' || code === 'KeyI' || code === 'KeyO' || code === 'KeyP') && GAME.state === 'play' && PL.body && PL.body.alive && !PL.ride) { evacMapOpen(code === 'KeyU' ? 'ground' : code === 'KeyI' ? 'air' : code === 'KeyO' ? 'rein' : 'arty'); return; }
+  if (PL.evacMap && PL.veh && (code === 'KeyN' || code === 'KeyB' || code === 'KeyM')) PL.evacMap = null;   // another map of the machine takes over
   return _evacKey(code);
 };
