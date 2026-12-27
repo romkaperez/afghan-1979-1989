@@ -199,7 +199,7 @@ function nkWave(w, dt) {
     const c = unitCenter(u, V3()), d = c.distanceTo(w.at); if (d > w.r || d > NK.W) continue; w.done.add(u);
     let k = 900 * Math.exp(-(d - NK.kill) / 190);   // weaker and weaker, with no edge
     const me = u.isPlayer || u.player;
-    if (d < NK.kill) k = 1e5; else { if (!losClear(src, c)) k *= 0.2; if (u.isPlayer && PL.proneT) k *= 0.6; }
+    if (d < NK.kill) k = 1e5; else { if (u.kind === 'man' && knSafe(u.pos)) k = 0; else if (!losClear(src, c)) k *= 0.2; if (u.isPlayer && PL.proneT) k *= 0.6; }
     if (isAir(u)) u.hitAt = null; if (k <= 1) continue;
     const ap = MP.applying; MP.applying = true; try { damage(u, k, 'blast', me ? null : from, 'body', V3().copy(c).sub(w.at).normalize()); } finally { MP.applying = ap; }
   }

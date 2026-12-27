@@ -186,7 +186,7 @@ function buildZIL(kind = 'cargo') {
   } else {
     part(b, BOX(2.45, 0.6, 4.1), M.greenD, 0, 1.4, 1.6);   // the bed
     part(b, BOX(2.4, 1.2, 4.0), M.tarp, 0, 2.3, 1.6);
-    const roof = new THREE.CylinderGeometry(1.2, 1.2, 4.0, 16, 1, false, -Math.PI / 2, Math.PI); roof.rotateX(Math.PI / 2); roof.scale(1, 0.3, 1);
+    const roof = new THREE.CylinderGeometry(1.2, 1.2, 4.0, 16, 1, false, -Math.PI / 2, Math.PI); roof.rotateX(-Math.PI / 2); roof.scale(1, 0.3, 1);
     part(b, roof, M.tarp, 0, 2.9, 1.6);
   }
   wheels(b, [[-1.0, 0.55, -2.45], [1.0, 0.55, -2.45], [-1.0, 0.55, 1.0], [1.0, 0.55, 1.0], [-1.0, 0.55, 2.4], [1.0, 0.55, 2.4]], 0.56, 0.42);
@@ -540,7 +540,7 @@ function buildSoldier(side, weapon, look = {}) {
     arms.push({ sh, el });
   }
   const gun = gunModel(torso, gunKind(side, weapon)); gun.userData.gun = true; gun.userData.rpg = weapon === 'rpg' || weapon === 'stinger';
-  const far = farParts(body); bake(body); lodAdd(body, far, 28);
+  const far = farParts(body); if (typeof manMore === 'function') manMore({ side, weapon, look: { ...look, hat }, torso, head, legs, arms, gun, cloth, pants, gear, lea, met }); if (typeof manBake === 'function') manBake(body); bake(body); lodAdd(body, far, 28);
   return { root, body, hip, torso, head, legs, arms, gun, ph: Math.random() * 6 };
 }
 // in deep water: a front crawl when moving, treading water when not; the root stands at the water surface - 1.2
@@ -791,7 +791,7 @@ function buildF4() {
   part(b, new THREE.ConeGeometry(0.42, 1.6, 14), M.wgrey, 0, -0.1, -10.2, -Math.PI / 2);   // radome
   for (const s of [-1, 1]) { tubeZ(b, 0.55, 0.3, M.black, s * 0.65, -0.1, 9.6, 12); tubeZ(b, 0.5, 2.2, M.wgrey, s * 1.2, 0.1, -3.4, 12); }
   for (const s of [-1, 1]) part(b, wingGeo([[0, -2.5], [s * 4.6, 1.8], [s * 4.6, 3.4], [0, 3.6]].map(([x, z]) => [x + s * 1, z]), 0.2), M.wtan, 0, -0.1, 0);
-  for (const s of [-1, 1]) part(b, wingGeo([[0, 1.9], [s * 1.6, 2.8], [s * 1.6, 3.5], [0, 3.6]].map(([x, z]) => [x + s * 5.6, z]), 0.12), M.wtan, 0, 0.25, 0, 0, 0, s * 0.18);   // the tips bent up
+  for (const s of [-1, 1]) part(b, wingGeo([[0, 1.9], [s * 1.6, 2.8], [s * 1.6, 3.5], [0, 3.6]]  , 0.12), M.wtan, s * 5.55, -0.1, 0, 0, 0, s * 0.21);   // the tips bent up
   for (const s of [-1, 1]) part(b, wingGeo([[0, 7.6], [s * 3, 9.6], [s * 3, 10.4], [0, 10.4]], 0.12), M.wtan, 0, 0.2, 0, 0, 0, -s * 0.38);   // the tailplane bent down
   part(b, finGeo([[0, 5.6], [3.2, 8.6], [3.4, 10], [0, 10]], 0.2), M.wtan, 0, 0.6, 0);
   marks(b, 1.0, 0.2, 2.5, 0.9);
@@ -1008,7 +1008,7 @@ function buildM113() {
 }
 // "technical": a light pickup with a heavy machine gun bolted in the bed
 function buildTech() {
-  const root = new THREE.Group(), b = grp(root), P = smat(0xcfc6b0, 0.6), D = M.black;
+  const root = new THREE.Group(), b = grp(root), P = smat(0xa39a84, 0.6), D = M.black;
   part(b, BOX(1.8, 0.25, 4.9), D, 0, 0.62, 0);
   part(b, BOX(1.75, 0.55, 1.6), P, 0, 1.0, -1.6);   // bonnet
   part(b, BOX(1.75, 0.95, 1.3), P, 0, 1.2, -0.25);   // cab

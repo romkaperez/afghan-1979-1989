@@ -7,12 +7,12 @@
 // The places are found with rays against the model, so a piece always sits on its surface. A type's pieces are worked
 // out once and merged into the model's own meshes; every later machine of the type shares those geometries.
 for (const [n, sx, sy, k] of [['green', 1.9, 1.15, 0.6], ['greenD', 0.9, 0.7, 0.5], ['camo', 1.25, 0.8, 1], ['silver', 1.1, 0.7, 1], ['grey', 1.9, 1.2, 1], ['wgrey', 1.2, 0.75, 1], ['wtan', 1.3, 0.8, 1], ['wolive', 1.7, 1.05, 0.7]]) {
-  const m = M[n]; if (!m) continue; const U = { dkS: { value: new THREE.Vector2(sx, sy) }, dkK: { value: k } };
+  const m = M[n]; if (!m) continue; const U = { dkS: { value: new THREE.Vector2(sx, sy) }, dkK: { value: k }, dkC: { value: n === 'camo' ? 1 : 0 } };
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP, vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vOP, vON; uniform vec2 dkS; uniform float dkK;
+        varying vec3 vOP, vON; uniform vec2 dkS; uniform float dkK, dkC;
         float dkH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float dkN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dkH(i), dkH(i + vec2(1, 0)), f.x), mix(dkH(i + vec2(0, 1)), dkH(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -21,6 +21,9 @@ for (const [n, sx, sy, k] of [['green', 1.9, 1.15, 0.6], ['greenD', 0.9, 0.7, 0.
           float e = min(d.x, d.y), ln = (1.0 - smoothstep(0.004, 0.009 + fw, e)) * clamp(0.02 / fw, 0.0, 1.0);
           float al = d.x < d.y ? q.y : q.x; vec2 rv = vec2((fract(al / 0.085) - 0.5) * 0.085, e - 0.035);
           float rt = (1.0 - smoothstep(0.006, 0.009 + fw, length(rv))) * clamp(0.008 / fw - 0.3, 0.0, 1.0);
+          if (dkC > 0.5) { float c1 = dkN(vOP.zy * vec2(0.55, 0.8) + vOP.x * 0.6 + 7.0), c2 = dkN(vOP.zx * vec2(0.6, 0.7) + vOP.y * 0.5 + 31.0); vec3 cs = vec3(0.45, 0.34, 0.165); cs = mix(cs, vec3(0.195, 0.095, 0.042), smoothstep(0.56, 0.59, c1)); cs = mix(cs, vec3(0.095, 0.135, 0.05), smoothstep(0.60, 0.63, c2)); diffuseColor.rgb = cs; }
+          vec2 ch = floor(q * 90.0); float chip = step(0.95, dkH(ch)) * step(0.62, dkN(q * 2.3 + 11.0)) * (1.0 - smoothstep(0.012, 0.05, e)) * clamp(0.007 / fw, 0.0, 1.0);   // paint knocked off along the joints
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.32, 0.3), chip * 0.4);
           float dirt = dkN(q * vec2(5.0, 1.1)) * 0.6 + dkN(q * 0.9) * 0.4;
           diffuseColor.rgb *= 1.0 + dkK * (-0.5 * ln - 0.28 * rt + (dkH(id) - 0.5) * 0.12 - 0.22 * smoothstep(0.45, 0.85, dirt)); }`);
   };
