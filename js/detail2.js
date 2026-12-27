@@ -43,7 +43,7 @@ const _d2Ground = detGround;
 detGround = function (t, m, A) {
   _d2Ground(t, m, A); const a = A.hull, S = A.S, b = S.bb, h = m.half, W = h.x, zF = b.min.z, zB = b.max.z, hull = m.root.children[0], trk = !!hull.children.find(o => o.material === M.track);
   const paint = ['m60', 'm113', 'm901', 'm163', 'chap', 'mlrs', 'jeep'].includes(t) ? M.wolive : M.green, dark = paint === M.wolive ? M.wolive : M.greenD;
-  if (['zil', 'fuel', 'grad'].includes(t)) {
+  if (['zil', 'zilf', 'zila', 'fuel', 'grad'].includes(t)) {
     for (const s of [-1, 1]) {
       for (const z of [-2.45, 1.0, 2.4]) { const g = new THREE.CylinderGeometry(0.72, 0.72, 0.46, 14, 1, true, 0, Math.PI); g.rotateZ(Math.PI / 2); g.rotateX(z < 0 ? 0 : 0); const q = part(a, new THREE.TorusGeometry(0.7, 0.035, 5, 16, Math.PI), z < 0 ? M.green : M.black, s * 1.19, 0.55, z, 0, Math.PI / 2, 0); if (z < 0) part(a, new THREE.TorusGeometry(0.7, 0.03, 5, 16, Math.PI), M.green, s * 0.86, 0.55, z, 0, Math.PI / 2, 0); }
       for (let i = 0; i < 6; i++) part(a, BOX(0.02, 0.32, 0.045), M.black, s * 0.955, 1.62, -3.1 + i * 0.12, 0, 0, 0);   // bonnet louvres

@@ -185,9 +185,10 @@ function buildZIL(kind = 'cargo') {
     tubeZ(b, 0.95, 4.1, M.green, 0, 2.05, 1.6, 20); part(b, CYL(0.3, 0.3, 0.2, 12), M.greenD, 0, 3.0, 1.0);
   } else {
     part(b, BOX(2.45, 0.6, 4.1), M.greenD, 0, 1.4, 1.6);   // the bed
+    if (kind !== 'open') {   // (open: the supply trucks put their own load there)
     part(b, BOX(2.4, 1.2, 4.0), M.tarp, 0, 2.3, 1.6);
     const roof = new THREE.CylinderGeometry(1.2, 1.2, 4.0, 16, 1, false, -Math.PI / 2, Math.PI); roof.rotateX(-Math.PI / 2); roof.scale(1, 0.3, 1);
-    part(b, roof, M.tarp, 0, 2.9, 1.6);
+    part(b, roof, M.tarp, 0, 2.9, 1.6); }
   }
   wheels(b, [[-1.0, 0.55, -2.45], [1.0, 0.55, -2.45], [-1.0, 0.55, 1.0], [1.0, 0.55, 1.0], [-1.0, 0.55, 2.4], [1.0, 0.55, 2.4]], 0.56, 0.42);
   bake(b);

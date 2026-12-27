@@ -215,7 +215,7 @@ updatePlayer = function (dt) {
         PL.evacMap = null;
         if (k === 'bomb') { if (pick) callBomb(V3(x, heightAt(x, z), z)); else SND.click(); }
         else if (k === 'arty') { if (pick) artyCall(pick); else SND.click(); }   // RMB: never mind
-        else if (k === 'rein') reinCall(pick); else evacCall(k === 'air', pick);
+        else if (k === 'sup') supCall(pick); else if (k === 'rein') reinCall(pick); else evacCall(k === 'air', pick);
       }
       MOUSE.l = MOUSE.r = false;   // the map has the buttons, not the rifle
     }

@@ -89,12 +89,12 @@ function dTracks(a, hull) {
 
 // ---- ground vehicles: what is common, then what is each one's own ----
 function detGround(t, m, A) {
-  const S0 = m.root.children[0], a = A.hull, S = A.S, h = m.half, trk = !!S0.children.find(o => o.material === M.track), sov = ['t62', 'bmp', 'btr', 'zil', 'fuel', 'uaz', 'grad', 'konkurs', 'shilka', 'strela10'].includes(t);
+  const S0 = m.root.children[0], a = A.hull, S = A.S, h = m.half, trk = !!S0.children.find(o => o.material === M.track), sov = ['t62', 'bmp', 'btr', 'zil', 'zilf', 'zila', 'fuel', 'uaz', 'grad', 'konkurs', 'shilka', 'strela10'].includes(t);
   if (trk) dTracks(a, S0);
   const zF = S.bb.min.z, zB = S.bb.max.z, hy = trk ? 0.75 : 0.72, W = h.x;
   for (const s of [-1, 1]) for (const x of [-0.55, 0.55]) dHook(a, S, s, x * W / 1.5, hy);
   for (const s of [-1, 1]) { const z = S.end(1, s * W * 0.72, 1.05); if (z !== null) { part(a, BOX(0.16, 0.1, 0.05), M.black, s * W * 0.72, 1.05, z + 0.02); part(a, BOX(0.07, 0.07, 0.03), DET.red, s * W * 0.72 - 0.03, 1.05, z + 0.05); part(a, BOX(0.05, 0.07, 0.03), M.light, s * W * 0.72 + 0.045, 1.05, z + 0.05); } }   // tail lamps
-  if (['zil', 'fuel', 'grad'].includes(t)) {
+  if (['zil', 'zilf', 'zila', 'fuel', 'grad'].includes(t)) {
     const z = S.end(-1, 0, 1.6), cz = t === 'grad' ? -1.65 : -1.35, wx = 1.2;
     for (let i = 0; i < 9; i++) part(a, BOX(0.05, 0.55, 0.05), M.steel, -0.44 + i * 0.11, 1.55, z - 0.02); part(a, BOX(1.1, 0.06, 0.07), M.greenD, 0, 1.85, z - 0.02); part(a, BOX(1.1, 0.06, 0.07), M.greenD, 0, 1.26, z - 0.02);
     for (const s of [-1, 1]) {
