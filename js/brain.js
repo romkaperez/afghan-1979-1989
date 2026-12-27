@@ -57,16 +57,40 @@ warPick = function (side, q) {
 const _brPick = pickPoint;
 pickPoint = function (side, from) {
   const M = MISSION; if (!M.def.war) return _brPick(side, from);
+  if (BR.keep) return BR.keep; if (BR.from) from = BR.from;
   const man = from.isVector3 && BR.man; if (man) for (const p of M.pts) if (!brOwn(p, side) && Math.hypot(p.x - from.x, p.z - from.z) < p.r + 450) return p;   // let out here: this is the point
   const L = brLoads()['v' + side]; let best = null, bs = -1;
   for (const p of M.pts) {
     const d = Math.hypot(p.x - from.x, p.z - from.z), own = brOwn(p, side), n = brNear(L, p);
-    const k = (own ? 0.3 : p.owner === side ? 4 : 3) / ((1 + d / 5000) * (1 + n * n * 0.8)) * rand(0.5, 1.4); if (k > bs) { bs = k; best = p; }
+    const k = (own ? 0.1 : p.owner === side ? 4 : 3) / ((1 + d / 3500) * (1 + n * n * 0.8)) * rand(0.5, 1.4); if (k > bs) { bs = k; best = p; }
   }
   L.set(best, (L.get(best) || 0) + 1); return best;
 };
 const _brOrder = orderUnit;
-orderUnit = function (u) { BR.man = u.kind === 'man'; try { _brOrder(u); } finally { BR.man = false; } };
+orderUnit = function (u) {
+  const A = u.ai, p = A && A.pt, now = GAME.t;
+  if (WAR.on && u.kind === 'veh' && !isAir(u) && p && MISSION.pts.includes(p) && !u.evac) {   // a machine keeps to its point until the job there is done
+    const d = Math.hypot(p.x - u.pos.x, p.z - u.pos.z), own = brOwn(p, u.side), at = d < p.r + 90;
+    if (!at) A.ptAt = 0; else if (!A.ptAt) A.ptAt = now;
+    const late = A.ptT && now - A.ptT > 700;
+    if (!late && (at ? now - A.ptAt < (own ? 15 : 120) : !own || u.cargo > 0)) {
+      A.bt = 30; if (at || A.path && A.pi < A.path.length) return;
+      BR.keep = p; try { _brOrder(u); } finally { BR.keep = null; } A.bt = 30; return;
+    }
+  }
+  BR.man = u.kind === 'man'; try { _brOrder(u); } finally { BR.man = false; }
+  if (WAR.on && u.kind === 'veh') { A.ptT = now; A.ptAt = 0; }
+};
+// empty carriers at a quiet place take on a squad that is near by and set off again
+function brBoard() {
+  for (const u of UNITS) {
+    if (u.kind !== 'veh' || !u.alive || !u.crew || isAir(u) || !(u.S.seats > 0) || u.cargo > 0 || u.player || u.playerVeh || u.remote || u.own || u.evac || PL.ride === u || !u.ai || u.ai.target) continue;
+    const p = u.ai.pt; if (p && !brOwn(p, u.side) && u.ai.ptAt === 0) continue;
+    const q = WAR.sq.find(q => q.side === u.side && !q.real && q.role !== 'hold' && q.n >= 4 && !(q.fight > 0) && !q.truck && Math.hypot(q.x - u.pos.x, q.z - u.pos.z) < 700); if (!q) continue;
+    const n = Math.min(u.S.seats, q.n); q.n -= n; const w = q.w.splice(0, n), was = UNITS.length; loadTroops(u, n); for (let i = was; i < UNITS.length; i++) UNITS[i].role = q.role;
+    u.ai.pt = null; orderUnit(u);
+  }
+}
 
 // a place to come up from: behind the point this force is for, on its own side's half of the compass, out of the enemy's hands
 function brRear(side, p, back) {
@@ -78,15 +102,24 @@ function brRear(side, p, back) {
   return warObsGap(q.x, q.z) > 0 ? q : null;
 }
 // armour and carriers: up behind the point they are bound for, all along the front
+function brPlace(side, u, p, back) {
+  const r = brRear(side, p, back); if (!r) return false; const q = freeSpot(r.x, r.z, 40); if (swimDepthAt(q.x, q.z) > 0.4) return false;
+  u.pos.set(q.x, heightAt(q.x, q.z), q.z); u.yaw = Math.atan2(-(p.x - q.x), -(p.z - q.z)); placeVeh(u, 0); for (const m of UNITS) if (m.inVeh === u) m.pos.copy(u.pos);
+  const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(p.r * 0.8, 35); u.ai.path = [V3(p.x + dx / d * k + rand(-8, 8), 0, p.z + dz / d * k + rand(-8, 8))]; u.ai.pi = 0; return true;
+}
+const brAny = side => ({ x: rand(-1, 1) * 8000, z: MAP.bases[side].z * rand(-0.5, 0.6) });
 const _brSlot = spawnSlot;
 spawnSlot = function (side, sl, noTroops) {
-  if (!WAR.on || MP.client || sl.kind === 'air' || PL.riding) return _brSlot(side, sl, noTroops);
-  _brSlot(side, sl, noTroops); const u = sl.u, p = u && u.ai.pt; if (!p || u.S.arty || sl.kind === 'ground') return;
-  if (Math.abs(p.x - roadX(p.z)) < 700 && Math.random() < 0.5) return;   // for the valley's own points half of them keep to the road
-  const r = brRear(side, p, 1000); if (!r) return;
-  const q = freeSpot(r.x, r.z, 40); if (swimDepthAt(q.x, q.z) > 0.4) return;
-  u.pos.set(q.x, heightAt(q.x, q.z), q.z); u.yaw = Math.atan2(-(p.x - q.x), -(p.z - q.z)); placeVeh(u, 0); for (const m of UNITS) if (m.inVeh === u) m.pos.copy(u.pos);
-  const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(p.r * 0.8, 35); u.ai.path = [V3(p.x + dx / d * k + rand(-8, 8), 0, p.z + dz / d * k + rand(-8, 8))]; u.ai.pi = 0;
+  if (!WAR.on || sl.kind === 'air') return _brSlot(side, sl, noTroops);
+  BR.from = brAny(side); try { _brSlot(side, sl, noTroops); } finally { BR.from = null; }
+  const u = sl.u, p = u && u.ai.pt; if (p && !u.S.arty) brPlace(side, u, p, 1000);
+};
+// the player's own carrier too comes up behind a point that needs it, not always on the valley road
+const _brSpawn = spawnPlayerBattle;
+spawnPlayerBattle = function (L) {
+  _brSpawn(L); const u = PL.veh; if (!WAR.on || !u || !u.playerVeh || isAir(u) || !(u.S.seats > 0) || !u.cargo) return;
+  const s = MISSION.side, p = pickPoint(s, brAny(s)); if (!p || brOwn(p, s) || !brPlace(s, u, p, 750)) return;
+  PL.body.pos.copy(u.pos); PL.yaw = PL.camYaw = u.yaw; u.ai.path = null;
 };
 
 // ---- a squad's plan: a chain of places, each with its own halt ----
@@ -205,7 +238,7 @@ function brDue(q) {
   warOrder(q);
 }
 const _brUpd = warUpdate;
-warUpdate = function (dt) { _brUpd(dt); if (!WAR.on || MP.client || !MISSION) return; if ((BR.t -= dt) > 0) return; BR.t = 2; brThink(); };
+warUpdate = function (dt) { _brUpd(dt); if (!WAR.on || MP.client || !MISSION) return; if ((BR.t -= dt) > 0) return; BR.t = 2; brThink(); brBoard(); };
 
 // ---- the camp a garrison sets up: tent, crates, a radio mast, a stove, cans ----
 const _brBuild = digBuild;
