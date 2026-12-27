@@ -599,8 +599,8 @@ const _lzA = V3(), _lzB = V3();
 function laserOn(p, owner, target) {
   if (!p.aim) return;
   p.lase = { u: target && target.alive ? target : null, spot: V3().copy(target && target.alive ? target.pos : p.aim), v: V3(), last: null, vis: true, lk: 0, fk: 0.3,
-    free: owner && owner.player && typeof kabTarget === 'function' ? () => { const T = PL.veh === owner ? kabTarget(owner) : null; return T && T.p && p.S.nuke && Math.hypot(T.p.x - owner.pos.x, T.p.z - owner.pos.z) < 1500 ? null : T; } : null };
-  if (p.lase.free && !p.lase.u) p.lase.base = laserBases(owner).find(b => Math.hypot(b.x - p.aim.x, b.z - p.aim.z) < 1) || null;   // locked on a base: it stays there
+    free: owner && owner.player && typeof kabTarget === 'function' ? () => { const T = PL.veh === owner ? kabTarget(owner, p.S.nuke) : null; return T && T.p && p.S.nuke && Math.hypot(T.p.x - owner.pos.x, T.p.z - owner.pos.z) < 1500 ? null : T; } : null };
+  if (p.S.nuke && p.lase.free && !p.lase.u) p.lase.base = laserBases(owner).find(b => Math.hypot(b.x - p.aim.x, b.z - p.aim.z) < 1) || null;   // locked on a base: it stays there
 }
 function laserStep(p, dt) {
   const L = p.lase, own = p.owner;
@@ -653,7 +653,7 @@ function heatSteer(p, at, vel, dt) {   // false: the target is out of the seeker
   const S = p.S, sp = p.vel.length() || 1, d = _hd.copy(at).sub(p.pos).length() || 1; _hv.copy(p.vel).divideScalar(sp);
   if (p.t > 0.7 && _hd.dot(_hv) / d < SEEK_COS) return false;
   if (vel) _hd.addScaledVector(vel, Math.min(d / Math.max(sp, S.v * 0.6), 4));   // it leads a target that crosses
-  _hd.normalize(); const a = _hv.angleTo(_hd), w = p.t < 0.8 ? 2.5 : (S.turn ? 30 : 25) * 9.8 / Math.max(sp, 120);
+  _hd.normalize(); const a = _hv.angleTo(_hd), w = p.t < 0.8 ? 2.5 : (S.load || (S.turn ? 30 : 25)) * 9.8 / Math.max(sp, 120);
   if (a > 1e-4) { _hx.crossVectors(_hv, _hd); if (_hx.lengthSq() > 1e-8) _hv.applyAxisAngle(_hx.normalize(), Math.min(a, w * dt)); }
   p.vel.copy(_hv).multiplyScalar(lerp(sp, S.v, Math.min(1, dt * 2.5))); return true;
 }

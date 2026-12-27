@@ -734,7 +734,7 @@ function laserBase(u, p) {
   }
   return best;
 }
-function kabTarget(u) {
+function kabTarget(u, nk) {
   const p = farAim(9000);
   const fw = V3(0, 0, -1).applyEuler(u.root.rotation); fw.y = 0; fw.normalize();
   let best = null, bs = p ? 150 : -0.85;
@@ -746,9 +746,9 @@ function kabTarget(u) {
       const a = -(dx * fw.x + dz * fw.z) / L * (t.kind === 'veh' ? 1.05 : 1); if (a < bs) { bs = a; best = t; }
     }
   }
-  // a base: when the crosshair is nearer to its middle than to an enemy machine; a nuclear warhead always takes the base
-  const b = laserBase(u, p), nuke = u.ammoC > 0 && u.cmK && PSPEC[u.cmK].nuke;
-  if (b && (nuke || !best || !p || best.kind !== 'veh' || Math.hypot(p.x - b.x, p.z - b.z) < Math.hypot(p.x - best.pos.x, p.z - best.pos.z))) return { u: null, p: b.p, b };
+  // only a nuclear warhead locks onto bases; everything else takes machines, men or the spot on the ground
+  const b = nk || u.ammoC > 0 && u.cmK && PSPEC[u.cmK].nuke ? laserBase(u, p) : null;
+  if (b) return { u: null, p: b.p, b };
   return { u: best, p: best ? V3().copy(best.pos) : p };
 }
 function airWeapons(u, dt) {

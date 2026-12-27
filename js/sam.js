@@ -9,8 +9,8 @@
 const SAM_LOCK = 1.2;
 VSPEC.strela10 = { cls: 'ifv', arm: 1, hp: 380, build: buildStrela10, aa: true, sam: { p: 'sam9m37', n: 4, gap: 5, reload: 35, range: 5000, ceil: 3500 }, maxV: 16, acc: 4, turn: 0.75, tr: 1.3 };
 VSPEC.chap = { cls: 'ifv', arm: 1, hp: 360, build: buildChap, aa: true, sam: { p: 'mim72', n: 4, gap: 5, reload: 40, range: 5500, ceil: 3000 }, maxV: 15, acc: 3.8, turn: 0.7, tr: 1.2 };
-PSPEC.sam9m37 = { v: 517, g: 0, size: 2.2, r: 7, dmg: 700, kind: 'heat', life: 14, trail: 1, guided: 'heat', turn: 2.4, mesh: () => samMesh(0.06, 2.2, 0x8a9466) };
-PSPEC.mim72 = { v: 560, g: 0, size: 2.2, r: 7, dmg: 700, kind: 'heat', life: 14, trail: 1, guided: 'heat', turn: 2.3, mesh: () => samMesh(0.064, 2.9, 0xd8d8d0) };
+PSPEC.sam9m37 = { v: 517, g: 0, size: 2.2, r: 7, dmg: 700, kind: 'heat', life: 14, trail: 1, guided: 'heat', turn: 2.4, load: 8, mesh: () => samMesh(0.06, 2.2, 0x8a9466) };
+PSPEC.mim72 = { v: 560, g: 0, size: 2.2, r: 7, dmg: 700, kind: 'heat', life: 14, trail: 1, guided: 'heat', turn: 2.3, load: 8, mesh: () => samMesh(0.064, 2.9, 0xd8d8d0) };
 PHP.sam9m37 = 40; PHP.mim72 = 40;
 function samMesh(r, L, col) {
   const g = new THREE.Group(), m = smat(col), d = smat(0x2a2a28);
