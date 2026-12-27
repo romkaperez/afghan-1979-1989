@@ -5,6 +5,7 @@
 //   trench  - a pit 1.25 m deep across your front with the spoil heaped before it: crouch in it and you are below ground,
 //             stand up and you look and shoot over the spoil; Space at its wall climbs out
 //   dugout  - a room 2.3 m under the ground, a ramp down to it, a roof of logs under a heap of earth over it
+//   room    - with the shovel inside a dugout, facing a wall: one more room behind it, as many as the ground allows
 //   mound   - an earth parapet on the ground (no digging)
 // The pits are real: the ground everyone walks on, bullets hit and grenades roll on is lower there (heightAt), and
 // the ground's surface is cut open over the pits nearest the camera (a discard in the ground shader).
@@ -13,8 +14,8 @@
 // Everything dug or set down goes to the other players over the network.
 const DIG = { list: [], lamps: [], pool: [], kind: null, t: 0, lock: false, msgT: 0, sndT: 0, poolT: 0, max: 400, maxLamps: 80, mode: 'trench' };
 const DIG_MODES = ['trench', 'dug', 'para'];
-const DIG_NEED = { trench: 3.5, dug: 12, para: 2.5 };   // seconds of digging
-const DIG_TYPE = { para: 0, dug: 1, trench: 4 };        // 2 and 3 are the lantern and the candle
+const DIG_NEED = { trench: 3.5, dug: 12, para: 2.5, room: 9 };   // seconds of digging
+const DIG_TYPE = { para: 0, dug: 1, trench: 4, room: 8 };        // 2 and 3 are the lantern and the candle
 const PIT_DEPTH = { trench: 1.25, dug: 2.4 };
 const DIG_MAT = {
   glass: new THREE.MeshBasicMaterial({ color: 0xffd08a }),
@@ -228,10 +229,11 @@ function digBuild(type, x, y, z, yaw, remote) {
     pit(x, z, rx, rz, 1.5, 0.6, PIT_DEPTH.trench, PIT_DEPTH.trench);
     const mx = x + fx * 1.45, mz = z + fz * 1.45;   // a step back from the edge, room to climb out in front
     if (!PIT.list.some(p => p.D !== D && pitIn(p, mx, mz))) { const g = groundH(mx, mz); digWall(D, mx, mz, rx, rz, 3.0, 0.5, g - 0.25, g + 0.3, MAT.earth); }
-  } else {
+  } else if (type === 8) digRoom(D, x, z, rx, rz, fx, fz, pit, hi);
+  else {
     // a dugout: a room 3.4 x 3.2 dug 2.3 m down, a ramp of 3 m down to it from where you stand, a roof of logs
     // under a heap of earth over the room
-    pit(x, z, rx, rz, 1.7, 1.6, PIT_DEPTH.dug, PIT_DEPTH.dug);
+    pit(x, z, rx, rz, 1.7, 1.6, PIT_DEPTH.dug, PIT_DEPTH.dug).room = true;
     pit(x - fx * 3.1, z - fz * 3.1, fx, fz, 1.5, 0.6, 0, PIT_DEPTH.dug);
     const s = hi([[-1.7, -1.6], [1.7, -1.6], [-1.7, 1.6], [1.7, 1.6], [0, 0]]);
     // the roof reaches 0.25 past the room on three sides and stops at the room's edge over the ramp, so you walk in upright
@@ -263,6 +265,44 @@ function digBuild(type, x, y, z, yaw, remote) {
   }
   return D;
 }
+// ---- one more room of a dugout, wall to wall with the last one: the wall between them goes ----
+function digRoom(D, x, z, rx, rz, fx, fz, pit, hi) {
+  const s = hi([[-1.7, -1.6], [1.7, -1.6], [-1.7, 1.6], [1.7, 1.6], [0, 0]]), W = (a, b) => [x + rx * a + fx * b, z + rz * a + fz * b];
+  const next = (a, b) => { const [px, pz] = W(a, b); return PIT.list.some(p => p.room && pitIn(p, px, pz)); }, wood = MAT.wood;
+  const open = [[1, 0, 1.7, 1.6], [-1, 0, 1.7, 1.6], [0, 1, 1.6, 1.7], [0, -1, 1.6, 1.7]].map(q => [...q, next(q[0] * 2.2, q[1] * 2.2)]);
+  pit(x, z, rx, rz, 1.7, 1.6, PIT_DEPTH.dug, PIT_DEPTH.dug).room = true;
+  const c = [W(-1.95, -1.85), W(1.95, 1.85)], R = { x0: Math.min(c[0][0], c[1][0]), x1: Math.max(c[0][0], c[1][0]), z0: Math.min(c[0][1], c[1][1]), z1: Math.max(c[0][1], c[1][1]), y0: s - 0.25, top: s + 0.6 };
+  const add = (w, h, d, m, px, py, pz) => { const g = new THREE.BoxGeometry(w, h, d), o = new THREE.Mesh(g, m); g.translate(px, py, pz); o.castShadow = o.receiveShadow = true; D.g.add(o); }, k = 0.012 * (1 + DIG.list.length % 5), wx = R.x1 - R.x0, wz = R.z1 - R.z0;
+  add(wx, 0.3, wz, wood, x, s - 0.1 - k, z); add(wx + 0.3, 0.55, wz + 0.3, MAT.earth, x, s + 0.32 - k, z);   // (a hair lower than the roofs beside it: no flicker where they overlap)
+  const ps = [], uv = [], quad = (...q) => { for (const i of [0, 1, 2, 0, 2, 3]) { ps.push(...q[i]); uv.push((q[i][0] + q[i][1] * 0.5) / 2.5, (q[i][2] + q[i][1] * 0.5) / 2.5); } };
+  const P = (a, b, y) => { const [px, pz] = W(a, b); return [px, y === undefined ? groundH(px, pz) - 0.12 : y, pz]; };
+  for (const [n, m, hn, ht, op] of open) {
+    const at = (o, t, y) => P(n ? n * o : t, n ? t : m * o, y);   // o out of the room, t along the wall
+    if (op) {   // the opening: two posts and a beam across under the logs
+      for (const e of [-1, 1]) { const [px, pz] = W(n ? n * hn : e * (ht - 0.12), n ? e * (ht - 0.12) : m * hn), y0 = groundH(px, pz) - PIT_DEPTH.dug - 0.05; add(0.17, s - y0, 0.17, wood, px, (s + y0) / 2, pz); }
+      const [bx, bz] = W(n * hn, m * hn), al = Math.abs(n ? fx : rx) > 0.5; add(al ? ht * 2 : 0.2, 0.2, al ? 0.2 : ht * 2, wood, bx, s - 0.33, bz); continue;
+    }
+    for (let i = 0; i < 4; i++) { const a = i / 4 * 2 - 1, b = (i + 1) / 4 * 2 - 1; quad(at(hn + 0.4, a * (ht + 0.4), s + 0.57), at(hn + 0.4, b * (ht + 0.4), s + 0.57), at(hn + 1.6, b * (ht + 1.6)), at(hn + 1.6, a * (ht + 1.6))); quad(at(hn + 0.01, a * ht, s - 0.05), at(hn + 0.01, b * ht, s - 0.05), at(hn + 0.01, b * ht), at(hn + 0.01, a * ht)); }
+  }
+  if (ps.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); const o = new THREE.Mesh(g, DIG_MAT.pit); o.castShadow = o.receiveShadow = true; D.g.add(o); }
+  D.solids.push(digSolid(R.x0, R.x1, R.z0, R.z1, R.y0, s + 0.05)); D.roofs.push(R); PIT.roofs.push(R);
+}
+// the room of a dugout you stand in, and where the next one goes from the way you look
+const DIG_ROOMS = 10;
+const digRoomOf = p => PIT.list.find(q => q.room && pitIn(q, p.x, p.z) && p.y < groundH(p.x, p.z) - 1) || null;
+function digNext(p, fx, fz) {
+  const u = fx * p.ax + fz * p.az, v = -fx * p.az + fz * p.ax, a = Math.abs(u) > Math.abs(v) ? Math.sign(u) * p.hl * 2 : 0, b = a ? 0 : Math.sign(v) * p.hw * 2;
+  return { x: p.cx + p.ax * a - p.az * b, z: p.cz + p.az * a + p.ax * b, yaw: Math.atan2(-p.az, p.ax) };
+}
+function digRoomCheck(x, z, yaw) {
+  if (waterAt(x, z) - groundH(x, z) > -0.3) return 'digWater';
+  const e = 1.5, n = _v1.set(groundH(x - e, z) - groundH(x + e, z), 2 * e, groundH(x, z - e) - groundH(x, z + e)).normalize(); if (n.y < 0.85) return 'digSteep';
+  if (Math.abs(x - roadX(z)) < 8) return 'digRoad';
+  if (PIT.list.filter(p => p.room && Math.hypot(p.cx - x, p.cz - z) < 16).length >= DIG_ROOMS) return 'digMany';
+  const c = Math.cos(yaw), s = Math.sin(yaw); for (const a of [-1.5, 0, 1.5]) for (const b of [-1.4, 0, 1.4]) { const px = x + c * a - s * b, pz = z - s * a - c * b; if (groundH(px, pz) - heightAt(px, pz) > 0.1) return 'digMeets'; }   // the ramp, a trench or another room is there already
+  const g = groundH(x, z); for (const b of bldNear(x, z)) if (x + 1.9 > b.x0 && x - 1.9 < b.x1 && z + 1.9 > b.z0 && z - 1.9 < b.z1 && b.y1 > g + 0.3 && !DIG.list.some(D => D.solids.includes(b))) return 'digBlocked';
+  return null;
+}
 function digRemove(D) {
   scene.remove(D.g); D.g.traverse(o => { if (o.geometry) o.geometry.dispose(); });
   for (const b of D.solids) { const i = BLD.indexOf(b); if (i >= 0) BLD.splice(i, 1); }
@@ -289,7 +329,7 @@ function digUpdate(dt, B, busy, fx, fz, moving) {
   const W = PL.weapons[PL.w];
   if (PL.w === 'shovel') {
     if (!MOUSE.l) DIG.lock = false;
-    const mode = DIG.mode, want = busy || DIG.lock || !PL.onGround || PL.swim || moving > 0.6 || !MOUSE.l ? null : mode;
+    const here = PL.w === 'shovel' ? digRoomOf(B.pos) : null, mode = here ? 'room' : DIG.mode, want = busy || DIG.lock || !PL.onGround || PL.swim || moving > 0.6 || !MOUSE.l ? null : mode;
     if (want !== DIG.kind) { DIG.kind = want; DIG.t = 0; }
     if (want) {
       DIG.t += dt * (PL.char && PL.char.fastTrap ? 1.4 : 1);
@@ -299,10 +339,11 @@ function digUpdate(dt, B, busy, fx, fz, moving) {
         if (AU.ctx) burst(AU.master, anow(), 'lowpass', 520, 1, 0.16, 0.22);
         debris(V3(B.pos.x + fx * 0.9, heightAt(B.pos.x + fx * 0.9, B.pos.z + fz * 0.9) + 0.1, B.pos.z + fz * 0.9), 3, 2.2, 0.5);
       }
-      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara' };
+      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara', room: 'digRoom' };
       if ((DIG.msgT -= dt) <= 0) { DIG.msgT = 0.2; HUD.msg(tr(T[want]) + ' ' + Math.min(99, Math.floor(DIG.t / need * 100)) + '%'); }
       if (DIG.t >= need) {
         DIG.t = 0; DIG.kind = null; DIG.lock = true;
+        if (want === 'room') { const q = digNext(here, fx, fz), no = digRoomCheck(q.x, q.z, q.yaw); if (no) HUD.msg(tr(no)); else { digBuild(8, q.x, 0, q.z, q.yaw); HUD.msg(tr('digRoomOk')); SND.clank(B.pos); } return; }
         const step = want === 'dug' ? Math.PI / 2 : Math.PI / 4, yaw = Math.round(PL.yaw / step) * step;
         const why = digCheck(want, x, z, yaw);
         if (why) HUD.msg(tr(why));

@@ -188,7 +188,7 @@ function drawMap() {
     x.fillStyle = friend ? '#7fb2e0' : '#e05a45';
     if (u.kind === 'man') { x.beginPath(); x.arc(px, pz, 2.2, 0, 7); x.fill(); } else if (isAir(u)) { x.save(); x.translate(px, pz); x.rotate(-u.yaw); x.beginPath(); x.moveTo(0, -6); x.lineTo(4, 4); x.lineTo(-4, 4); x.fill(); x.restore(); } else x.fillRect(px - 3.5, pz - 3.5, 7, 7);
   }
-  warDrawMap(x, P, scale, R, big);   // the big war's squads
+  warDrawMap(x, P, scale, R, big); fdMap(x, P, scale, R, big);   // the big war's squads
   // the objective
   const mk = MISSION ? battleMarker(MISSION) : null;
   if (mk) { let px = (mk.x - P.x) * scale, pz = (mk.z - P.z) * scale; const l = Math.hypot(px, pz); if (l > R - 8) { px *= (R - 8) / l; pz *= (R - 8) / l; } x.fillStyle = '#f2c94c'; x.save(); x.translate(px, pz); x.rotate(Math.PI / 4); x.fillRect(-4, -4, 8, 8); x.restore(); }

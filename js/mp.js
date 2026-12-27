@@ -208,7 +208,7 @@ function netRowOf(u) {
 const netMetaOf = u => ({ i: u.id, m: u.kind === 'man' ? 1 : 0, t: u.kind === 'man' ? u.weapon : u.type, s: u.side, o: u.owner || '', l: u.lid || 0, p: u.isPlayer || u.player || u.remote ? 1 : 0, r: u.role });
 function netSnapshot() {
   const M = MISSION, f = new Float32Array(UNITS.length * 10); let n = 0;
-  const pts = M.pts.map(p => [p.owner === 'sov' ? 1 : p.owner === 'muj' ? 2 : 0, r2(p.cap), p.contested ? 1 : 0]);
+  const pts = M.pts.map(p => [p.owner === 'sov' ? 1 : p.owner === 'muj' ? 2 : 0, r2(p.cap), p.contested ? 1 : 0, p.st ? Math.ceil(p.st.food / FEED.cap * 100) : 0, p.st ? Math.ceil(p.st.ammo / FEED.cap * 100) : 0]);
   // on the 25 km map each guest gets only what is within 3 km of him (and everything in the air); a unit that drops
   // out is forgotten, so its description is sent again when it comes back in
   const rows = new Map(); for (const u of UNITS) if (!u.gone && u.root) rows.set(u, netRowOf(u));
@@ -231,7 +231,7 @@ function netApply(s) {
   M.tickets.sov = s.tk[0]; M.tickets.muj = s.tk[1];
   s.pt.forEach((q, i) => {
     const p = M.pts[i]; if (!p) return;
-    const o = q[0] === 1 ? 'sov' : q[0] === 2 ? 'muj' : null; p.cap = q[1]; p.contested = !!q[2];
+    const o = q[0] === 1 ? 'sov' : q[0] === 2 ? 'muj' : null; p.cap = q[1]; p.contested = !!q[2]; if (q.length > 4) p.st = { food: q[3], ammo: q[4] };
     if (o !== p.owner) { const old = p.owner; p.owner = o; updateFlags(); if (o === PL.side) HUD.radio(tr('ptTaken').replace('%', p.name)); else if (old === PL.side) HUD.radio(tr('ptLost').replace('%', p.name)); }
   });
   for (const m of NET.metaQ.splice(0)) {

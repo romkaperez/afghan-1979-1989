@@ -662,7 +662,7 @@ function spawnPlayerBattle(L) {
 function battleHud() {
   const M = MISSION; if (!M) return '';
   const me = PL.side, en = other(me);
-  const pts = M.pts.map(p => `<span class="pt ${p.owner === me ? 'own' : p.owner ? 'en' : ''}${p.contested ? ' fight' : ''}">${p.name}</span>`).join('');
+  const pts = M.pts.map(p => `<span class="pt ${p.owner === me ? 'own' : p.owner ? 'en' : ''}${p.contested ? ' fight' : ''}" style="position:relative">${p.name}${fdBars(p)}</span>`).join('');
   return `<span class="tk own">${tr(me === 'sov' ? 'sideSovS' : 'sideMujS')} ${Math.ceil(M.tickets[me])}</span>${pts}<span class="tk en">${Math.ceil(M.tickets[en])} ${tr(en === 'sov' ? 'sideSovS' : 'sideMujS')}</span>`;
 }
 function battleObjectives(M) {
@@ -677,7 +677,7 @@ function battleMarker(M) {
   return best ? V3(best.x, heightAt(best.x, best.z), best.z) : null;
 }
 function clearWorld() {
-  warStop(); cycleStop(); digClear(); evacClear(); reinClear(); supClear(); artyClear(); markClear(); PL.evacMap = null;
+  warStop(); cycleStop(); digClear(); evacClear(); reinClear(); supClear(); fdClear(); artyClear(); markClear(); PL.evacMap = null;
   for (const u of [...UNITS]) { if (u.chute && u.chute.g) scene.remove(u.chute.g); removeUnit(u); }
   for (const p of PROJ) scene.remove(p.mesh); PROJ.length = 0;
   for (const t of TRAPS) scene.remove(t.mesh); TRAPS.length = 0;
