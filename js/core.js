@@ -121,7 +121,7 @@ addEventListener('beforeunload', e => { if (/Electron/.test(navigator.userAgent)
 const AU = { ctx: null };
 function initAudio() {
   if (AU.ctx) { AU.ctx.resume(); return; }
-  const C = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+  const C = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0.04 });
   AU.ctx = C;
   AU.master = C.createGain(); AU.master.gain.value = 0.5;
   AU.out = C.createGain(); AU.out.gain.value = typeof CFG !== 'undefined' ? CFG.vol ?? 0.7 : 0.7;
@@ -130,11 +130,17 @@ function initAudio() {
   AU.scope = C.createAnalyser(); AU.scope.fftSize = 256; AU.out.connect(AU.scope); AU.probe = new Float32Array(256);
   // Windows or the browser may stop the sound (another window, headphones plugged in or asleep, a new audio device):
   // it is started again at once, and on the next key or click if that is not allowed
-  C.onstatechange = () => { if (C.state !== 'running' && C.state !== 'closed') C.resume().catch(() => {}); };
-  const wake = () => { if (C.state !== 'running' && C.state !== 'closed') C.resume().catch(() => {}); };
-  for (const e of ['keydown', 'mousedown', 'pointerdown', 'focus']) window.addEventListener(e, wake, true);
-  document.addEventListener('visibilitychange', wake);
-  setInterval(audioWatch, 1000);
+  C.onstatechange = () => { if (C === AU.ctx) audioWake(); };
+  AU.seen = -1; AU.still = 0; AU.load = { n: 0 };
+  if (!AU.watched) {
+    AU.watched = true;
+    for (const e of ['keydown', 'mousedown', 'pointerdown', 'focus']) window.addEventListener(e, audioWake, true);
+    document.addEventListener('visibilitychange', audioWake);
+    // headphones plugged in or out: the sound may stay on the device that is gone. Windows reports one change several times
+    const md = navigator.mediaDevices; let tm = 0;
+    if (md && md.addEventListener) md.addEventListener('devicechange', () => { clearTimeout(tm); tm = setTimeout(audioReopen, 700); });
+    setInterval(audioWatch, 1000);
+  }
   const len = C.sampleRate * 2, b = C.createBuffer(1, len, C.sampleRate), d = b.getChannelData(0);
   let br = 0; for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; br = (br + 0.02 * w) / 1.02; d[i] = w * 0.6 + br * 3; }
   AU.noise = b;
@@ -148,19 +154,42 @@ function initAudio() {
 function audioChain() {
   const C = AU.ctx;
   if (AU.muffle) { try { AU.master.disconnect(AU.muffle); AU.comp.disconnect(); } catch (e) {} }
-  AU.muffle = C.createBiquadFilter(); AU.muffle.type = 'lowpass'; AU.muffle.frequency.value = 20000;
+  AU.muffle = C.createBiquadFilter(); AU.muffle.type = 'lowpass'; AU.muffle.frequency.value = 20000; slowRate(AU.muffle.frequency);
   const comp = AU.comp = C.createDynamicsCompressor(); comp.threshold.value = -24; comp.knee.value = 8; comp.ratio.value = 16; comp.attack.value = 0.001; comp.release.value = 0.25;
   AU.master.connect(AU.muffle); AU.muffle.connect(comp); comp.connect(AU.out);
 }
-// once a second: a sound that is stopped is started again, and a limiter jammed by a bad sample (it then stays
-// silent for good) is built anew
+function audioWake() { const C = AU.ctx; if (C && !AU.reopening && C.state !== 'running' && C.state !== 'closed') C.resume().catch(() => {}); }
+// lets go of the sound device and takes it again: the browser then opens the one Windows uses now
+async function audioReopen() {
+  const C = AU.ctx; if (!C || AU.reopening || C.state !== 'running') return;
+  AU.reopening = true;
+  try { await Promise.race([C.suspend(), new Promise(r => setTimeout(r, 1000))]); } catch (e) {}
+  AU.reopening = false; if (C === AU.ctx) C.resume().catch(() => {});
+}
+// the last resort: a new sound system. Everything that hangs on the old one is dropped and starts again by itself
+function audioRebuild() {
+  const old = AU.ctx; AU.ctx = null;
+  for (const u of UNITS) u.voice = null;
+  CYC.snd = null; COCKPIT.cur = COCKPIT.next = null; COCKPIT.last = {}; AU.busy = 0; AU.busyT = undefined; AU.muffle = AU.comp = null;
+  const rx = typeof VOICE !== 'undefined' ? [...VOICE.rx].map(([id, r]) => [id, r.src.mediaStream, r.on]) : [];
+  initAudio(); old.onstatechange = null; old.close().catch(() => {});
+  for (const [id, stream, on] of rx) { voiceRx(id, stream); const r = VOICE.rx.get(id); r.on = on; r.gate.gain.value = on ? 1.6 : 0; }
+}
+// once a second: a sound that is stopped is started again; one whose clock stands still although it says it is running
+// (the device is gone or hangs) is reopened, and after five seconds built anew; so is a limiter jammed by a bad sample
 function audioWatch() {
-  const C = AU.ctx; if (!C || C.state === 'closed') return;
-  if (C.state !== 'running') C.resume().catch(() => {});
+  const C = AU.ctx; if (!C || C.state === 'closed') { if (C) audioRebuild(); return; }
+  if (AU.reopening) return;
+  if (C.state !== 'running') { audioWake(); return; }
+  const t = C.currentTime; AU.still = t === AU.seen ? AU.still + 1 : 0; AU.seen = t;
+  if (AU.still >= 5) { audioRebuild(); return; }
+  if (AU.still === 2) { audioReopen(); return; }
   AU.scope.getFloatTimeDomainData(AU.probe);
   let bad = false; for (let i = 0; i < AU.probe.length; i++) if (!Number.isFinite(AU.probe[i])) { bad = true; break; }
   if (bad) audioChain();
 }
+// a filter whose pitch is moved is worked out anew for every sample; 128 samples at a time sounds the same and costs far less
+function slowRate(...ps) { for (const p of ps) if (p) try { p.automationRate = 'k-rate'; } catch (e) {} }
 const anow = () => AU.ctx.currentTime;
 // left and right swapped in the settings (headphones or a sound card that has them the other way round)
 const lrSign = () => typeof CFG !== 'undefined' && CFG.stereo === 'swap' ? -1 : 1;
@@ -186,18 +215,30 @@ function spot(pos, vol = 1, maxD = 2000) {
   _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y);
   const side = d > 0.5 ? (_v1.x * rx + _v1.z * rz) / d : 0;
   g.connect(f); if (p) { p.pan.value = clamp(side * 0.8 * lrSign(), -0.8, 0.8); f.connect(p); p.connect(AU.master); } else f.connect(AU.master);
+  // left plugged in, the chains of sounds long over pile up until the sound card chokes: unplugged after its last sound
+  g.held = 0; g.free = () => { g.disconnect(); f.disconnect(); if (p) p.disconnect(); }; queueMicrotask(() => { if (!g.held) g.free(); });
   return { n: g, t: anow() + Math.min(d / 343, 12) };
 }
+// Every sound costs processor time until it has died away. In a big battle hundreds of them overlap, the processor falls
+// behind and the sound breaks off. Past 50 at once the quietest are left out, the more the busier it is; past 130
+// only the player's own and the loud ones beside him are heard, past 200 none
+function sndRoom(dst, vol) {
+  const n = AU.load.n; if (n < 50) return true; if (n >= 200) return false;
+  return dst === AU.master || dst === AU.out || vol * (dst.gain ? dst.gain.value : 1) >= (n < 130 ? 0.004 * (n - 50) : 1);
+}
+function sndCount(dst, ...nodes) { const l = AU.load; l.n++; if (dst.free) dst.held++; nodes[0].onended = () => { l.n--; for (const q of nodes) q.disconnect(); if (dst.free && !--dst.held) dst.free(); }; }
 function burst(dst, t, filt, freq, q, dur, vol, att = 0.002) {
+  if (!sndRoom(dst, vol)) return;
   const C = AU.ctx, s = C.createBufferSource(); s.buffer = AU.noise; s.loop = true;   // the noise is two seconds long, a rumble is longer
   const f = C.createBiquadFilter(); f.type = filt; f.frequency.value = freq; f.Q.value = q;
   const g = C.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  s.connect(f); f.connect(g); g.connect(dst); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
+  s.connect(f); f.connect(g); g.connect(dst); sndCount(dst, s, f, g); s.start(t, Math.random() * 1.5); s.stop(t + dur + 0.05);
 }
 function tone(dst, t, type, f0, f1, dur, vol, att = 0.003) {
+  if (!sndRoom(dst, vol)) return;
   const C = AU.ctx, o = C.createOscillator(); o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t + dur);
   const g = C.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(dst); o.start(t); o.stop(t + dur + 0.05);
+  o.connect(g); g.connect(dst); sndCount(dst, o, g); o.start(t); o.stop(t + dur + 0.05);
 }
 const SND = {
   shot(pos, kind = 'ak', near = false) {
@@ -233,6 +274,7 @@ function loopVoice(kind) {
   const f = C.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 800;
   const p = C.createStereoPanner ? C.createStereoPanner() : null;
   g.connect(f); if (p) { f.connect(p); p.connect(AU.master); } else f.connect(AU.master);
+  slowRate(f.frequency, p && p.pan);
   const v = { g, f, p, kind, oscs: [] };
   if (kind === 'rotor') {
     const n = C.createBufferSource(); n.buffer = AU.noise; n.loop = true; const bp = C.createBiquadFilter(); bp.type = 'lowpass'; bp.frequency.value = 500;
@@ -261,7 +303,7 @@ function setVoice(v, pos, vol, rate) {
   else if (v.kind === 'jet') v.pitch.setTargetAtTime(700 + rate * 1400, t, 0.2);
   else { v.pitch.setTargetAtTime(32 + rate * 45, t, 0.15); v.pitch2.setTargetAtTime(33 + rate * 46, t, 0.15); }
 }
-function killVoice(v) { if (!v) return; try { v.g.gain.setTargetAtTime(0, anow(), 0.1); v.oscs.forEach(o => o.stop(anow() + 0.5)); } catch (e) {} }
+function killVoice(v) { if (!v) return; try { v.g.gain.setTargetAtTime(0, anow(), 0.1); v.oscs.forEach(o => o.stop(anow() + 0.5)); setTimeout(() => (v.p || v.f).disconnect(), 700); } catch (e) {} }
 
 // ======================= GAME STATE =======================
 const GAME = { state: 'menu', side: 'sov', mission: null, t: 0, lang: 'en' };

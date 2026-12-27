@@ -51,6 +51,7 @@ function engVoice(u) {
     for (const o of P.out) { v.props.push([osc('sawtooth', P.hz * o, gain(0.3, sh)).frequency, o]); if (P.two) v.props.push([osc('square', P.hz * 2 * o * 1.003, gain(P.two * 0.3, sh)).frequency, o * 2.006]); }
     const am = noise(0.05), lg = gain(P.two ? 0.5 : 0.2, v.propG.gain); filt(am, 'lowpass', 9, 0.5, lg);   // the air shakes it
   }
+  slowRate(f.frequency, p && p.pan, v.roar.frequency, v.hiss.frequency, v.howl && v.howl.frequency, v.propF && v.propF.frequency);
   return v;
 }
 const _engF = V3(), _engT = V3();

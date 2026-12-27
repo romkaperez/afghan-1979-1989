@@ -11,7 +11,7 @@ function blip(freq, vol) {
   const C = AU.ctx, t = anow(), o = C.createOscillator(), g = C.createGain();
   o.type = 'square'; o.frequency.value = freq * rand(0.94, 1.06);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0005, t + 0.045);
-  o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + 0.05);
+  o.connect(g); g.connect(AU.master); o.onended = () => g.disconnect(); o.start(t); o.stop(t + 0.05);
 }
 // o: shout (big, fast, no radio click), pitch (the speaker's voice), vol
 RADIO.say = function (text, o = {}) {
@@ -124,6 +124,7 @@ COCKPIT.get = (key, lang) => COCKPIT.buf[lang + '_' + key];COCKPIT.say = functio
   burst(out, t + len, 'bandpass', 1900, 0.9, 0.14, 0.4);   // and closing
   s.start(t); ns.start(now, Math.random() * 1.5); ns.stop(t + len + 0.2);
   COCKPIT.cur = { key, end: t + b.duration, nodes: [s, ns], out };
+  ns.onended = () => out.disconnect();
   s.onended = () => { if (COCKPIT.cur && COCKPIT.cur.nodes[0] === s) { COCKPIT.last[key] = anow(); COCKPIT.cur = null; const nx = COCKPIT.next; COCKPIT.next = null; if (nx) COCKPIT.say(nx); } };
 };
 COCKPIT.stop = function () {
