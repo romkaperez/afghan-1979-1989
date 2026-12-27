@@ -103,7 +103,7 @@ clearWorld = function () { for (const w of BW.L) w.off(); BW.L.length = BW.q.len
 // The hour of the battle on a wrist watch beside the map. With the change of day and night it follows the sun; elsewhere the
 // start is read from the height of the sun over that map.
 const CLK = { el: null, t: 0, key: '' };
-{ const c = CLK.el = document.createElement('canvas'); c.id = 'clock'; c.width = 184; c.height = 232; c.style.cssText = 'position:absolute;left:226px;bottom:62px;width:92px;height:116px'; $('hud').appendChild(c); const s = document.createElement('style'); s.textContent = '#hud.fpv #clock{visibility:hidden}'; document.head.appendChild(s); }
+{ const c = CLK.el = document.createElement('canvas'); c.id = 'clock'; c.width = 184; c.height = 232; c.style.cssText = 'position:absolute;left:226px;bottom:88px;width:92px;height:116px'; $('hud').appendChild(c); const s = document.createElement('style'); s.textContent = '#hud.fpv #clock{visibility:hidden}'; document.head.appendChild(s); }
 function clkHour() {   // 0..24
   if (CYC.on) return CYC.p * 24;
   const s = AT.cur && AT.cur.sun || [1, 0.5, 0], y = s[1] / Math.hypot(...s), h = Math.acos(clamp((0.28 - y) / 0.92, -1, 1)) / Math.PI * 12;
