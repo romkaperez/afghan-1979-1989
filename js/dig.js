@@ -330,24 +330,24 @@ function digUpdate(dt, B, busy, fx, fz, moving) {
   if (PL.w === 'shovel') {
     if (!MOUSE.l) DIG.lock = false;
     const here = PL.w === 'shovel' ? digRoomOf(B.pos) : null, mode = here ? 'room' : DIG.mode, want = busy || DIG.lock || !PL.onGround || PL.swim || moving > 0.6 || !MOUSE.l ? null : mode;
-    if (want !== DIG.kind) { DIG.kind = want; DIG.t = 0; }
+    if (want !== DIG.kind) { DIG.kind = want; DIG.t = 0; DIG.sndT = 0.28; }
     if (want) {
       DIG.t += dt * (PL.char && PL.char.fastTrap ? 1.4 : 1);
-      const need = DIG_NEED[want], d = want === 'para' ? 1.25 : want === 'trench' ? 1.3 : 4.8, x = B.pos.x + fx * d, z = B.pos.z + fz * d;
+      const need = DIG_NEED[want], d = want === 'para' ? 1.25 : want === 'trench' || want === 'punji' ? 1.3 : 4.8, x = B.pos.x + fx * d, z = B.pos.z + fz * d;
       if ((DIG.sndT -= dt) <= 0) {   // a stroke: the blade bites, earth flies
-        DIG.sndT = 0.55;
+        DIG.sndT = DIG_STROKE;
         if (AU.ctx) burst(AU.master, anow(), 'lowpass', 520, 1, 0.16, 0.22);
         debris(V3(B.pos.x + fx * 0.9, heightAt(B.pos.x + fx * 0.9, B.pos.z + fz * 0.9) + 0.1, B.pos.z + fz * 0.9), 3, 2.2, 0.5);
       }
-      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara', room: 'digRoom' };
+      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara', room: 'digRoom', punji: 'digPunji' };
       if ((DIG.msgT -= dt) <= 0) { DIG.msgT = 0.2; HUD.msg(tr(T[want]) + ' ' + Math.min(99, Math.floor(DIG.t / need * 100)) + '%'); }
       if (DIG.t >= need) {
         DIG.t = 0; DIG.kind = null; DIG.lock = true;
         if (want === 'room') { const q = digNext(here, fx, fz), no = digRoomCheck(q.x, q.z, q.yaw); if (no) HUD.msg(tr(no)); else { digBuild(8, q.x, 0, q.z, q.yaw); HUD.msg(tr('digRoomOk')); SND.clank(B.pos); } return; }
         const step = want === 'dug' ? Math.PI / 2 : Math.PI / 4, yaw = Math.round(PL.yaw / step) * step;
-        const why = digCheck(want, x, z, yaw);
+        const why = digCheck(want, x, z, yaw) || (want === 'punji' && groundH(x, z) - heightAt(x, z) > 0.1 ? 'digMeets' : null);
         if (why) HUD.msg(tr(why));
-        else { digBuild(DIG_TYPE[want], x, 0, z, yaw); HUD.msg(tr(T[want] + 'Ok')); SND.clank(B.pos); }
+        else { if (want === 'punji') tpDig(x, z, PL.side, PL.body); else digBuild(DIG_TYPE[want], x, 0, z, yaw); HUD.msg(tr(T[want] + 'Ok')); SND.clank(B.pos); }
       }
     }
   } else { DIG.kind = null; DIG.t = 0; }
@@ -369,7 +369,7 @@ function digCheck(kind, x, z, yaw) {
   const e = 1.5, n = _v1.set(groundH(x - e, z) - groundH(x + e, z), 2 * e, groundH(x, z - e) - groundH(x, z + e)).normalize();   // the slope of the ground as it was, not of the pits beside
   if (n.y < (kind === 'para' ? 0.8 : 0.85)) return 'digSteep';
   if (kind !== 'para' && Math.abs(x - roadX(z)) < 8) return 'digRoad';
-  const r = kind === 'para' ? 1.4 : kind === 'trench' ? 1.6 : 2.6, g = groundH(x, z);
+  const r = kind === 'para' ? 1.4 : kind === 'trench' || kind === 'punji' ? 1.6 : 2.6, g = groundH(x, z);
   for (const b of bldNear(x, z)) {
     if (!(x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1) || b.y1 < g + 0.3) continue;
     const own = DIG.list.find(D => D.solids.includes(b));
@@ -380,10 +380,14 @@ function digCheck(kind, x, z, yaw) {
   return null;
 }
 // the shovel swings while you dig
+// (k: 1 as the blade bites, -1 at the top of the stroke, in step with the sound; the earth on the blade is thrown aside)
+const DIG_STROKE = 0.9;
 function digPose(g, dt) {
   if (PL.w !== 'shovel' || !g) return;
-  if (DIG.kind) { const s = Math.sin(DIG.t / 0.55 * Math.PI * 2); g.position.set(0.2, -0.36 + s * 0.06, -0.55 - s * 0.08); g.rotation.x = -0.9 + s * 0.35; }
-  else g.rotation.x = lerp(g.rotation.x, -0.35, Math.min(1, dt * 8));
+  const f = 1 - DIG.sndT / DIG_STROKE, k = DIG.kind ? Math.cos(f * 6.283) : 0, on = DIG.kind ? 1 : 0, th = on * Math.max(0, Math.sin(f * 6.283)), e = Math.min(1, dt * 16);
+  if (g.userData.dirt) g.userData.dirt.visible = !!DIG.kind && f > 0.06 && f < 0.42;
+  if (on) g.position.set(lerp(g.position.x, 0.13 - th * 0.05, e), lerp(g.position.y, -0.27 - k * 0.07, e), lerp(g.position.z, -0.5 - k * 0.1, e));
+  g.rotation.set(lerp(g.rotation.x, on ? 0.1 - k * 0.62 : 0.62, on ? e : Math.min(1, dt * 24)), lerp(g.rotation.y, 0.28 + th * 0.25, e), lerp(g.rotation.z, on ? th * 0.7 : 0.12, e));
 }
 
 // ---- every frame: the pits cut in the ground near the camera; the lamps flicker and the real lights go to the

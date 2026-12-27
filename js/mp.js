@@ -319,6 +319,8 @@ function netEvent(e, c) {
   } else if (t === 'nx') { if (c) cxAim(e[1], +e[2], +e[3]);   // a guest's Kh-102: where it goes
   } else if (t === 'dq' && c) {   // a guest came in: everything dug before him
     for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(2), 0, +D.z.toFixed(2), +D.yaw.toFixed(3)]]);
+    for (const t of TRAPS) if (t.bot && t.armed) NET.direct.push([c, tpEv(t)]);
+  } else if (t === 'ta' || t === 'tr' || t === 'tb' || t === 'tv') { tpNet(c, e);   // the bots' mines and tripwires
   } else if (t === 'dg') {   // someone dug a parapet or a dugout, or set a lamp down
     digBuild(e[1] | 0, +e[2], +e[3], +e[4], +e[5] || 0, true);
     if (c) NET.rel.push([c, e]);

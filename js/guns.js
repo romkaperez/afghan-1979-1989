@@ -179,6 +179,35 @@ const gnDress = (f, R, L, more) => function (...a) {
   buildViewCG = gnDress(buildViewCG, [0, -0.05, 0.045], [0, -0.057, -0.26, 0.052], w => { for (const z of [-0.42, -0.3, 0.14, 0.36]) gnT(w, 0.0585, z - 0.007, z + 0.007, 0, S, 0, 0.0585, 24); gnGuard(w, -0.05, 0.03, -0.05, S, 0.0); gnT(w, 0.017, -0.24, -0.02, 0.062, D, -0.078, 0.014); gnT(w, 0.021, -0.27, -0.24, 0.062, D, -0.078, 0.018); gnBox(w, 0.02, 0.035, 0.05, S, 0.06, -0.01, 0.42); gnRope(w, [[0.03, -0.055, -0.38], [0.02, -0.2, -0.1], [0.03, -0.055, 0.34]], 0.004, D); });
   buildViewStinger = gnDress(buildViewStinger, [0, -0.045, 0.09], [0, -0.05, -0.34, 0.045], w => { for (const z of [-0.8, -0.5, -0.2, 0.3, 0.58]) gnT(w, 0.049, z - 0.012, z + 0.012, 0, D, 0, 0.049, 24); gnGuard(w, 0.0, 0.08, -0.05, S, 0.05); gnBox(w, 0.03, 0.05, 0.12, O, -0.05, 0.055, -0.06); gnBox(w, 0.004, 0.05, 0.006, S, -0.05, 0.1, -0.12); gnBox(w, 0.004, 0.05, 0.006, S, -0.05, 0.1, 0.0); gnT(w, 0.024, -0.16, -0.1, -0.085, S, 0.05, 0.024); });
   buildViewATGM = gnDress(buildViewATGM, [0, -0.06, -0.07], [0, -0.064, -0.34, 0.06], w => { for (const z of [-0.45, -0.2, 0.05, 0.3]) gnT(w, 0.066, z - 0.008, z + 0.008, 0, D, 0, 0.066, 24); gnGuard(w, -0.16, -0.08, -0.06, S, -0.12); gnBox(w, 0.05, 0.05, 0.16, D, -0.085, 0.075, -0.3); }); }
+// ---- the entrenching shovel: a dished five-sided blade with a ground edge, a riveted socket, an ash handle with a knob ----
+const SPADE_W = [[0, 0.066], [0.05, 0.074], [0.62, 0.077], [0.78, 0.066], [0.92, 0.036], [1, 0.006]];   // half width along the blade
+function gnSpade(w, L = 0.34) {   // the handle lies along z round 0, the blade forward (-z), its hollow side up; returns where the blade begins
+  const W = gnMat(0x9a7142, 'wood', 0.55), S = gnMat(0x3b4136, 'paint', 0.5, 0.3), E = gnMat(0xb4b6b0, 'metal', 0.28, 0.6), z0 = -L / 2 - 0.05, len = 0.2;
+  const wd = v => { for (let i = 1; i < SPADE_W.length; i++) if (v <= SPADE_W[i][0]) { const [a, p] = SPADE_W[i - 1], [b, q] = SPADE_W[i]; return lerp(p, q, (v - a) / (b - a)); } return 0; };
+  const dish = (u, v) => 0.017 * u * u * (1 - v * 0.55) + 0.012 * v * v - 0.006 - 0.004 * Math.exp(-u * u * 40) * (1 - v);   // curled sides, a rib down the middle
+  const sheet = (u0, u1, v0, v1, nu, nv, dy, mat, flip) => { const p = [], ix = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = lerp(u0, u1, i / nu), v = lerp(v0, v1, j / nv); p.push(u * wd(v), dish(u, v) + dy, z0 - v * len); } for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; if (flip) ix.push(a, c, b, b, c, d); else ix.push(a, b, c, b, d, c); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.setIndex(ix); g.computeVertexNormals(); part(w, g, mat); };
+  sheet(-1, 1, 0, 1, 16, 22, 0.0012, S); sheet(-1, 1, 0, 1, 16, 22, -0.0012, S, true);
+  for (const s of [[-1, -0.9, 0.3, 0.8], [0.9, 1, 0.3, 0.8], [-1, 1, 0.8, 1]]) { sheet(...s, 8, 10, 0.0018, E); sheet(...s, 8, 10, -0.0018, E, true); }   // worn bright by the ground
+  gnRope(w, [[-0.066, 0.011, z0], [-0.03, 0.001, z0 + 0.002], [0.03, 0.001, z0 + 0.002], [0.066, 0.011, z0]], 0.0035, S);   // the turned edge you put your foot on
+  { const g = CYL(0.0195, 0.0165, 0.13, 20); part(w, g, S, 0, 0, z0 + 0.055, Math.PI / 2); const t = new THREE.SphereGeometry(1, 16, 10); t.scale(0.0165, 0.0075, 0.075); part(w, t, S, 0, -0.002, z0 - 0.02); } for (const z of [0.045, 0.095]) part(w, CYL(0.0045, 0.0045, 0.043, 10), E, 0, 0, z0 + z, 0, 0, Math.PI / 2);
+  gnLathe(w, [[0.0165, -z0 - 0.1], [0.0168, 0.05], [0.0155, 0], [0.0165, -L / 2 + 0.03], [0.0195, -L / 2 - 0.01], [0.0255, -L / 2 - 0.03], [0.026, -L / 2 - 0.045], [0.018, -L / 2 - 0.058], [0, -L / 2 - 0.061]], W, 0, 20);
+  return z0;
+}
+const _gnDigViews = digViewModels;
+digViewModels = function (side) {
+  _gnDigViews(side); const g = VIEW.shovel; g.clear();
+  const w = grp(g), z0 = gnSpade(w); bake(w);
+  const sl = gnSleeve(side, PL.camo ? camoMat(PL.camo) : null), sk = gnSkin(side), l = grp(g), r = grp(g);
+  gnArms(l, null, [0, -0.014, -0.075, 0.0165], sl, sk); bake(l); gnArms(r, null, [0, -0.014, 0.125, 0.0165], sl, sk); bake(r); r.scale.x = -1;   // the right hand is the left one mirrored
+  const d = new THREE.SphereGeometry(1, 14, 9), P = d.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = 1 + 0.16 * Math.sin(x * 9 + z * 5) + 0.12 * Math.sin(z * 13 + y * 7); P.setXYZ(i, x * 0.056 * n, Math.max(-0.1, y) * 0.04 * n, z * 0.072 * n); } d.computeVertexNormals();
+  g.userData.dirt = part(g, d, DIG_MAT.heap, 0, 0.004, z0 - 0.095); g.userData.dirt.visible = false;
+  g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } });
+};
+sapShovel = function (m) {   // the sappers dig with the same one
+  if (!m.sapSh) { const g = m.sapSh = new THREE.Group(), w = grp(g); gnSpade(w, 0.5); w.rotation.x = -Math.PI / 2; w.scale.setScalar(1.15); bake(w); m.torso.add(g); g.position.set(0.02, 0.18, -0.42); }
+  return m.sapSh;
+};
 // a soldier near the camera carries the real thing instead of the rough shape
 const _gnMan = manMore, GN_AI = { ak: 'ak', akm: 'ak', pkm: 'pkm', svd: 'svd', bur: 'bur' };
 manMore = function (o) {

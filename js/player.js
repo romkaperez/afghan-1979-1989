@@ -203,7 +203,7 @@ function nearestUse() {
     const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
     if (d < 2.5 && d < bd && Math.abs(u.pos.y + u.m.cy - p.y) < 6) { bd = d; best = { kind: 'veh', u }; }
   }
-  if (PL.side === 'sov') for (const t of TRAPS) if (t.armed) { const d = t.pos.distanceTo(p); if (d < 2 && d < bd) { bd = d; best = { kind: 'trap', t }; } }
+  for (const t of TRAPS) if (t.armed && (t.bot ? t.side !== PL.side : PL.side === 'sov')) { const d = t.pos.distanceTo(p); if (d < 2 && d < bd) { bd = d; best = { kind: 'trap', t }; } }
   const mu = MISSION && MISSION.use && MISSION.use(p); if (mu && mu.d < bd) best = mu;
   return best;
 }
@@ -583,7 +583,7 @@ function updateOnFoot(dt, seat = null) {
   // holding E: clearing a trap or a mission task
   if (PL.useT > 0) {
     if (!KEY.KeyE || moving > 0.5) { PL.useT = 0; HUD.msg(tr('useStop')); }
-    else { PL.useT -= dt; if (PL.useT <= 0) { const w = PL.useWhat; if (w.kind === 'trap') { w.t.armed = false; scene.remove(w.t.mesh); HUD.msg(tr('trapCleared')); MISSION && MISSION.onClear && MISSION.onClear(w.t); } else if (w.done) w.done(); } }
+    else { PL.useT -= dt; if (PL.useT <= 0) { const w = PL.useWhat; if (w.kind === 'trap') { w.t.armed = false; scene.remove(w.t.mesh); tpGone(w.t); HUD.msg(tr('trapCleared')); MISSION && MISSION.onClear && MISSION.onClear(w.t); } else if (w.done) w.done(); } }
   }
   // swimming: a breaststroke, the head rises with each pull and sinks into the glide
   if (swimming) {

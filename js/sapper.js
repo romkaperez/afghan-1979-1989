@@ -112,6 +112,7 @@ function sapUpdate(dt) {
   if (SAP.q.length && (SAP.qt -= dt) <= 0) { SAP.qt = 0.25; const [w, it] = SAP.q.shift(); if (w.items.includes(it)) sapDone(w, it); }
   if ((SAP.t -= dt) > 0) return; SAP.t = 1;
   const eyes = [camera.position]; if (PL.body) eyes.push(PL.body.pos); for (const u of UNITS) if (u.remote && u.alive) eyes.push(u.pos);
+  tpPlan(eyes);   // mines and tripwires (mines.js)
   let made = SAP.q.length > 0;
   for (const p of M.pts) {
     const side = p.owner; if (side !== 'sov' && side !== 'muj') continue;
@@ -157,7 +158,7 @@ function sapDig(u, J, dt, near) {
   it.p += dt; J.ph = (J.ph || 0) + dt * 4.2;
   if (near) {
     const s = Math.sin(J.ph), g = sapShovel(m); g.visible = true; m.gun.visible = false;
-    m.torso.rotation.x = -0.55 + s * 0.28; m.arms.forEach((a, i) => { a.sh.rotation.set(0.75 + s * 0.35, 0, i ? 0.3 : -0.3); a.el.rotation.set(0.5, 0, 0); }); g.rotation.x = -0.75 + s * 0.4;
+    m.torso.rotation.x = -0.55 + s * 0.28; m.arms.forEach((a, i) => { a.sh.rotation.set(0.75 + s * 0.35, 0, i ? 0.3 : -0.3); a.el.rotation.set(0.5, 0, 0); }); { const a = 0.75 + s * 0.35, h = m.arms[0].sh.position; g.rotation.x = 1.2 + s * 0.12; g.position.set(0, h.y - 0.28 * Math.cos(a) - 0.3 * Math.cos(a + 0.5), h.z - 0.28 * Math.sin(a) - 0.3 * Math.sin(a + 0.5)); }   // in the hands, the blade forward and down
     if ((J.sn = (J.sn || 0) - dt) <= 0) {
       J.sn = 1.5; const p = V3(lerp(u.pos.x, it.x, 0.6), 0, lerp(u.pos.z, it.z, 0.6)), d = camera.position.distanceTo(u.pos); p.y = heightAt(p.x, p.z) + 0.15;
       if (d < 120) { debris(p, 3, 2.4, 0.5); for (let i = 0; i < 3; i++) SMOKE.add(p.x, p.y, p.z, rand(-1, 1), rand(1, 2), rand(-1, 1), rand(0.5, 1), 0.2, 0.9, 0x9a8260, 0xb8a684, 0.5, 0, 1.5, 3); }
@@ -170,6 +171,7 @@ const _sapMan = updateMan;
 updateMan = function (u, dt) {
   const A = u.ai, J = A && A.sap;
   if (!J) { _sapMan(u, dt); return sapSmooth(u, dt); }
+  if (J.lay) return tpLay(u, J, dt);
   const w = J.w, s = J.slot, it = J.digs, T = A.target && A.target.alive ? A.target : null;
   if (!u.alive || u.inVeh || u.chute || A.mode !== 'hold' || u.side !== w.side || it && !w.items.includes(it) || s && s.k === 'g' && (!w.gun || !w.gun.alive || w.gun.player || w.gun.side !== u.side)) { sapDrop(u); _sapMan(u, dt); return; }
   const near = camera.position.distanceToSquared(u.pos) < 200 * 200;
