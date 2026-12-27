@@ -4,7 +4,7 @@
 // player's side takes and each warhead shot down brings it down a little. From step 3 (40%) both sides get tactical
 // warheads: the player calls his from the N menu (4), the enemy picks our thickest troops. At 100% the race
 // for the last bomb starts (tsar.js): the side that drops its biggest bomb first wins.
-// The warhead is carried by a real bomber (Tu-160, B-52): shoot it down before the drop and there is no blast. A player can
+// The warhead is carried by a real bomber (Tu-160 or Su-24, B-52 or F-16): shoot it down before the drop and there is no blast. A player can
 // fly such a bomber himself: the warhead is one of its loads. In a network game the host runs the scale, the charges and the
 // calls and sends them round (nkPack, nkSay); every player sees the blast from his own copy of the bomb.
 const NK = { R: 700, W: 1500, kill: 180, radR: 450, radT: 180, fly: 25, min: 900, steps: [40, 65, 85, 100], gap: { 3: 150, 2: 95, 1: 60 }, rate: 0.05, boom: 6, take: 4, save: 3, alt: 1000, back: 8000, spd: 185, hp: 950, sink: 45, rel: 600 };
@@ -16,9 +16,9 @@ PHP.tacnuke = 400;
 
 // ---- the battles ----
 const NK_PRE = {
-  ru: 'Ядерная эскалация: большая война, в которой побеждает тот, кто первым сбросит главную бомбу. Шкала эскалации растёт со временем и от каждого взрыва. С третьей ступени обе стороны получают тактические заряды: N, затем 4. Заряд несёт бомбардировщик: собьёте его, и взрыва не будет. Можно и самому сесть за Ту-160 или B-52. Захват точек и сбитые бомбардировщики снижают шкалу. При 100% начинается отсчёт до обмена стратегическими ударами: проиграют все. Победите раньше. ',
-  uk: 'Ядерна ескалація: велика війна, у якій перемагає той, хто перший скине головну бомбу. Шкала ескалації росте з часом і від кожного вибуху. З третього ступеня обидві сторони отримують тактичні заряди: N, потім 4. Заряд несе бомбардувальник: зіб’єте його, і вибуху не буде. Можна й самому сісти за Ту-160 чи B-52. Захоплення точок і збиті бомбардувальники знижують шкалу. При 100% починається відлік до обміну стратегічними ударами: програють усі. Переможіть раніше. ',
-  en: 'Nuclear escalation: a total war won by whoever drops the biggest bomb first. The escalation scale climbs with time and with every blast. From step three both sides get tactical warheads: N, then 4. A bomber carries the warhead: shoot it down and there is no blast. You can also fly a Tu-160 or a B-52 yourself. Taking points and shooting bombers down lowers the scale. At 100% the race starts: the USSR has a Tu-95 with the Tsar Bomba, the mujahideen an American B-52 with the B53 bomb (N, then 5). Whoever drops first wins. ',
+  ru: 'Ядерная эскалация: большая война, в которой побеждает тот, кто первым сбросит главную бомбу. Шкала эскалации растёт со временем и от каждого взрыва. С третьей ступени обе стороны получают тактические заряды: N, затем 4. Заряд несёт бомбардировщик: собьёте его, и взрыва не будет. Можно и самому сесть за Су-24 или Ту-160, F-16 или B-52. Захват точек и сбитые бомбардировщики снижают шкалу. При 100% начинается отсчёт до обмена стратегическими ударами: проиграют все. Победите раньше. ',
+  uk: 'Ядерна ескалація: велика війна, у якій перемагає той, хто перший скине головну бомбу. Шкала ескалації росте з часом і від кожного вибуху. З третього ступеня обидві сторони отримують тактичні заряди: N, потім 4. Заряд несе бомбардувальник: зіб’єте його, і вибуху не буде. Можна й самому сісти за Су-24 чи Ту-160, F-16 чи B-52. Захоплення точок і збиті бомбардувальники знижують шкалу. При 100% починається відлік до обміну стратегічними ударами: програють усі. Переможіть раніше. ',
+  en: 'Nuclear escalation: a total war won by whoever drops the biggest bomb first. The escalation scale climbs with time and with every blast. From step three both sides get tactical warheads: N, then 4. A bomber carries the warhead: shoot it down and there is no blast. You can also fly a Su-24 or a Tu-160, an F-16 or a B-52 yourself. Taking points and shooting bombers down lowers the scale. At 100% the race starts: the USSR has a Tu-95 with the Tsar Bomba, the mujahideen an American B-52 with the B53 bomb (N, then 5). Whoever drops first wins. ',
 };
 const NUKE_BATTLES = ['valley', 'pass', 'green', 'desert', 'gorge', 'airbase'].map(id => {
   const w = WAR_BATTLES.find(b => b.base === id), pre = s => { const o = {}; for (const l of ['ru', 'uk', 'en']) o[l] = NK_PRE[l] + w.brief[s][l].slice(WAR_PRE[l].length); return o; };
@@ -70,7 +70,7 @@ function nkHud() {
   if (K.fin) h += tsHud(K);
   for (const q of K.inc) {
     const d = Math.hypot(q.x - me.x, q.z - me.z), near = d < (q.big ? 2500 : NK.R + 100), km = d => d < 1000 ? Math.round(d) + ' ' + tr('u_m') : (d / 1000).toFixed(1) + ' ' + tr('u_km');
-    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${(q.cm === 2 ? tr('cxM') + ' ' + cxName(q.side) : tr('veh_' + (q.big ? tsPlane : nkPlane)(q.side)))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
+    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${(q.cm === 2 ? tr('cxM') + ' ' + cxName(q.side) : tr('veh_' + (q.ty || (q.big ? tsPlane : nkPlane)(q.side))))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
     h += `<div style="color:${near ? '#ff5a3c' : '#e8c9a0'}">☢ ${tr('nkHit')} ${nkPoint(q.x, q.z)}: ${Math.max(0, Math.ceil(q.t))} ${tr('u_s')} · ${km(d)}${near ? ' · ' + tr('nkRun') : ''}</div>`;
   }
   if (K.zones.some(z => Math.hypot(z.x - me.x, z.z - me.z) < NK.radR)) h += `<div style="color:#b7f05a">☢ ${tr('nkRad')}</div>`;
@@ -104,10 +104,11 @@ function nkSay(code, side, x, z) {
 // ---- a call: one bomber with one warhead, from NK.back metres away ----
 function nkLaunch(x, z, side, from) {
   const K = MISSION.nk; if (K.ch[side] < 1) return null; K.ch[side]--;
-  const p = V3(x, heightAt(x, z), z), a = strikeHeading(p, 2), sx = x + Math.sin(a) * NK.back, sz = z + Math.cos(a) * NK.back, u = addVeh(nkPlane(side), side, sx, sz, a, { alt: 0, crew: true });
+  const p = V3(x, heightAt(x, z), z), a = strikeHeading(p, 2), sx = x + Math.sin(a) * NK.back, sz = z + Math.cos(a) * NK.back, ty = Math.random() < 0.5 ? side === 'muj' ? 'f16' : 'su24' : nkPlane(side), u = addVeh(ty, side, sx, sz, a, { alt: 0, crew: true });
+  if (!u.S.high) u.S = Object.assign({}, u.S, { high: true });   // the Su-24 and the F-16 fly this strike like the heavy bombers
   u.pos.y = Math.max(p.y + NK.alt, heightAt(sx, sz) + 400); u.speed = NK.spd; u.hp = u.maxHp = NK.hp; u.ammoB = 1; u.ammoC = 0; u.bombK = 'tacnuke'; u.nkBy = from || null;
   Object.assign(u.ai, { alt: NK.alt, strike: p, big: 3, dropT: 0, load: 1 });
-  const q = u.nk = { x, z, side, t: NK.back / NK.spd, u, p: null, b: u.pos }; K.inc.push(q); nkSay('go', side, x, z); return q;
+  const q = u.nk = { x, z, side, ty, t: NK.back / NK.spd, u, p: null, b: u.pos }; K.inc.push(q); nkSay('go', side, x, z); return q;
 }
 const _nkHeavy = callHeavy;
 callHeavy = function (p, side, kind, by = null) {
@@ -263,12 +264,12 @@ function nkRule(M, K, dt) {   // alone or on the host
 function nkPack() {
   const K = MISSION && MISSION.nk; if (!K) return null; const R = Math.round;
   return { e: r2(K.esc), c: [K.ch.sov, K.ch.muj], g: [r2(K.gT.sov), r2(K.gT.muj)], n: K.fin ? 1 : 0, l: [r2(K.big.sov), r2(K.big.muj)], b: K.booms, z: K.zones.map(z => [R(z.x), R(z.z), r2(z.t)]),
-    i: K.inc.map(q => [R(q.x), R(q.z), q.side, r2(q.t), q.b ? [R(q.b.x), R(q.b.y), R(q.b.z), R((q.p || q.u).vel.x), R((q.p || q.u).vel.z)] : 0, q.big || 0, q.cm || 0]) };
+    i: K.inc.map(q => [R(q.x), R(q.z), q.side, r2(q.t), q.b ? [R(q.b.x), R(q.b.y), R(q.b.z), R((q.p || q.u).vel.x), R((q.p || q.u).vel.z)] : 0, q.big || 0, q.cm || 0, q.ty || 0]) };
 }
 function nkUnpack(d) {
   const K = MISSION && MISSION.nk; if (!K || !d) return;
   K.esc = d.e; [K.ch.sov, K.ch.muj] = d.c; [K.gT.sov, K.gT.muj] = d.g; K.fin = !!d.n; [K.big.sov, K.big.muj] = d.l; K.booms = d.b; K.zones = d.z.map(z => ({ x: z[0], z: z[1], t: z[2] }));
-  K.inc = d.i.map(q => ({ x: q[0], z: q[1], side: q[2], t: q[3], u: null, p: null, b: q[4] ? V3(q[4][0], q[4][1], q[4][2]) : null, v: q[4] ? V3(q[4][3], 0, q[4][4]) : null, big: q[5], cm: q[6] }));
+  K.inc = d.i.map(q => ({ x: q[0], z: q[1], side: q[2], t: q[3], u: null, p: null, b: q[4] ? V3(q[4][0], q[4][1], q[4][2]) : null, v: q[4] ? V3(q[4][3], 0, q[4][4]) : null, big: q[5], cm: q[6], ty: q[7] }));
 }
 
 // ---- the look: the fireball, the mushroom, the flash, the ash in the sky ----
