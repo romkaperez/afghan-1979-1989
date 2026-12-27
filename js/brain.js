@@ -17,7 +17,7 @@ const brArms = (side, role, n) => { const L = BR_MIX[side][role], o = Math.floor
 function brLook(side, weapon, role) {
   const b = MAP ? MAP.biome : 'mountain', snow = b === 'snow' && Math.random() < 0.6;
   if (side === 'sov') {
-    if (role === 'storm') return { camo: snow ? 'snow' : b === 'desert' ? 'sand' : 'butan', hat: Math.random() < 0.55 ? 'beret' : 'helmet' };
+    if (role === 'storm') return { camo: snow ? 'snow' : b === 'desert' ? 'sand' : 'butan', hat: 'vdv' };
     if (role === 'hold') return { camo: b === 'green' ? 'kzs' : 'afganka', hat: 'helmet' };
     if (role === 'scout') return { camo: snow ? 'snow' : b === 'green' ? 'kzs' : 'gorka', hat: 'panama', ghillie: weapon === 'svd' };
     return aiLook(side, weapon);

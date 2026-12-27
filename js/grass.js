@@ -35,16 +35,21 @@ function grMat() {
   };
   return knHook(m, [0, 0], 'grass');
 }
+// how thick and how far: the sliders of the settings; until they are moved it follows the quality of the picture
+const grDens = () => CFG.grassD ?? { low: 0, mid: 1, high: 1 }[CFG.gfx] ?? 0.8, grDist = () => CFG.grassR ?? (CFG.gfx === 'high' ? 80 : 55), grKey = () => CFG.gfx + '|' + grDens() + '|' + grDist();
+Object.assign(NUKE_STR.ru, { grassD: 'Густота травы', grassR: 'Дальность травы', grassOff: 'выкл', mtr: 'м' }); Object.assign(NUKE_STR.uk, { grassD: 'Густота трави', grassR: 'Дальність трави', grassOff: 'вимк', mtr: 'м' }); Object.assign(NUKE_STR.en, { grassD: 'Grass density', grassR: 'Grass distance', grassOff: 'off', mtr: 'm' });
+function grUI() { $('sGrD').value = grDens(); $('sGrR').value = grDist(); $('sGrDV').textContent = grDens() > 0 ? Math.round(grDens() * 100) + '%' : tr('grassOff'); $('sGrRV').textContent = grDist() + ' ' + tr('mtr'); }
+$('sGrD').oninput = e => { CFG.grassD = +e.target.value; grUI(); }; $('sGrR').oninput = e => { CFG.grassR = +e.target.value; grUI(); };
 initGrass = function () {
   for (const k of ['near', 'far']) if (GR[k]) { if (GR[k].m.parent) GR[k].m.parent.remove(GR[k].m); GR[k].m.geometry.dispose(); GR[k].m.material.dispose(); GR[k] = null; }
   GRASS.mesh = null; GR.cells.clear(); grClear();
   const T = { green: [0x7d9a45, 0.6], desert: [0xb09b62, 0.18], snow: [0x9c9a70, 0.08], mountain: [0x97944f, 0.45], valley: [0x7d9444, 0.8], winter: [0xa8a890, 0.015], oasis: [0x8d9c48, 0.32], forest: [0x668f3a, 0.95], trench: [0x958c4e, 0.75] }, tint = (T[MAP.look] || T[MAP.biome] || [0x8a854a, 0.4]).slice();
   if ((MAP.base || MAP.id) === 'town') tint[1] = 0.55;
-  GRASS.base = tint[1]; if (CFG.gfx === 'low') return;
-  const hi = CFG.gfx === 'high'; GRASS.dens = Math.min(1, tint[1] * (hi ? 1.7 : 1.3));
+  GRASS.base = tint[1]; const gd = grDens(), gr = grDist(); if (gd <= 0) return;
+  const hi = CFG.gfx === 'high', q = Math.sqrt(Math.max(1, gd)), qf = q / Math.sqrt(Math.max(1, gr / 80)); GRASS.dens = Math.min(1, tint[1] * 1.7) * Math.min(1, gd);
   GR.cA = new THREE.Color(tint[0]).convertSRGBToLinear(); GR.cB = new THREE.Color(0xb8a566).convertSRGBToLinear();
   const layer = (geo, R, cell, step, big) => { const n = Math.ceil((R * 2 / cell + 2) ** 2 * 0.82), m = new THREE.InstancedMesh(geo, grMat(), n); m.setColorAt(0, GR.cA); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; WORLD.group.add(m); return { m, R, cell, step, big, n, cx: 1e9, cz: 1e9 }; };
-  GR.near = layer(grTuft(hi ? 13 : 9, 3, 0.3, 0.017, 1), hi ? 27 : 19, hi ? 0.56 : 0.75, 2.5, 1); GR.far = layer(grTuft(hi ? 9 : 7, 1, 0.55, 0.04, 2), hi ? 78 : 52, hi ? 1.15 : 1.55, 6, 1.25);
+  GR.near = layer(grTuft(hi ? 13 : 9, 3, 0.3, 0.017, 1), Math.min(hi ? 27 : 20, gr * 0.5), (hi ? 0.56 : 0.72) / q, 2.5, 1); GR.far = layer(grTuft(hi ? 9 : 7, 1, 0.55, 0.04, 2), gr, (hi ? 1.15 : 1.45) / qf, Math.max(4, gr * 0.08), 1.25);
   GRASS.mesh = GR.near.m;
 };
 // what grows in a cell: worked out once, then remembered
@@ -100,7 +105,7 @@ function grTread(dt, p) {
 updateGrass = function (dt, p) {
   GRASS.time.value += dt; if (!GR.near || !p) return;
   if (PIT.list.length !== GR.pits) { const n = GR.pits; GR.pits = PIT.list.length; if (n > GR.pits || PIT.list.slice(n).some(q => Math.hypot(q.cx - p.x, q.cz - p.z) < 90)) { GR.cells.clear(); GR.near.cx = GR.far.cx = 1e9; } }
-  if (GR.cells.size > 60000) GR.cells.clear();
+  if (GR.cells.size > 260000) GR.cells.clear();
   if (Math.hypot(p.x - GR.near.cx, p.z - GR.near.cz) > GR.near.step) grScatter(GR.near, p.x, p.z); else if (Math.hypot(p.x - GR.far.cx, p.z - GR.far.cz) > GR.far.step) grScatter(GR.far, p.x, p.z);
   if ((GR.t += dt) > 0.05) { grTread(GR.t, p); GR.t = 0; }
 };

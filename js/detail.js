@@ -12,7 +12,8 @@ for (const [n, sx, sy, k] of [['green', 1.9, 1.15, 0.6], ['greenD', 0.9, 0.7, 0.
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP, vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vOP, vON; uniform vec2 dkS; uniform float dkK, dkC;
+        varying vec3 vOP, vON; float dkHt = 0.0; uniform vec2 dkS; uniform float dkK, dkC;
+        vec3 dkBump(vec3 n, float h) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, n), b = cross(n, sx); float d = dot(sx, a); vec3 g = sign(d) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(d) * n - g); }
         float dkH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float dkN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dkH(i), dkH(i + vec2(1, 0)), f.x), mix(dkH(i + vec2(0, 1)), dkH(i + vec2(1, 1)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -25,7 +26,9 @@ for (const [n, sx, sy, k] of [['green', 1.9, 1.15, 0.6], ['greenD', 0.9, 0.7, 0.
           vec2 ch = floor(q * 90.0); float chip = step(0.95, dkH(ch)) * step(0.62, dkN(q * 2.3 + 11.0)) * (1.0 - smoothstep(0.012, 0.05, e)) * clamp(0.007 / fw, 0.0, 1.0);   // paint knocked off along the joints
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.32, 0.3), chip * 0.4);
           float dirt = dkN(q * vec2(5.0, 1.1)) * 0.6 + dkN(q * 0.9) * 0.4;
-          diffuseColor.rgb *= 1.0 + dkK * (-0.5 * ln - 0.28 * rt + (dkH(id) - 0.5) * 0.12 - 0.22 * smoothstep(0.45, 0.85, dirt)); }`);
+          diffuseColor.rgb *= 1.0 + dkK * (-0.5 * ln - 0.28 * rt + (dkH(id) - 0.5) * 0.12 - 0.22 * smoothstep(0.45, 0.85, dirt));
+          dkHt = -0.0035 * ln + 0.0022 * rt + dkN(q * 3.1) * 0.012 * dkK + (fw < 0.03 ? dkN(q * 75.0) * 0.0006 * clamp(0.01 / fw, 0.0, 1.0) : 0.0); }`)
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal = dkBump(normal, dkHt);');
   };
   m.needsUpdate = true;
 }

@@ -207,7 +207,7 @@ function manMore(o) {
   const ring = (g, r, t, mat, x, y, z, rx = Math.PI / 2, rz = 0, sx = 1) => { const q = new THREE.TorusGeometry(r, t, 5, 14); q.scale(sx, 1, 1); return part(g, q, mat, x, y, z, rx, 0, rz); };
   legs.forEach((l, i) => {
     const s = i ? 1 : -1; for (const y of [-0.12, -0.2, -0.36]) ring(l.th, 0.088 - y * -0.03, 0.007, pants, 0, y, 0, Math.PI / 2 + 0.12 * (y < -0.15 ? -1 : 1)); part(l.th, BOX(0.012, 0.42, 0.012), pants, s * 0.092, -0.22, 0); part(l.th, BOX(0.045, 0.05, 0.13), pants, s * 0.092, -0.175, 0); part(l.th, CYL(0.009, 0.009, 0.01, 6), met, s * 0.124, -0.185, 0, 0, 0, Math.PI / 2);
-    if (helmet || side === 'sov' && look.camo === 'butan') { const k = part(l.kn, BOX(0.115, 0.13, 0.035), gear, 0, -0.005, -0.078); k.updateMatrix(); part(l.kn, BOX(0.09, 0.09, 0.02), blk, 0, 0, -0.098); for (const y of [-0.045, 0.045]) ring(l.kn, 0.079, 0.009, gear, 0, y, 0); }
+    if (helmet || look.hat === 'vdv' || side === 'sov' && look.camo === 'butan') { const k = part(l.kn, BOX(0.115, 0.13, 0.035), gear, 0, -0.005, -0.078); k.updateMatrix(); part(l.kn, BOX(0.09, 0.09, 0.02), blk, 0, 0, -0.098); for (const y of [-0.045, 0.045]) ring(l.kn, 0.079, 0.009, gear, 0, y, 0); }
     ring(l.kn, 0.064, 0.012, lea, 0, -0.225, 0); part(l.kn, BOX(0.03, 0.025, 0.02), met, s * 0.06, -0.225, -0.03); part(l.kn, BOX(0.112, 0.05, 0.09), blk, 0, -0.455, 0.075);
   });
   arms.forEach((a, i) => {
@@ -239,7 +239,7 @@ function manBake(body) {
   for (const g of list) {
     const gs = [], old = []; for (const c of g.children) if (c.isMesh && !c.userData.keep && !Array.isArray(c.material) && !c.material.map && !c.material.transparent && c.material !== M.glass && c.material.color) old.push(c);
     if (old.length < 2) continue;
-    for (const c of old) { c.updateMatrix(); const q = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrix); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); const n = q.attributes.position.count, col = new Float32Array(n * 3), v = c.material.color; for (let i = 0; i < n; i++) { col[i * 3] = v.r; col[i * 3 + 1] = v.g; col[i * 3 + 2] = v.b; } q.setAttribute('color', new THREE.BufferAttribute(col, 3)); gs.push(q); g.remove(c); }
+    for (const c of old) { c.updateMatrix(); const q = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrix); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); const n = q.attributes.position.count, col = new Float32Array(n * 3), v = c.material.color; for (let i = 0; i < n; i++) { col[i * 3] = v.r; col[i * 3 + 1] = v.g; col[i * 3 + 2] = v.b; } q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.setAttribute('sfK', new THREE.BufferAttribute(new Float32Array(n).fill(c.material.userData.sf ? 0 : c.material.roughness > 0.85 ? 1 : 0), 1)); gs.push(q); g.remove(c); }
     const o = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(gs), MANM); o.castShadow = o.receiveShadow = true; o.userData.keep = true; g.add(o);
   }
 }

@@ -38,7 +38,7 @@ function part(par, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.castShadow = m.receiveShadow = true; par.add(m); return m;
 }
 const BOX = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const CYL = (rt, rb, h, s = 14) => new THREE.CylinderGeometry(rt, rb, h, s);
+const CYL = (rt, rb, h, s = Math.max(rt, rb) > 0.12 ? 22 : 14) => new THREE.CylinderGeometry(rt, rb, h, s);
 const grp = (par, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); par.add(g); return g; };
 // a tube lying along Z
 function tubeZ(par, r, len, mat, x, y, z, s = 12, r2 = r) { return part(par, CYL(r2, r, len, s), mat, x, y, z, Math.PI / 2); }
@@ -522,6 +522,7 @@ function buildSoldier(side, weapon, look = {}) {
   const hatC = look.camo ? cloth : smat(C.hat);
   if (hat === 'panama') { part(head, CYL(0.1, 0.12, 0.085, 14), hatC, 0, 0.095, 0); part(head, CYL(0.122, 0.122, 0.022, 14), gear, 0, 0.065, 0); const g = CYL(0.12, 0.205, 0.035, 16); part(head, g, hatC, 0, 0.045, 0); part(head, BOX(0.02, 0.02, 0.008), smat(0xa8241c, 0.4), 0, 0.1, -0.113); }
   else if (hat === 'helmet') { part(head, new THREE.SphereGeometry(0.15, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), smat(0x4a5638, 0.6), 0, 0.02, 0).scale.set(0.95, 0.98, 1.08); const g = new THREE.TorusGeometry(0.149, 0.009, 5, 18); g.scale(0.96, 1.09, 1); part(head, g, smat(0x3a4430, 0.6), 0, 0.02, 0, Math.PI / 2); for (const s of [-1, 1]) { part(head, BOX(0.01, 0.15, 0.016), lea, s * 0.103, -0.045, -0.02, 0, 0, s * 0.14); ball(head, 0.009, met, s * 0.142, 0.05, 0.03); } part(head, BOX(0.12, 0.012, 0.016), lea, 0, -0.122, -0.03); }
+  else if (hat === 'vdv') { part(head, new THREE.SphereGeometry(0.15, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.53), smat(0x4c5434, 0.8), 0, 0.02, 0).scale.set(0.95, 0.98, 1.08); part(head, CYL(0.1, 0.088, 0.12, 16), smat(0x6b6a4c, 0.95), 0, -0.075, -0.012); }   // the helmet and the neck gaiter pulled up (the rest: vdvHead)
   else if (hat === 'beret') { const g = new THREE.SphereGeometry(0.13, 12, 6); g.scale(1.05, 0.35, 1.05); part(head, g, smat(0x2b4f8a, 0.8), 0.03, 0.1, 0); }
   else if (hat === 'tank') { part(head, new THREE.SphereGeometry(0.14, 12, 8), smat(0x1d1c1a, 0.9), 0, 0.03, 0.01); for (const s of [-1, 1]) part(head, BOX(0.04, 0.09, 0.08), smat(0x1d1c1a), s * 0.13, -0.02, 0); }
   else if (hat === 'pilot') { part(head, new THREE.SphereGeometry(0.155, 14, 10), smat(0xd8d8d0, 0.4), 0, 0.03, 0.01); part(head, BOX(0.2, 0.07, 0.05), smat(0x222a30, 0.1), 0, 0.03, -0.13); }
@@ -713,7 +714,7 @@ function buildCabin(type, side, n) {
   const seats = [], per = Math.max(1, Math.floor((L - 1.1) / 0.62));
   for (const s of [-1, 1]) for (let i = 0; i < per; i++) seats.push([s, L / 2 - 0.55 - i * 0.62]);
   const me = seats.shift(); seats.sort((a, b) => b[1] - a[1]);
-  const men = [], hats = side === 'sov' ? ['panama', 'helmet', 'panama', 'beret'] : [undefined];
+  const men = [], hats = side === 'sov' ? ['panama', 'helmet', 'vdv', 'vdv'] : [undefined];
   for (let i = 0; i < Math.min(n, seats.length); i++) {
     const [s, z] = seats[i], m = buildSoldier(side, pick(['ak', 'ak', 'ak', 'pkm', 'rpg']), { hat: pick(hats) });
     sitPose(m); m.root.position.set(s * (W / 2 - 0.3), 0, z); m.root.rotation.y = s < 0 ? -Math.PI / 2 : Math.PI / 2; g.add(m.root);

@@ -43,14 +43,14 @@ let MISSION = null;
 function aiLook(side, weapon) {
   if (side !== 'sov') return {};
   const b = MAP ? MAP.biome : 'mountain';
-  return { camo: b === 'green' ? pick(['butan', 'kzs']) : b === 'snow' ? pick(['gorka', 'snow']) : b === 'desert' ? pick(['afganka', 'sand']) : pick(['afganka', 'afganka', 'gorka']), hat: weapon === 'pkm' || Math.random() < 0.25 ? 'helmet' : 'panama' };
+  return { camo: b === 'green' ? pick(['butan', 'kzs']) : b === 'snow' ? pick(['gorka', 'snow']) : b === 'desert' ? pick(['afganka', 'sand']) : pick(['afganka', 'afganka', 'gorka']), hat: weapon === 'pkm' ? 'helmet' : pick(['vdv', 'vdv', 'helmet', 'panama']) };
 }
 
 // ======================= CHARACTERS AND LOADOUT =======================
 const CHARS = {
   sov: [
     { id: 'rifle', name: { ru: 'Мотострелок', uk: 'Мотострілець' }, desc: { ru: 'Надёжный боец: автомат и РПГ-7.', uk: 'Надійний боєць: автомат і РПГ-7.' }, hp: 100, spd: 1, gren: 4, band: 3, hat: 'panama', pri: 'ak74', sec: 'rpg' },
-    { id: 'desant', name: { ru: 'Десантник ВДВ', uk: 'Десантник ВДВ' }, desc: { ru: 'Быстрее и крепче, голубой берет, пять гранат.', uk: 'Швидший і міцніший, блакитний берет, п’ять гранат.' }, hp: 115, spd: 1.12, gren: 5, band: 3, hat: 'beret', pri: 'aks74u', sec: 'rpg' },
+    { id: 'desant', name: { ru: 'Десантник ВДВ', uk: 'Десантник ВДВ' }, desc: { ru: 'Быстрее и крепче, шлем, чёрные очки и баф, пять гранат.', uk: 'Швидший і міцніший, шолом, чорні окуляри й баф, п’ять гранат.' }, hp: 115, spd: 1.12, gren: 5, band: 3, hat: 'vdv', pri: 'aks74u', sec: 'rpg' },
     { id: 'mg', name: { ru: 'Пулемётчик', uk: 'Кулеметник' }, desc: { ru: 'ПКМ на сотню патронов, в каске. Бегает медленнее.', uk: 'ПКМ на сотню набоїв, у касці. Бігає повільніше.' }, hp: 115, spd: 0.95, gren: 3, band: 3, hat: 'helmet', pri: 'pkm', sec: 'none' },
     { id: 'at', name: { ru: 'Гранатомётчик', uk: 'Гранатометник' }, desc: { ru: 'Шесть выстрелов к РПГ-7 против брони.', uk: 'Шість пострілів до РПГ-7 проти броні.' }, hp: 100, spd: 1, gren: 3, band: 3, hat: 'panama', pri: 'aks74u', sec: 'rpg' },
     { id: 'sniper', name: { ru: 'Снайпер', uk: 'Снайпер' }, desc: { ru: 'СВД и маскировочная «лохматка»: заметить его намного труднее.', uk: 'СВД і маскувальна «кікімора»: помітити його набагато важче.' }, hp: 90, spd: 1, gren: 2, band: 3, hat: 'panama', pri: 'svd', sec: 'none', ghillie: true },

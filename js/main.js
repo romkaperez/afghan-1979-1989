@@ -61,7 +61,7 @@ function applyCfg() {
   const st = CFG.gfx === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   if (renderer.shadowMap.enabled !== g[1] || renderer.shadowMap.type !== st) { renderer.shadowMap.enabled = g[1]; renderer.shadowMap.type = st; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); }
   if (sun.shadow.mapSize.x !== g[2]) { sun.shadow.mapSize.set(g[2], g[2]); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  postSetup(); if (MAP && GRASS.gfx !== CFG.gfx) { GRASS.gfx = CFG.gfx; initGrass(); }
+  postSetup(); if (MAP && GRASS.gfx !== grKey()) { GRASS.gfx = grKey(); initGrass(); }
   Object.assign(DIFF, { easy: { acc: 0.6, dmg: 0.5 }, norm: { acc: 1, dmg: 1 }, hard: { acc: 1.3, dmg: 1.5 } }[CFG.diff]);
 }
 
@@ -389,7 +389,7 @@ function endMission(win, why) {
 function settingsMenu(from) {
   HUD._from = from;
   $('sSens').value = CFG.sens; $('sSensV').textContent = CFG.sens.toFixed(2); $('sVol').value = CFG.vol; $('sVolV').textContent = Math.round(CFG.vol * 100) + '%';
-  $('sView').value = CFG.view; $('sViewV').textContent = $('sView').value;
+  $('sView').value = CFG.view; $('sViewV').textContent = $('sView').value; grUI();
   for (const [id, key] of [['sGfx', 'gfx'], ['sDiff', 'diff'], ['sMode', 'mode'], ['sLang', 'lang'], ['sStereo', 'stereo']]) for (const b of $(id).children) b.classList.toggle('on', b.dataset.v === CFG[key]);
   show('mSet');
 }
