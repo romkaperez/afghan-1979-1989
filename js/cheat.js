@@ -103,7 +103,7 @@ updateOnFoot = function (dt, ...a) {
   try { _chFoot(dt, ...a); } finally { PL.spdK = k; }
   if (CHEAT.jump && KEY.Space && PL.vy > 3.5 && vy <= 0.5 && !PL.swim) PL.vy = 10.5;
 };
-const CHEAT_AMMO = ['ammoR', 'ammoB', 'ammoA', 'ammoG', 'ammoC', 'ammoF', 'ammoS'];
+const CHEAT_AMMO = ['ammoR', 'ammoB', 'ammoA', 'ammoM', 'ammoG', 'ammoC', 'ammoF', 'ammoS'];
 const _chSonic = updateSonic;
 updateSonic = function (dt) {
   _chSonic(dt); if (!MISSION || !PL.body || !PL.body.alive) return;

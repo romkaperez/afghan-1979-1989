@@ -582,7 +582,7 @@ function battleJet(u, dt, ground) {
   A.t2 = (A.t2 || 0) - dt; A.aamT = (A.aamT || 0) - dt; A.runT = (A.runT || 0) + dt;
   if (A.t2 <= 0) {
     A.t2 = 1.2;
-    let best = null, bd = u.S.fighter ? 3400 : 1400;
+    let best = null, bd = u.ammoM > 0 ? 7000 : u.S.fighter ? 3400 : 1400;
     for (const t of UNITS) if (t.alive && isAir(t) && enemyOf(u, t) && !t.falling) { const d = t.pos.distanceTo(u.pos); if (d < bd) { bd = d; best = t; } }
     A.air = best;
     if (!A.air && (!A.gt || !A.gt.alive || A.runT > 30)) {

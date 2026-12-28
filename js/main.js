@@ -47,7 +47,7 @@ const STR = {
   },
 };
 STR.en = STR_EN; STR_EN.lmb = 'LMB';
-for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], HUNTER_STR[l], JAM_STR[l], BN_STR[l], BOMBER_STR[l], AERO_STR[l], AD_STR[l], NUKE_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
+for (const l of Object.keys(ARTY_STR)) Object.assign(STR[l], ARTY_STR[l], MARK_STR[l], LIGHT_STR[l], MISC_STR[l], SAM_STR[l], HUNTER_STR[l], JAM_STR[l], BN_STR[l], BOMBER_STR[l], AERO_STR[l], AD_STR[l], RAD_STR[l], NUKE_STR[l], STRIKE_STR[l], ATGM_STR[l], CHEAT_STR[l]);   // js/arty.js
 const tr = k => (STR[GAME.lang] && STR[GAME.lang][k]) ?? STR.ru[k] ?? k;
 
 // ======================= SETTINGS =======================
@@ -92,7 +92,7 @@ const HUD = {
     let w = '';
     if (V) {
       w = `<b>${tr('veh_' + V.type)}</b> <span class="bar"><i style="width:${(V.hp / V.maxHp * 100).toFixed(0)}%"></i></span>`;
-      if (isAir(V)) w += `<br>${tr('alt')} ${Math.max(0, V.pos.y - heightAt(V.pos.x, V.pos.z)).toFixed(0)} ${tr('u_m')} · ${tr('spd')} ${(V.speed * 3.6).toFixed(0)} ${tr('u_kmh')}${V.cls === 'plane' ? ' · M ' + (V.speed / SOUND_V).toFixed(2) + gearHud(V) : ''}${V.m.wings ? ' · ' + tr('wingL') + ' ' + Math.round(20 + (V.sweep || 0) * 48) + '°' + (PL.wingMode ? '' : ' (' + tr('wingAuto') + ')') : ''}<br>${tr('rockets')} ${V.ammoR}${V.S.bombs || V.ammoB ? ' · ' + tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') + ' ' + V.ammoB : ''}${V.ammoA ? ' · Q ' + tr('aam') + ' ' + V.ammoA : ''}${V.ammoG ? ' · T ' + tr('ammoG') + ' ' + V.ammoG : ''}${V.ammoC ? ' · G ' + tr(V.cmK ? 'cm_' + V.cmK : 'cm') + ' ' + V.ammoC : ''} · ${tr('flares')} ${PL.flares}<br>${tr('sel')}: <b>${PL.sel === 'rocket' ? tr('rockets') : PL.sel === 'bomb' ? tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') : PL.sel === 'agm' ? tr('ammoG') : PL.sel === 'cm' ? tr('cm') : tr('aam')}</b>${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
+      if (isAir(V)) w += `<br>${tr('alt')} ${Math.max(0, V.pos.y - heightAt(V.pos.x, V.pos.z)).toFixed(0)} ${tr('u_m')} · ${tr('spd')} ${(V.speed * 3.6).toFixed(0)} ${tr('u_kmh')}${V.cls === 'plane' ? ' · M ' + (V.speed / SOUND_V).toFixed(2) + gearHud(V) : ''}${V.m.wings ? ' · ' + tr('wingL') + ' ' + Math.round(20 + (V.sweep || 0) * 48) + '°' + (PL.wingMode ? '' : ' (' + tr('wingAuto') + ')') : ''}<br>${tr('rockets')} ${V.ammoR}${V.S.bombs || V.ammoB ? ' · ' + tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') + ' ' + V.ammoB : ''}${V.ammoA ? ' · Q ' + tr('aam') + ' ' + V.ammoA : ''}${V.ammoM ? ' · H ' + tr('rm_' + V.radK) + ' ' + V.ammoM : ''}${V.ammoG ? ' · T ' + tr('ammoG') + ' ' + V.ammoG : ''}${V.ammoC ? ' · G ' + tr(V.cmK ? 'cm_' + V.cmK : 'cm') + ' ' + V.ammoC : ''} · ${tr('flares')} ${PL.flares}<br>${tr('sel')}: <b>${PL.sel === 'rocket' ? tr('rockets') : PL.sel === 'bomb' ? tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') : PL.sel === 'agm' ? tr('ammoG') : PL.sel === 'cm' ? tr('cm') : PL.sel === 'rad' ? tr('rm_' + V.radK) : tr('aam')}</b>${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
       else w += `<br>${tr('spd')} ${(Math.abs(V.speed) * 3.6).toFixed(0)} ${tr('u_kmh')}${V.reload > 0 ? ' · ' + tr('reloading') : ''}${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}${V.S.arty && PL.artyInfo ? '<br>' + tr('artyDist') + ' ' + PL.artyInfo.dist.toFixed(0) + ' ' + tr('u_m') + (PL.artyInfo.ok ? '' : ' (' + tr('artyMax') + ' ' + V.S.arty.range + ')') + ' · ' + (V.salvo > 0 ? tr('artyFiring') : V.reload > 0 ? tr('reloading') + ' ' + Math.ceil(V.reload) + ' ' + tr('u_s') : tr('artyReady')) : ''}`;
     } else {
       const W = PL.weapons[PL.w];
@@ -109,8 +109,8 @@ const HUD = {
     // the Stinger lock box
     const L = $('lockBox');
     const lk = V && V.S.sam ? SAM_LOCK : V && V.cls === 'plane' ? 1 : 1.4;
-    if (!V && PL.w === 'stinger' && PL.zoom || V && isAir(V) && V.ammoA > 0 || V && V.S.sam && V.ammoS > 0) {
-      $('lockTxt').textContent = PL.lockT > lk ? tr('lock') : tr('seek'); $('lockTxt').className = PL.lockT > lk ? 'on' : '';
+    if (!V && PL.w === 'stinger' && PL.zoom || V && isAir(V) && (V.ammoA > 0 || V.ammoM > 0 || RAD.mine) || V && V.S.sam && V.ammoS > 0) {
+      $('lockTxt').textContent = (PL.lockT > lk ? tr('lock') : tr('seek')) + radNote(V); $('lockTxt').className = PL.lockT > lk ? 'on' : '';
       if (PL.lockU && PL.lockU.alive) { const s = toScreen(unitCenter(PL.lockU, _v1)); if (s) { L.style.display = 'block'; L.style.left = s.x + 'px'; L.style.top = s.y + 'px'; L.className = PL.lockT > lk ? 'on' : ''; } else L.style.display = 'none'; } else L.style.display = 'none';
       $('lockTxt').style.display = 'block';
     } else { L.style.display = 'none'; $('lockTxt').style.display = 'none'; }
@@ -168,6 +168,7 @@ function drawMap() {
   x.clearRect(0, 0, S, S); x.save(); x.beginPath(); if (big) x.rect(0, 0, S, S); else x.arc(R, R, R - 1, 0, 7); x.clip();
   x.fillStyle = 'rgba(40,36,28,0.55)'; x.fillRect(0, 0, S, S);
   x.translate(R, R); x.rotate(h);
+  if (MAP.sea) seaDrawMap(x, P, scale, span);   // js/sea.js
   // the road and the river
   x.strokeStyle = 'rgba(200,185,150,0.7)'; x.lineWidth = 3; x.beginPath();
   for (let z = P.z - span; z < P.z + span; z += 20) { const px = (roadX(z) - P.x) * scale, pz = (z - P.z) * scale; z === P.z - span ? x.moveTo(px, pz) : x.lineTo(px, pz); } x.stroke();

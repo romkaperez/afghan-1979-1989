@@ -20,7 +20,7 @@ const NK_PRE = {
   uk: 'Ядерна ескалація: велика війна, у якій перемагає той, хто перший скине головну бомбу. Шкала ескалації росте з часом і від кожного вибуху. З третього ступеня обидві сторони отримують тактичні заряди: N, потім 4. Заряд несе бомбардувальник: зіб’єте його, і вибуху не буде. Можна й самому сісти за Су-24 чи Ту-160, F-16 чи B-52. Захоплення точок і збиті бомбардувальники знижують шкалу. При 100% починається відлік до обміну стратегічними ударами: програють усі. Переможіть раніше. ',
   en: 'Nuclear escalation: a total war won by whoever drops the biggest bomb first. The escalation scale climbs with time and with every blast. From step three both sides get tactical warheads: N, then 4. A bomber carries the warhead: shoot it down and there is no blast. You can also fly a Su-24 or a Tu-160, an F-16 or a B-52 yourself. Taking points and shooting bombers down lowers the scale. At 100% the race starts: the USSR has a Tu-95 with the Tsar Bomba, the mujahideen an American B-52 with the B53 bomb (N, then 5). Whoever drops first wins. ',
 };
-const NUKE_BATTLES = ['valley', 'pass', 'green', 'desert', 'gorge', 'airbase'].map(id => {
+const NUKE_BATTLES = ['valley', 'pass', 'green', 'desert', 'gorge', 'airbase', 'ocean'].map(id => {
   const w = WAR_BATTLES.find(b => b.base === id), pre = s => { const o = {}; for (const l of ['ru', 'uk', 'en']) o[l] = NK_PRE[l] + w.brief[s][l].slice(WAR_PRE[l].length); return o; };
   return Object.assign({}, w, { id: id + '_nuke', nuke: true, tickets: { sov: 2600, muj: 2600 }, brief: { sov: pre('sov'), muj: pre('muj') } });
 });

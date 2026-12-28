@@ -138,7 +138,7 @@ function playerKey(code) {
     if (code === 'KeyN' || code === 'KeyB') { const m = code === 'KeyN' ? 'bomb' : 'air'; PL.callMap = PL.callMap === m ? null : m; PL.artyMap = false; if (!PL.mapCur) PL.mapCur = { x: 320, y: 320 }; if (PL.callMap) { const s = 640 / (WORLD.play * 2.1); PL.mapCur = { x: clamp(320 + PL.veh.pos.x * s, 0, 640), y: clamp(320 + PL.veh.pos.z * s, 0, 640) }; } SND.click(); }
     if (code === 'KeyY' && PL.veh.m.wings) { PL.wingMode = ((PL.wingMode || 0) + 1) % 3; HUD.msg(tr('wing' + PL.wingMode)); SND.click(); }
     if (code === 'KeyF' && isAir(PL.veh) && PL.flares > 0 && PL.flareCd <= 0) { PL.flares--; PL.flareCd = 2; PL.veh.flareT = 3; SND.whoosh(PL.veh.pos); }
-    const k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
+    let k = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code); if (k === 4 && !(PL.veh.ammoC > 0)) k = 5;   // 5: cruise missiles or radar missiles, no aircraft has both
     if (k >= 0 && isAir(PL.veh) && airHas(PL.veh, AIRW[k])) { PL.sel = AIRW[k]; SND.click(); }
     if (code === 'KeyX') { const alt = PL.veh.onGear ? 0 : PL.veh.pos.y - heightAt(PL.veh.pos.x, PL.veh.pos.z);
       if (isAir(PL.veh) && !PL.veh.onGear && (PL.veh.S.transport || alt > 30) && PL.veh.cargo > 0) { if (alt < 60) HUD.msg(tr('tooLowJump')); else { const inLZ = LZ.inside; paraTroops(PL.veh); HUD.msg(tr('paraOut')); RADIO.shout('Пошёл! Прыгай, прыгай!'); if (inLZ) HUD.radio(tr('lzDone')); } }
@@ -711,8 +711,8 @@ function updateInVeh(dt) {
   PL.body.pos.copy(u.pos);
 }
 // the weapons an aircraft carries right now, in the order of keys 1-4
-const AIRW = ['rocket', 'bomb', 'agm', 'aam', 'cm'];
-const airHas = (u, w) => w === 'rocket' ? u.ammoR > 0 : w === 'bomb' ? u.ammoB > 0 : w === 'agm' ? u.ammoG > 0 : w === 'cm' ? u.ammoC > 0 : u.ammoA > 0;
+const AIRW = ['rocket', 'bomb', 'agm', 'aam', 'cm', 'rad'];
+const airHas = (u, w) => w === 'rocket' ? u.ammoR > 0 : w === 'bomb' ? u.ammoB > 0 : w === 'agm' ? u.ammoG > 0 : w === 'cm' ? u.ammoC > 0 : w === 'rad' ? u.ammoM > 0 : u.ammoA > 0;
 // the point on the ground under the crosshair, far out: where a guided bomb or a cruise missile is sent
 function farAim(maxD) { const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, maxD, PL.veh); return r ? V3().copy(camera.position).addScaledVector(d, r.t) : null; }
 // the lock of a guided bomb: the circle goes where the crosshair meets the ground and snaps onto the enemy nearest
@@ -766,7 +766,8 @@ function airWeapons(u, dt) {
       const T = kabTarget(u); if (!T.p) { HUD.msg(tr('agmNone')); return; }   // nothing for the laser: the missile stays
       airFire(u, 'agm', T.p, T.u); HUD.msg(tr(T.u ? 'agmLock' : 'agmGo'));
     }
-    else if (w === 'aam' && PL.lockU && PL.lockT > 1 && PL.aamCd <= 0) { airFire(u, 'aam', null, PL.lockU); PL.aamCd = 1.5; PL.lockT = 0; }
+    else if (w === 'aam' && PL.lockU && PL.lockT > 1 && PL.aamCd <= 0 && PL.lockU.pos.distanceTo(u.pos) < 3200) { airFire(u, 'aam', null, PL.lockU); PL.aamCd = 1.5; PL.lockT = 0; }
+    else if (w === 'rad' && u.ammoM > 0) { if (PL.sel !== 'rad') { PL.sel = 'rad'; PL.lockU = null; PL.lockT = 0; } else if (PL.lockU && PL.lockT > 1 && PL.aamCd <= 0) { airFire(u, 'rad', null, PL.lockU); PL.aamCd = 2; } }
   };
   if (MOUSE.l && u.S.gun) airFire(u, 'gun', u.cls === 'plane' ? null : ap);
   if (MOUSE.r) fire(PL.sel);
@@ -775,13 +776,14 @@ function airWeapons(u, dt) {
   if (KEY.KeyT) fire('agm');
   if (KEY.KeyQ) fire('aam');
   if (KEY.KeyG) fire('cm');
+  if (KEY.KeyH) fire('rad');
   // the seeker of the R-60 looks for an enemy aircraft near the nose
-  const fw = V3(0, 0, -1).applyEuler(u.root.rotation); let tg = null, best = 0.94;
-  if (u.ammoA > 0) for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > 3200 || L < 150) continue; const a = to.divideScalar(L).dot(fw); if (a > best) { best = a; tg = t; } }
+  const fw = V3(0, 0, -1).applyEuler(u.root.rotation); const rad = PL.sel === 'rad' && u.ammoM > 0, far = rad ? PSPEC[u.radK].range : 3200; let tg = null, best = rad ? 0.87 : 0.94;   // the radar sees much further and wider, but not through a hill
+  if (rad || u.ammoA > 0) for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > far || L < 150) continue; const a = to.divideScalar(L).dot(fw) + (rad && t === PL.lockU ? 0.02 : 0); if (a > best && (!rad || radSees(u, t))) { best = a; tg = t; } }
   if (tg && tg === PL.lockU) { PL.lockT += dt; if (Math.floor(PL.lockT * 8) !== Math.floor((PL.lockT - dt) * 8)) SND.beep(PL.lockT > 1 ? 1500 : 900, 0.04); } else { PL.lockU = tg; PL.lockT = 0; }
   if (tg && PL.lockT > 1 && PL.lockT - dt <= 1) COCKPIT.say('lock');
   // the bombs leaving, and the last of the ammunition gone
-  const tot = u.ammoR + u.ammoB + u.ammoA + u.ammoG + u.ammoC;
+  const tot = u.ammoR + u.ammoB + u.ammoA + u.ammoG + u.ammoC + (u.ammoM || 0);
   if (u.ammoB < (u.voxB ?? u.ammoB)) COCKPIT.say('drop');
   if (tot === 0 && u.voxT > 0) COCKPIT.say('ammo');
   u.voxB = u.ammoB; u.voxT = tot;

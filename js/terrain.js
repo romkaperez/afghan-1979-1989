@@ -138,6 +138,14 @@ const MAPS = {
     bases: { sov: { z: -1000, dx: 0 }, muj: { z: 1050, dx: 0 } },
     points: ['q0', 'q1', 'q2', 'v1'],
   },
+  ocean: {   // the desert coast of the Arabian Sea: everything east of sea.x is open water (sea.js)
+    biome: 'desert', look: 'coast', seed: 227, name: { ru: 'Берег Макран', uk: 'Берег Макран', en: 'Makran Coast' },
+    river: z => -200 + 40 * Math.sin(z / 350), road: z => 60 * Math.sin(z / 420), width: () => 800, mount: 0.8, ends: 1600, dunes: 1, palms: 1, dry: 1,
+    sea: { y: 0, x: z => 430 + 40 * Math.sin(z / 310) + 14 * Math.sin(z / 97) + 230 * bump(z, 250, 130), mole: -150, cape: 250 },
+    posts: [{ id: 'p0', z: -540, dx: -75, r: 30, side: 'sov' }, { id: 'c0', x: 560, z: 250, r: 30, side: 'none' }], villages: [{ id: 'v0', x: 230, z: -150, r: 80 }, { id: 'v1', z: 620, dx: 90, r: 80 }],
+    bases: { sov: { z: -1120, dx: 0 }, muj: { z: 1120, dx: 0 } },
+    points: ['p0', 'v0', 'c0', 'v1'],
+  },
 };
 // ---- the big war: every valley stretched to 25 x 25 km ----
 // The places of the battle stay in the middle; up and down the valley new kishlaks, outposts, ruins, hill forts and
@@ -157,7 +165,8 @@ function warMapDef(id) {
   let n = 0;
   for (const sg of [-1, 1]) for (let k = 1; k <= 3; k++) for (const col of [-1, 0, 1]) {
     const z = sg * (3000 + (k - 1) * 3100 + rnd() * 500) + col * (rnd() - 0.5) * 1200, id = 'w' + n++, j = k + col + 1;
-    const side = rnd() < 0.5 ? 1 : -1, cx = col * (6200 + rnd() * 1600);   // the column's x; the middle one keeps to the road
+    let side = rnd() < 0.5 ? 1 : -1, cx = col * (6200 + rnd() * 1600); if (B.sea) { side = -1; cx = col > 0 ? -cx * 0.5 : cx; }   // (by the sea all three columns are on the land)
+      // the column's x; the middle one keeps to the road
     const at = off => col ? cx - B.road(z) + (rnd() - 0.5) * 400 : side * off;   // places are laid relative to the road
     const kind = B.trenches && col === 0 ? (k % 2 ? 'trench' : 'village') : id === 'w0' && B.airfield ? 'post'
       : (B.forts || B.hills) && j % 3 === 1 ? 'fort' : B.villages && B.villages.some(v => v.dense) && j % 4 === 0 ? 'town' : ['village', 'post', 'ruins'][j % 3];
@@ -202,7 +211,7 @@ function floorH(x, z) {
   let h = fbm(x / 260 + 7, z / 260, 4) * 7 + (MAP.big ? Math.min(d, W * 2) : d) / W * 7 - (MAP.dry ? 1.5 : 4) * (1 - smooth(3, MAP.dry ? 30 : 16, d));   // a wet river is deep enough in the middle to swim
   if (MAP.big) h += (fbm(x / 1700 - 4, z / 1700 + 9, 3) * 38 + 20) * smooth(W * 0.5, W * 2.2, d);   // the open country rolls in long low swells
   if (MAP.dunes) h += (fbm(x / 140 + 3, z / 90, 3) * 10 + ridged(x / 300, z / 300, 2) * 4) * smooth(20, 80, d);
-  return h;
+  return MAP.sea ? seaFloor(x, z, h) : h;
 }
 function hillsAt(x, z) { let h = 0; for (const H of MAP._hills) { const dh = Math.hypot(x - H.x, z - H.z); if (dh < H.r) h += H.h * smooth(H.r, H.r * 0.25, dh); } return h; }
 function rawH(x, z) {
@@ -216,6 +225,7 @@ function rawH(x, z) {
     m = Math.max(m, smooth(WORLD.play - 500, WORLD.play + 200, Math.max(Math.abs(x), Math.abs(z))));
   } else m = smooth(W * 0.45, W * 1.9, d);
   m = Math.max(m, smooth(MAP.ends, MAP.ends + 300, Math.abs(z)));
+  if (MAP.sea) m *= smooth(-120, -420, x - MAP.sea.x(z));   // no mountains in the sea
   let h = floorH(x, z);
   if (m > 0) h += MAP.mount * (m ** 1.35 * (130 + 300 * ridged(x / 520 + 3, z / 520, 6)) + fbm(x / 70, z / 70, 4) * 20 * m);
   h += hillsAt(x, z);
@@ -576,7 +586,7 @@ groundMat.onBeforeCompile = sh => {
     .replace('texture2D( normalMap, vUv ).xyz', '(texture2D(normalMap, vUv).xyz * sw.x + texture2D(nRock, vUv * 0.6).xyz * sw.y + texture2D(nGrav, vUv * 1.4).xyz * sw.z)');
 };
 const roadMat = new THREE.MeshStandardMaterial({ map: tex('gravel_road', 1), normalMap: tex('gravel_road_n', 1, false), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: 0xd8c8b0 });
-const FOG = { mountain: [0xc9c0ae, 0.00045], green: [0xc4c6b4, 0.0005], desert: [0xd8c8a8, 0.0004], snow: [0xc6ccd4, 0.0005], valley: [0xb9c6c4, 0.00055], forest: [0xb4c2bc, 0.0008], trench: [0xbdb6aa, 0.0008], winter: [0xc9ced6, 0.0011], oasis: [0xd6ab7e, 0.00048] };
+const FOG = { mountain: [0xc9c0ae, 0.00045], green: [0xc4c6b4, 0.0005], desert: [0xd8c8a8, 0.0004], snow: [0xc6ccd4, 0.0005], valley: [0xb9c6c4, 0.00055], forest: [0xb4c2bc, 0.0008], trench: [0xbdb6aa, 0.0008], winter: [0xc9ced6, 0.0011], oasis: [0xd6ab7e, 0.00048], coast: [0xbccdd6, 0.00036] };
 const FLAG_TEX = {
   red: canvasTex(64, 40, (c, w, h) => { c.fillStyle = '#b3141b'; c.fillRect(0, 0, w, h); c.fillStyle = '#f2c94c'; c.font = 'bold 12px serif'; c.fillText('★', 5, 13); }),
   green: canvasTex(64, 40, (c, w, h) => { c.fillStyle = '#1f6b2c'; c.fillRect(0, 0, w, h); c.fillStyle = '#eee'; c.fillRect(0, 26, w, 6); c.fillStyle = '#111'; c.fillRect(0, 32, w, 8); }),
@@ -599,6 +609,7 @@ function groundAttr(x, z, h, def, sp, ti, k) {
   if (def.look === 'forest') { const f = (1 - rock * 0.35) * (1 - smooth(380, 520, h)) * (0.8 + 0.2 * fbm(x / 40, z / 40, 2)); r = lerp(1, 0.48, f); gg = lerp(1, 0.8, f); b = lerp(1, 0.34, f); }
   if (def.look === 'trench') { const f = (1 - rock) * (0.6 + 0.4 * fbm(x / 70, z / 70, 2)); r = lerp(1, 0.72, f); gg = lerp(1, 0.8, f); b = lerp(1, 0.46, f); }
   if (def.look === 'oasis') { const f = (1 - rock) * (1 - smooth(25, 110, Math.abs(x - riverX(z)) + fbm(x / 40, z / 40, 2) * 30)); r = lerp(1.18, 0.55, f); gg = lerp(1.03, 0.85, f); b = lerp(0.76, 0.38, f); }
+  if (def.sea) { const w = 1 - smooth(0.2, 1.1, h - def.sea.y), f = (1 - rock) * smooth(-150, -40, x - def.sea.x(z)); r = lerp(r, 1.3, f) * (1 - 0.4 * w); gg = lerp(gg, 1.16, f) * (1 - 0.4 * w); b = lerp(b, 0.9, f) * (1 - 0.36 * w); }   // pale beach sand, dark where it is wet
   ti[k * 4] = r; ti[k * 4 + 1] = gg; ti[k * 4 + 2] = b; ti[k * 4 + 3] = snow;
 }
 // ---- the big map's ground: square chunks of 64 cells (800 m); every cell near the camera, every 2nd, 4th or 8th further
@@ -752,6 +763,7 @@ function buildMap(id) {
     }
   }
   for (const T of def.trenches || []) buildTrench(T);
+  if (def.sea) seaBuild(def);
   flushBuildings();
   for (const F of FLAGS) {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1, 8, 1), new THREE.MeshStandardMaterial({ map: F.green ? FLAG_TEX.green : FLAG_TEX.red, side: THREE.DoubleSide, roughness: 0.9 }));
@@ -766,6 +778,7 @@ function buildMap(id) {
     const win = def.look === 'winter';   // frost on the leaves in winter
     leafM.color.setHex(win ? 0x9aa3a6 : 0x3b4720).convertSRGBToLinear(); poplar.color.setHex(win ? 0x8e9894 : 0x34431b).convertSRGBToLinear();
     const make = (geo, mat, list, sc, shadow = true, lo) => {   // lo: a cheap shape for far tiles, null to drop them far away
+      if (MAP.sea) list = list.filter(t => heightAt(t[0], t[1]) > MAP.sea.y + 1.2);   // nothing grows in the sea
       if (!list.length) return;
       const d = new THREE.Object3D(), tiles = new Map(), TS = 400;
       list.forEach(t => {   // the callbacks draw random numbers, so they run in the original order
@@ -825,6 +838,7 @@ function buildMap(id) {
     if (def.palms) {   // date palms in the oasis
       const pl = []; _seed = def.seed * 5 + 3;
       for (let i = 0; i < 2600 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < (AT.wl ? 25 : 14) || Math.abs(x - roadX(z)) < 8 || inField(x, z) || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
+      if (def.sea) for (let i = 0; i < 260 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = def.sea.x(z) - 40 - srand() * 70; if (!inField(x, z) && !Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) pl.push([x, z]); }   // and along the beach
       const tk = new THREE.CylinderGeometry(0.2, 0.3, 1, 7); tk.translate(0, 0.5, 0);
       make(tk, MAT.palmT || (MAT.palmT = new THREE.MeshStandardMaterial({ color: 0x7a6248, roughness: 1 })), pl, (t, d) => { d.scale.set(1, 7 + ((t[1] * 5.3) % 1 + 1) % 1 * 4, 1); d.rotation.set(0, 0, (((t[0] * 9.1) % 1 + 1) % 1 - 0.5) * 0.18); return 0; });
       const fr = []; for (let k = 0; k < 9; k++) { const f = new THREE.BoxGeometry(0.5, 0.06, 3.4); f.translate(0, 0, 1.7); f.rotateX(0.45); f.rotateY(k * Math.PI * 2 / 9); fr.push(f.toNonIndexed()); }

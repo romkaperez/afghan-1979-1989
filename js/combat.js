@@ -55,7 +55,7 @@ function addVeh(type, side, x, z, yaw = 0, extra = {}) {
   const S = VSPEC[type], m = S.build(); scene.add(m.root);
   const u = Object.assign({ id: UID++, kind: 'veh', type, side, cls: S.cls, arm: S.arm, hp: S.hp, maxHp: S.hp, alive: true, S, m, root: m.root,
     pos: V3(x, heightAt(x, z), z), yaw, pitch: 0, roll: 0, speed: 0, vel: V3(), tYaw: 0, gPitch: 0, reload: 0, mgT: 0, crew: true, ai: { t: rand(0, 1), cool: rand(1, 3) } }, extra);
-  if (S.cls === 'heli' || S.cls === 'plane') { u.alt = extra.alt ?? 80; u.pos.y = heightAt(x, z) + u.alt; u.rot = 0; u.ammoR = S.rockets || 0; u.ammoB = S.bombs || 0; u.ammoA = S.aam || 0; u.ammoG = 0; u.ammoC = 0; u.bombK = 'bomb'; }
+  if (S.cls === 'heli' || S.cls === 'plane') { u.alt = extra.alt ?? 80; u.pos.y = heightAt(x, z) + u.alt; u.rot = 0; u.ammoR = S.rockets || 0; u.ammoB = S.bombs || 0; u.ammoA = S.aam || 0; u.ammoM = S.rad || 0; u.radK = S.radK; u.ammoG = 0; u.ammoC = 0; u.bombK = 'bomb'; }
   u.voice = null; u.ammoF = S.fiber || 0;
   UNITS.push(u); placeVeh(u, 0); return u;
 }
@@ -679,7 +679,8 @@ function updateProjectiles(dt) {
     }
     if (p.lase && p.aim) laserStep(p, dt);
     // guidance: the Stinger chases the hottest aircraft in front of it (a flare can fool it), the ATGM follows the gunner's aim
-    if (S.guided === 'heat' && p.target) {
+    if (S.guided === 'radar') radSteer(p, dt);   // js/radar.js
+    else if (S.guided === 'heat' && p.target) {
       const tg = p.target;
       if (!tg.alive && !tg.falling) p.target = null;
       else {
@@ -719,8 +720,8 @@ function updateProjectiles(dt) {
     let hit = step > 0 ? castRay(p.pos, _v1, step, p.t < 0.3 || S.bombish || (p.armT && p.t < p.armT) ? p.owner && (p.owner.inVeh || p.owner) : null) : null;
     // a proximity fuse for the Stinger
     if (!hit && S.bombish && p.pos.y + p.vel.y * dt <= heightAt(p.pos.x, p.pos.z)) hit = { t: Math.max(0, (p.pos.y - heightAt(p.pos.x, p.pos.z)) / Math.max(1, -p.vel.y)) * p.vel.length(), type: 'ground' };
-    if (S.guided === 'heat' && p.target && p.target.alive) {   // the nearest point of this step to the target, not only its ends: a fast missile covers ten metres a frame
-      const s = clamp(_hd.copy(unitCenter(p.target, _v2)).sub(p.pos).dot(_v1), 0, step); if ((!hit || hit.t >= s) && _hd.addScaledVector(_v1, -s).length() < 8) hit = { t: s, type: 'unit', u: p.target };
+    if ((S.guided === 'heat' || S.guided === 'radar') && p.target && p.target.alive) {   // the nearest point of this step to the target, not only its ends: a fast missile covers ten metres a frame
+      const s = clamp(_hd.copy(unitCenter(p.target, _v2)).sub(p.pos).dot(_v1), 0, step); if ((!hit || hit.t >= s) && _hd.addScaledVector(_v1, -s).length() < (S.fuse || 8)) hit = { t: s, type: 'unit', u: p.target };
     }
     if (S.bounce) {
       if (hit && hit.type !== 'unit') { p.pos.addScaledVector(_v1, Math.max(0, hit.t - 0.1)); const n = hit.type === 'ground' ? normalAt(p.pos.x, p.pos.z, V3()) : _v1.clone().negate(); p.vel.reflect(n).multiplyScalar(0.35); hit = null; }

@@ -11,7 +11,7 @@ function aeroPlace(side, base, def, flat) {
   for (const s of [-1, 1]) for (let o = 60; o < 900; o += 10) {
     const x = base.x + s * o, cx = x + s * 45, a = cx - AERO.hw, b = cx + AERO.hw, gap = q => q < a ? a - q : q > b ? q - b : 0;
     let bad = Math.max(0, 90 - gap(base.x)) + Math.max(0, Math.max(Math.abs(a), Math.abs(b)) - WORLD.play + 60);
-    for (let t = -1; t <= 1.001; t += 0.05) { const q = z + t * (len / 2 + 60); bad += Math.max(0, 85 - gap(riverX(q))) + Math.max(0, 40 - gap(roadX(q))); }
+    for (let t = -1; t <= 1.001; t += 0.05) { const q = z + t * (len / 2 + 60); bad += Math.max(0, 85 - gap(riverX(q))) + Math.max(0, 40 - gap(roadX(q))) + (MAP.sea ? Math.max(0, b + 110 - MAP.sea.x(q)) : 0); }
     for (const F of flat) { const dz = Math.max(0, Math.abs(F.z - z) - len / 2 - 60); if (F.x !== base.x) bad += Math.max(0, F.r + 60 - Math.hypot(gap(F.x), dz)); }
     if (MAP.airfield && Math.abs(z) - len / 2 < MAP.airfield.len / 2 + 180) bad += Math.max(0, 260 - gap(MAP.airfield.x + 50));
     const cost = bad * 50 + o; if (!best || cost < best.cost) best = { cost, x, cx, s, bad };
@@ -283,7 +283,7 @@ function rollPlane(u, dt) {
 // the ground crew: on the home field, standing still
 function aeroService(u, F, dt) {
   if (!F || aeroOwner(F) !== PL.side || Math.abs(u.speed) > 0.6) { u.svc = 0; return; }
-  const A = ARMS[u.type] && (ARMS[u.type].find(a => a.id === u.armId) || ARMS[u.type][0]), full = !A || u.ammoR >= (A.r || 0) && u.ammoB >= (A.b || 0) && u.ammoA >= (A.a || 0) && u.ammoG >= (A.g || 0) && u.ammoC >= (A.c || 0), FL = u.flares0 || 0, hurt = u.hp < u.maxHp || u.dmg;
+  const A = ARMS[u.type] && (ARMS[u.type].find(a => a.id === u.armId) || ARMS[u.type][0]), full = !A || u.ammoR >= (A.r || 0) && u.ammoB >= (A.b || 0) && u.ammoA >= (A.a || 0) && (u.ammoM || 0) >= (A.m || 0) && u.ammoG >= (A.g || 0) && u.ammoC >= (A.c || 0), FL = u.flares0 || 0, hurt = u.hp < u.maxHp || u.dmg;
   if (full && !hurt && PL.flares >= FL) { if (u.svc) { u.svc = 0; HUD.radio(tr('svcDone')); } return; }
   if (!u.svc) HUD.msg(tr('svc')); u.svc = (u.svc || 0) + dt;
   if (u.dmg) u.dmg.fire = 0; u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.09 * dt); if (u.hp >= u.maxHp) u.dmg = null;
