@@ -460,8 +460,8 @@ function autoRes(dt) {
 }
 function frame(now) {
   requestAnimationFrame(frame);
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
-  fpsN++; fpsT += dt; if (fpsT > 0.5) { $('fps').textContent = (fpsN / fpsT).toFixed(0) + ' FPS'; fpsN = fpsT = 0; }
+  const dt0 = Math.max(0, (now - last) / 1000); let dt = Math.min(0.05, dt0); last = now;
+  fpsN++; fpsT += dt0; if (fpsT > 0.5) { $('fps').textContent = (fpsN / fpsT).toFixed(0) + ' FPS'; fpsN = fpsT = 0; }
   if (CHEAT.slow && GAME.state === 'play') dt *= 0.35;
   const netRun = MP.on && GAME.state === 'pause';
   if (GAME.state === 'play' || GAME.state === 'end' || netRun) {

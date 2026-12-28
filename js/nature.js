@@ -114,8 +114,8 @@ const natFr = v => ((v % 1) + 1) % 1;
 const NR = 50;
 function natPlant(G, list, kind, f) {
   if (MAP.sea) list = list.filter(t => heightAt(t[0], t[1]) > MAP.sea.y + 1.2); if (!list.length) return;
-  const d = new THREE.Object3D(), M = new Float32Array(list.length * 16), cells = new Map(), tiles = new Map(), add = (m, k, i) => { const a = m.get(k); if (a) a.push(i); else m.set(k, [i]); };
-  list.forEach((t, i) => { d.rotation.set(0, 0, 0); d.position.set(t[0], heightAt(t[0], t[1]) + f(t, d), t[1]); d.updateMatrix(); d.matrix.toArray(M, i * 16); add(cells, Math.floor(t[0] / NR) * 10007 + Math.floor(t[1] / NR), i); add(tiles, Math.floor(t[0] / 400) * 1000 + Math.floor(t[1] / 400), i); });
+  const TS = MAP.big ? 1000 : 400, d = new THREE.Object3D(), M = new Float32Array(list.length * 16), cells = new Map(), tiles = new Map(), add = (m, k, i) => { const a = m.get(k); if (a) a.push(i); else m.set(k, [i]); };
+  list.forEach((t, i) => { d.rotation.set(0, 0, 0); d.position.set(t[0], heightAt(t[0], t[1]) + f(t, d), t[1]); d.updateMatrix(); d.matrix.toArray(M, i * 16); add(cells, Math.floor(t[0] / NR) * 10007 + Math.floor(t[1] / NR), i); add(tiles, Math.floor(t[0] / TS) * 1000 + Math.floor(t[1] / TS), i); });
   const put = (geo, mat, ids, s) => { const g = new THREE.BufferGeometry(); g.index = geo.index; for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.boundingSphere = s; const m = new THREE.InstancedMesh(g, mat, ids.length); ids.forEach((i, k) => m.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), k * 16)); m.castShadow = false; m.receiveShadow = false; WORLD.group.add(m); VEGM.push({ hi: m, lo: null, s, drop: false }); };
   const bx = new THREE.Box3(), c = V3();
   for (const ids of tiles.values()) { bx.makeEmpty(); for (const i of ids) bx.expandByPoint(c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])); const s = new THREE.Sphere(bx.getCenter(V3()), bx.getSize(V3()).length() / 2 + 22); put(G.lo, natFol(kind, true), ids, s); put(G.wlo, natBark(true), ids, s); }

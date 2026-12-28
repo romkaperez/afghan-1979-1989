@@ -81,7 +81,7 @@ function efLevel() {   // the water near the camera, or null
 }
 function efMirror() {
   EF.mirOn.value = 0; if (efLv() < 2 || !MAP || PIT.deep || GAME.state === 'menu' || TH.on) return; const y = efLevel(), cp = camera.position; if (y === null || cp.y < y + 0.15 || cp.y > y + 160) return;
-  EF.mirOn.value = 1; if (EF.mir && (EF.mirN++ & 1)) return;   // every other frame
+  EF.mirOn.value = 1; if (EF.mir && (EF.mirN++ & (SPD.fps > 45 ? 1 : 3))) return;   // every other frame, every fourth when slow
   if (!EF.mir) EF.mir = new THREE.WebGLRenderTarget(480, 270, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, encoding: THREE.sRGBEncoding });
   if (EF.map !== WORLD.group || EF.kids !== WORLD.group.children.length) { EF.map = WORLD.group; EF.kids = WORLD.group.children.length; efMark(); }
   const c = EF.cam, d = camera.getWorldDirection(_v1).clone(), up = V3(0, 1, 0).applyQuaternion(camera.quaternion); c.fov = camera.fov; c.aspect = camera.aspect; c.near = 0.3; c.far = camera.far; c.updateProjectionMatrix();
@@ -90,7 +90,7 @@ function efMirror() {
   // nothing below the water gets in: the near plane of the mirror lies on it
   _efPl.setFromNormalAndCoplanarPoint(V3(0, 1, 0), V3(0, y - 0.05, 0)).applyMatrix4(c.matrixWorldInverse); _efC.set(_efPl.normal.x, _efPl.normal.y, _efPl.normal.z, _efPl.constant); const e = c.projectionMatrix.elements;
   _efQ.set((Math.sign(_efC.x) + e[8]) / e[0], (Math.sign(_efC.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); _efC.multiplyScalar(2 / _efC.dot(_efQ)); e[2] = _efC.x; e[6] = _efC.y; e[10] = _efC.z + 1; e[14] = _efC.w;
-  const su = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; const rt = renderer.getRenderTarget(); renderer.setRenderTarget(EF.mir); renderer.clear(); renderer.render(scene, c); renderer.setRenderTarget(rt); renderer.shadowMap.needsUpdate = su;
+  const su = renderer.shadowMap.needsUpdate; renderer.shadowMap.needsUpdate = false; const rt = renderer.getRenderTarget(); renderer.setRenderTarget(EF.mir); renderer.clear(); scene.autoUpdate = false; renderer.render(scene, c); scene.autoUpdate = true; renderer.setRenderTarget(rt); renderer.shadowMap.needsUpdate = su;
 }
 const _efWater = waterMat; waterMat = function () {
   const m = _efWater(), old = m.onBeforeCompile;

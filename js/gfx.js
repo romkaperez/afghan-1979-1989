@@ -115,7 +115,7 @@ function postSetup() {
 }
 let shadowN = 0;
 function renderFrame(dt) {
-  if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = CFG.gfx === 'high' || (shadowN++ & 1) === 0;   // on mid the shadows are redrawn every other frame
+  if (renderer.shadowMap.enabled) renderer.shadowMap.needsUpdate = (shadowN++ & 1) === 0 || CFG.gfx === 'high' && SPD.fps > 50;   // on mid (and on high when the computer is slow) the shadows are redrawn every other frame
   if (!POST.on) { renderer.render(scene, camera); return; }
   renderer.getDrawingBufferSize(_v2p);
   if (_v2p.x !== POST.size.x || _v2p.y !== POST.size.y) postSetup();
