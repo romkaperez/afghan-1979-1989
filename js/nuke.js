@@ -74,6 +74,7 @@ function nkHud() {
     h += `<div style="color:${near ? '#ff5a3c' : '#e8c9a0'}">☢ ${tr('nkHit')} ${nkPoint(q.x, q.z)}: ${Math.max(0, Math.ceil(q.t))} ${tr('u_s')} · ${km(d)}${near ? ' · ' + tr('nkRun') : ''}</div>`;
   }
   if (K.zones.some(z => Math.hypot(z.x - me.x, z.z - me.z) < NK.radR)) h += `<div style="color:#b7f05a">☢ ${tr('nkRad')}</div>`;
+  h += foHud(K, me);   // js/fallout.js
   if (h !== K.h) { nkBox.innerHTML = h; K.h = h; } nkBox.style.display = K.over ? 'none' : 'block';
 }
 const nkPlane = side => side === 'muj' ? 'b52' : 'tu160';
