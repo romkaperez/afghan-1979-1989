@@ -1,7 +1,7 @@
 'use strict';
 // ======================= THE FOOD CHEST =======================
-// One stands at each base with a store of rations. E lifts it (you walk slower and your hands are full), E sets it down: in a
-// dugout, for one. Getting into a vehicle you take it along. F takes a ration out of it. At its own base it fills up again.
+// One stands at each base and at every point (there it serves whoever holds the point), with a store of rations. E lifts it (you walk slower and your hands are full), E sets it down: in a
+// dugout, for one. Getting into a vehicle you take it along. F takes a ration out of it. Where it belongs it fills up again.
 const CH = { m: null, list: [], held: null, max: 12, slow: 0.65, t: 0, fill: 45 };
 const CH_MAT = { box: new THREE.MeshStandardMaterial({ map: MAT.wood.map, color: new THREE.Color(0x5a6638).convertSRGBToLinear(), roughness: 0.9 }), tin: smat(0x34382c, 0.5), txt: null };
 function chModel() {
@@ -13,8 +13,7 @@ function chModel() {
   for (const s of [0, Math.PI]) { const o = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.17), CH_MAT.txt); o.position.set(0, h * 0.48, (s ? -1 : 1) * (d / 2 + 0.004)); o.rotation.y = s; g.add(o); }
   g.traverse(o => { if (o.isMesh && o.material !== CH_MAT.txt) o.castShadow = o.receiveShadow = true; }); return g;
 }
-function chHome(side) {   // a clear place near the middle of the base, the same for every player
-  const b = MAP.bases[side];
+function chHome(b) {   // a clear place near the middle of the base, the same for every player
   for (let r = 5; r < 60; r += 2.5) for (let i = 0; i < 12; i++) {
     const x = b.x + Math.cos(i * 0.524) * r, z = b.z + Math.sin(i * 0.524) * r, p = V3(x, groundH(x, z), z);
     if (waterAt(x, z) > p.y - 0.3 || Math.abs(x - roadX(z)) < 6 || normalAt(x, z, _v1).y < 0.93 || collideCircle(p, 1.1)) continue; return { x, z };
@@ -24,10 +23,15 @@ function chHome(side) {   // a clear place near the middle of the base, the same
 function chPut(C, x, y, z, yaw) { C.x = x; C.y = y; C.z = z; C.yaw = yaw; C.away = false; C.g.visible = true; C.g.position.set(x, y, z); C.g.rotation.set(0, yaw, 0); }
 function chStart() {
   for (const C of CH.list) scene.remove(C.g); CH.list = []; CH.held = null; CH.m = MISSION; if (!MISSION || !MAP || !MAP.bases) return;
-  for (const side of ['sov', 'muj']) if (MAP.bases[side]) { const h = chHome(side), C = { side, food: CH.max, home: h, g: chModel(), away: false, seen: 0, ft: 0 }; scene.add(C.g); CH.list.push(C); chPut(C, h.x, groundH(h.x, h.z), h.z, 0.4); }
+  const add = (id, side, b, pt) => { const h = chHome(b), C = { id, side, pt, food: CH.max, home: h, g: chModel(), away: false, seen: 0, ft: 0 }; scene.add(C.g); CH.list.push(C); chPut(C, h.x, groundH(h.x, h.z), h.z, 0.4); };
+  for (const side of ['sov', 'muj']) if (MAP.bases[side]) add(side, side, MAP.bases[side], null);
+  (MISSION.pts || []).forEach((p, i) => add('p' + i, p.owner, p, p));
 }
-const chMine = () => CH.list.find(C => C.side === PL.side) || null;
-const chNear = () => { const C = chMine(), B = PL.body; return C && B && B.alive && !C.away && CH.held !== C && !PL.veh && !PL.ride && !PL.armor && Math.hypot(C.x - B.pos.x, C.z - B.pos.z) < 1.9 && Math.abs(C.y - B.pos.y) < 1.5 ? C : null; };
+const chAt = C => Math.hypot(C.x - C.home.x, C.z - C.home.z) < 70;   // still where it belongs
+const chNear = () => {
+  const B = PL.body; if (!B || !B.alive || CH.held || PL.veh || PL.ride || PL.armor) return null; let q = null, bd = 1.9;
+  for (const C of CH.list) if (C.side === PL.side && !C.away && Math.abs(C.y - B.pos.y) < 1.5) { const d = Math.hypot(C.x - B.pos.x, C.z - B.pos.z); if (d < bd) { bd = d; q = C; } } return q;
+};
 function chLift(C) { CH.held = C; PL.spdK = (PL.spdK || 1) * CH.slow; PL.zoom = false; VIEW.root.visible = false; SND.clank(PL.body.pos); HUD.msg(tr('chLift')); chSend(C); }
 function chDrop(quiet) {
   const C = CH.held, B = PL.body; if (!C) return false; const fx = -Math.sin(PL.yaw), fz = -Math.cos(PL.yaw);
@@ -50,7 +54,11 @@ const _chPlayer = updatePlayer; updatePlayer = function (dt) { _chPlayer(dt); ch
 const _chMis = updateMission;
 updateMission = function (dt) {
   if (CH.m !== MISSION) chStart(); _chMis(dt);
-  for (const C of CH.list) { if (!C.away && CH.held !== C && !MP.client && C.food < CH.max && Math.hypot(C.x - C.home.x, C.z - C.home.z) < 70 && (C.ft += dt) > CH.fill) { C.ft = 0; C.food++; chSend(C); } if (C.away && !MP.client && MISSION.t - C.seen > 20) { chPut(C, C.home.x, groundH(C.home.x, C.home.z), C.home.z, 0.4); chSend(C); } }   // whoever carried it has left the game
+  for (const C of CH.list) {
+    if (!C.away && CH.held !== C) { if (C.pt && chAt(C)) C.side = C.pt.owner; C.g.visible = Math.hypot(C.x - camera.position.x, C.z - camera.position.z) < 220; }   // the point is taken: so is its chest
+    if (!C.away && CH.held !== C && !MP.client && C.food < CH.max && chAt(C) && (C.ft += dt) > CH.fill) { C.ft = 0; C.food++; chSend(C); }
+    if (C.away && !MP.client && MISSION.t - C.seen > 20) { chPut(C, C.home.x, groundH(C.home.x, C.home.z), C.home.z, 0.4); chSend(C); }   // whoever carried it has left the game
+  }
   if (CH.held && (CH.t -= dt) <= 0) { CH.t = 4; chSend(CH.held); }
 };
 const _chSpawn = spawnPlayer;
@@ -72,15 +80,17 @@ supPrompt = function (p) {
 };
 const _chMap = warDrawMap;
 warDrawMap = function (x, P, scale, R, big) {
-  _chMap(x, P, scale, R, big); const C = chMine(); if (!C || CH.held === C || C.away) return; const a = (C.x - P.x) * scale, b = (C.z - P.z) * scale;
-  x.fillStyle = '#c98f45'; x.strokeStyle = '#fff'; x.lineWidth = 1; x.fillRect(a - 4, b - 3, 8, 6); x.strokeRect(a - 4, b - 3, 8, 6);
+  _chMap(x, P, scale, R, big); for (const C of CH.list) {
+    if (C.side !== PL.side || CH.held === C || C.away) continue; const a = (C.x - P.x) * scale, b = (C.z - P.z) * scale;
+    x.fillStyle = '#c98f45'; x.strokeStyle = '#fff'; x.lineWidth = 1; x.fillRect(a - 4, b - 3, 8, 6); x.strokeRect(a - 4, b - 3, 8, 6);
+  }
 };
 // ---- the network: where it stands, what is left in it, whether somebody carries it ----
-const chEv = C => ['ch', C.side, +C.x.toFixed(2), +C.y.toFixed(2), +C.z.toFixed(2), +C.yaw.toFixed(2), C.food, CH.held === C || C.away ? 1 : 0];
+const chEv = C => ['ch', C.id, +C.x.toFixed(2), +C.y.toFixed(2), +C.z.toFixed(2), +C.yaw.toFixed(2), C.food, CH.held === C || C.away ? 1 : 0, C.side];
 function chSend(C) { if (typeof netLive === 'function' && netLive()) NET.ev.push(chEv(C)); }
 function chNet(c, e) {
-  if (CH.m !== MISSION) chStart(); const C = CH.list.find(q => q.side === e[1]); if (!C || ![e[2], e[3], e[4], e[5], e[6]].every(Number.isFinite)) return;
-  C.food = clamp(e[6] | 0, 0, CH.max); C.seen = MISSION.t; if (CH.held !== C) { chPut(C, e[2], e[3], e[4], e[5]); if (e[7]) { C.away = true; C.g.visible = false; } } if (c) NET.rel.push([c, e]);
+  if (CH.m !== MISSION) chStart(); const C = CH.list.find(q => q.id === e[1]); if (!C || ![e[2], e[3], e[4], e[5], e[6]].every(Number.isFinite)) return;
+  C.food = clamp(e[6] | 0, 0, CH.max); C.seen = MISSION.t; if (C.pt && (e[8] === 'sov' || e[8] === 'muj')) C.side = e[8]; if (CH.held !== C) { chPut(C, e[2], e[3], e[4], e[5]); if (e[7]) { C.away = true; C.g.visible = false; } } if (c) NET.rel.push([c, e]);
 }
 
 Object.assign(NUKE_STR.ru, { chName: 'Сундук с едой', chTake: 'взять в руки', chSet: 'поставить сундук', chLoad: 'с сундуком в', chLift: 'Несёшь сундук: идёшь медленнее, руки заняты', chDown: 'Сундук стоит. F — взять сухпай', chEmpty: 'Сундук пуст: на базе он пополнится', chHands: 'Руки заняты сундуком. E — поставить', chWet: 'В воду сундук не ставь' });
