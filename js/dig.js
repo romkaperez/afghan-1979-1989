@@ -95,7 +95,7 @@ function pitMesh(D) {
     const W = (u, v) => [p.cx + p.ax * u - p.az * v, p.cz + p.az * u + p.ax * v];
     // the floor
     const nu = Math.max(1, Math.ceil(p.hl * 2)), nv = Math.max(1, Math.ceil(p.hw * 2)), e = 0;
-    const F = (i, j) => { const u = -p.hl + e + (2 * p.hl - 2 * e) * i / nu, v = -p.hw + e + (2 * p.hw - 2 * e) * j / nv, [x, z] = W(u, v); return [x, heightAt(x, z) + 0.01, z, x / 2.5, z / 2.5]; };
+    const F = (i, j) => { const u = -p.hl + e + (2 * p.hl - 2 * e) * i / nu, v = -p.hw + e + (2 * p.hw - 2 * e) * j / nv, [x, z] = W(u, v), [sx, sz] = W(u * 0.9998, v * 0.9998); return [x, heightAt(sx, sz) + 0.01, z, x / 2.5, z / 2.5]; };
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) quad(F(i, j), F(i + 1, j), F(i + 1, j + 1), F(i, j + 1));
     // the four walls, in pieces of half a metre
     for (const [u0, v0, u1, v1, ou, ov] of [[-p.hl, -p.hw, p.hl, -p.hw, 0, -1], [p.hl, p.hw, -p.hl, p.hw, 0, 1], [-p.hl, p.hw, -p.hl, -p.hw, -1, 0], [p.hl, -p.hw, p.hl, p.hw, 1, 0]]) {

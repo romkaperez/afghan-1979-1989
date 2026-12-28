@@ -597,7 +597,7 @@ function updateOnFoot(dt, seat = null) {
   // leaning round a corner (Q left, E right): the head moves sideways and tilts, a wall stops it
   if (!KEY.KeyE) PL.eLean = false;
   const leanW = seat || sprint || prone || PL.ride ? 0 : (KEY.KeyQ ? -1 : 0) + (KEY.KeyE && PL.eLean ? 1 : 0);
-  let leanMax = 0.42; if (leanW) { const eye = V3(B.pos.x, B.pos.y + PL.eyeH, B.pos.z), side = V3(rx * leanW, 0, rz * leanW), w = rayBld(eye, side, 0.7); if (w) leanMax = Math.max(0, w.t - 0.25); }
+  let leanMax = 0.42; if (leanW) { const eye = V3(B.pos.x, B.pos.y + PL.eyeH, B.pos.z), side = V3(rx * leanW, 0, rz * leanW), w = rayBld(eye, side, 0.7); if (w) leanMax = Math.max(0, w.t - 0.25); if (PIT.deep) leanMax = Math.min(leanMax, tnGap(eye, side.x, side.z, 0.67) - 0.25); }
   PL.lean = lerp(PL.lean || 0, leanW * leanMax, Math.min(1, dt * 9)); PL.leanRoll = -PL.lean * 0.42;
   if (seat) camera.position.copy(seat); else camera.position.set(B.pos.x + rx * (bobX + PL.lean), B.pos.y + PL.eyeH + bobY - Math.abs(PL.lean) * 0.12, B.pos.z + rz * (bobX + PL.lean));
   camera.rotation.set(PL.pitch, PL.yaw, PL.leanRoll);

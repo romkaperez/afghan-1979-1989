@@ -11,7 +11,8 @@ const TN_WOOD = new THREE.MeshStandardMaterial({ map: MAT.wood.map, color: MAT.w
 const tnUnder = p => groundH(p.x, p.z) - p.y > 1;
 const tnDeep = (on, f) => { const was = PIT.deep; PIT.deep = on; try { return f(); } finally { PIT.deep = was; } };
 // the ceiling over a covered pit: 2.3 m over its floor, but never less than 0.4 m of earth above it
-const tnCeil = (p, x, z) => { const d = pitDepth(p, x, z) || p.d0; return groundH(x, z) - d + Math.min(2.3, d - 0.4); };
+// (the depth along the pit's own length, not pitDepth: a corner may fall a hair outside it by rounding)
+const tnCeil = (p, x, z) => { const u = clamp(((x - p.cx) * p.ax + (z - p.cz) * p.az) / p.hl, -1, 1), d = p.d0 + (p.d1 - p.d0) * (u + 1) / 2; return groundH(x, z) - d + Math.min(2.3, d - 0.4); };
 
 // ---- who is under the ground ----
 const _tnPlayer = updatePlayer;
@@ -27,6 +28,13 @@ waterAt = function (x, z) { if (!PIT.deep) return _tnWater(x, z); PIT.off++; try
 const _tnGrass = updateGrass; updateGrass = function (dt, p) { tnDeep(false, () => _tnGrass(dt, p)); };
 const _tnMesh = pitMesh; pitMesh = function (D) { return tnDeep(true, () => _tnMesh(D)); };
 const _tnClear = digClear; digClear = function () { _tnClear(); PIT.deep = false; DIG.sub = 'room'; };
+// down there you keep a hand's breadth from the walls: with the face right against one the eye would look through it
+function tnGap(p, dx, dz, m) { for (let s = 0.05; s <= m; s += 0.05) if (heightAt(p.x + dx * s, p.z + dz * s) > p.y + 0.55) return s - 0.05; return m; }
+const _tnStep = pitStep;
+pitStep = function (B, ox, oz) {
+  _tnStep(B, ox, oz); if (!PIT.deep || KEY.Space) return;
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, dx = Math.cos(a), dz = Math.sin(a), g = tnGap(B.pos, dx, dz, 0.3); if (g < 0.29) { const x = B.pos.x - dx * (0.3 - g), z = B.pos.z - dz * (0.3 - g); if (heightAt(x, z) < B.pos.y + 0.55) { B.pos.x = x; B.pos.z = z; } } }
+};
 // a trench or a dugout does not break into a tunnel from above
 const _tnCheck = digCheck;
 digCheck = function (kind, x, z, yaw) {
@@ -118,7 +126,9 @@ function tnDig(p, what, B, fx, fz) {   // null when it is dug, or why not
     }
     if (what === 'room') {
       if (S.d < 2.45) { const q = p.room ? digNext(p, fx, fz) : { x: S.x + S.fx * 1.6, z: S.z + S.fz * 1.6, yaw: S.yaw }, no = digRoomCheck(q.x, q.z, q.yaw); if (no) return no; digBuild(8, q.x, 0, q.z, q.yaw); return null; }
-      const no = tnFree(S, 0.1, 3.3, 1.7, true, () => S.d); if (no) return no; digBuild(14, S.x + S.fx * 1.6, S.d, S.z + S.fz * 1.6, S.yaw); return null;
+      let no = null; for (const e of p.pas ? [0, 0.5, -0.5, 1, -1] : [0]) {   // something is in the way on one side: the room moves over to the other
+        const Q = { ...S, x: S.x - S.fz * e, z: S.z + S.fx * e }, n = tnFree(Q, 0.1, 3.3, 1.7, true, () => S.d); no = no || n; if (!n) { digBuild(14, Q.x + S.fx * 1.6, S.d, Q.z + S.fz * 1.6, S.yaw); return null; }
+      } return no;
     }
     if (what === 'cor') {   // it stops where it comes out into something dug at the same depth
       let L = TN.L; for (let t = 0.6; t <= TN.L + 0.3; t += 0.05) { const x = S.x + S.fx * t, z = S.z + S.fz * t; if (groundH(x, z) - heightAt(x, z) > 0.1) { if (Math.abs(groundH(x, z) - heightAt(x, z) - S.d) > 0.05) return 'digMeets'; L = +t.toFixed(2); break; } }
