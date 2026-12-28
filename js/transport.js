@@ -3,7 +3,7 @@
 // O in a machine with seats calls the nearest soldiers: they run up and climb in, X lets them out. H in a Mi-8 or a UH-1 hooks
 // what lies below (a tank, a parked helicopter, a gun, pallets of food or ammunition), H again sets it down. Z in armour, or the
 // shovel, digs a pit with a ramp: the hull is below the ground, the gun above it. The panel at the left says what can be done now.
-const TRP = { m: null, sink: null, sl: [], pits: [], slots: [], t: 0, hT: 0, last: '', dig: null, R: 200, wait: 70 };
+const TRP = { m: null, sink: null, cap: null, sl: [], pits: [], slots: [], t: 0, hT: 0, last: '', dig: null, R: 200, wait: 70 };
 const TRH = { mi8: 1, uh1: 1 };
 Object.assign(STR.ru, { veh_cfood: 'паллета с едой', veh_cammo: 'паллета с патронами', hintsL: 'Подсказки сбоку', hOn: 'показывать', hOff: 'скрыть', dm_veh: 'окоп для техники', digVeh: 'Копаешь окоп для техники…', digVehOk: 'Окоп готов: заезжай по спуску, корпус скроется под землёй' });
 Object.assign(STR.uk, { veh_cfood: 'палета з їжею', veh_cammo: 'палета з набоями', hintsL: 'Підказки збоку', hOn: 'показувати', hOff: 'сховати', dm_veh: 'окоп для техніки', digVeh: 'Копаєш окоп для техніки…', digVehOk: 'Окоп готовий: заїжджай спуском, корпус сховається під землею' });
@@ -36,7 +36,7 @@ function trSpot(b, r0, clear) {
   } return null;
 }
 function trStart() {
-  TRP.m = MISSION; TRP.slots = []; TRP.sl.length = 0; TRP.pits = []; TRP.sink = TRP.dig = null; TRP.t = 0; if (!MISSION || !MAP || !MAP.bases || MP.client) return;
+  TRP.m = MISSION; TRP.slots = []; TRP.sl.length = 0; TRP.pits = []; TRP.sink = TRP.dig = TRP.cap = null; TRP.t = 0; if (!MISSION || !MAP || !MAP.bases || MP.client) return;
   for (const side of ['sov', 'muj']) if (MAP.bases[side]) for (const type of ['cfood', 'cammo', side === 'sov' ? 'mi8' : 'uh1']) TRP.slots.push({ side, type, b: MAP.bases[side], u: null, t: 0, all: [] });
 }
 function trSlots() {
@@ -113,6 +113,7 @@ const _trNet = netEvent;
 netEvent = function (e, c) {
   if (e[0] === 'bd') { if (c) { const a = NET.av.get(c.peer + ':' + e[1]); if (a && a.alive && a.S && a.S.seats) trTell(a, 0, trCall(a)); } return; }
   if (e[0] === 'bn') { const v = c ? null : UNITS.find(u => u.id === e[1] && u.own); if (v) { if (e[2]) trAboard(v); else trSay(v, e[3] | 0); } return; }
+  if (e[0] === 'cv' || e[0] === 'cw') { trCapNet(e, c); return; }
   return _trNet(e, c);
 };
 const _trOut = unloadTroops;   // your own squad follows you again
@@ -224,6 +225,55 @@ function trDigStep(dt) {
   SND.clank(v.pos); HUD.msg(Lx({ ru: 'Окопался: корпус под землёй. Выезд — назад по спуску', uk: 'Окопався: корпус під землею. Виїзд — назад спуском', en: 'Dug in: the hull is below the ground. Drive out backwards, up the ramp' }));
 }
 
+// ---- taking an enemy machine: E beside it, standing or moving, and you hang on to its hull; hold E and you clear the hatch ----
+const trFoe = v => v.kind === 'veh' && v.alive && !isAir(v) && v.cls !== 'static' && v.side !== PL.side && v.side !== 'none' && !v.player && !v.remote && !v.rplayer && !v.hung && (v.mirror ? netCrewed(v) : v.crew);
+const trCapT = v => v.cls === 'tank' ? 6 : v.cls === 'ifv' || v.cls === 'apc' ? 5 : 3;
+function trFoeNear() {   // by the distance to the hull itself, a little farther when it rolls past
+  const p = PL.body.pos; let best = null, bd = 1e9;
+  for (const v of UNITS) {
+    if (v.kind !== 'veh' || Math.abs(v.pos.x - p.x) > 12 || Math.abs(v.pos.z - p.z) > 12 || !trFoe(v)) continue;
+    const dx = p.x - v.pos.x, dz = p.z - v.pos.z, c = Math.cos(v.yaw), s = Math.sin(v.yaw), h = v.m.half, a = dx * c - dz * s, d = Math.hypot(Math.max(0, Math.abs(a) - h.x), Math.max(0, Math.abs(dx * s + dz * c) - h.z));
+    if (d < (Math.abs(v.speed) > 1 ? 3.4 : 2.4) && d < bd && Math.abs(p.y - v.pos.y) < 4) { bd = d; best = { v, sd: a < 0 ? -1 : 1 }; }
+  }
+  return best;
+}
+function trCapStart(v) { TRP.cap = { v, t: 0, s: 0 }; HUD.msg(Lx({ ru: 'Держи E: открываешь люк…', uk: 'Тримай E: відкриваєш люк…', en: 'Hold E: opening the hatch…' })); }
+function trCapKey(code) {   // true: the key is used
+  if (code !== 'KeyE' || CH.held) return false;
+  if (PL.armor) { if (!trFoe(PL.armor.v)) return false; if (!TRP.cap) trCapStart(PL.armor.v); return true; }
+  const q = trFoeNear(), n = q && nearestUse(); if (!q || n && n.kind === 'veh' || PL.swim || PL.chute || PL.bandT > 0) return false;
+  mountArmor(q.v); PL.armor.off.x = Math.abs(PL.armor.off.x) * q.sd; trCapStart(q.v); return true;
+}
+function trCapStep(dt) {
+  const J = TRP.cap, v = J.v; if (!PL.armor || PL.armor.v !== v || !PL.body.alive || !trFoe(v)) { TRP.cap = null; return; }
+  if (!KEY.KeyE) { TRP.cap = null; HUD.msg(Lx({ ru: 'Ты на вражеской броне. Держи E — захватить, пробел — спрыгнуть', uk: 'Ти на ворожій броні. Тримай E — захопити, пробіл — зістрибнути', en: 'You are on enemy armour. Hold E to take it, Space to jump off' })); return; }
+  PL.switchT = Math.max(PL.switchT || 0, 0.2); PL.zoom = false; J.t += dt; if ((J.s -= dt) <= 0) { J.s = 1.1; SND.clank(v.pos); }
+  if (J.t < trCapT(v)) return; TRP.cap = null;
+  if (v.mirror) { NET.ev.push(['cv', v.hid]); HUD.msg(Lx({ ru: 'Люк открыт…', uk: 'Люк відкрито…', en: 'The hatch is open…' })); return; }   // a guest: the machine is the host's, he hands it over
+  trCrewOut(v, PL.body); trTake(v, v.speed);
+}
+function trCrewOut(v, by) {   // the crew is thrown out behind it, the troops inside jump out and fight
+  const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw), h = v.m.half; if (v.cargo > 0) unloadTroops(v);
+  for (const t of TOW.slice()) if (t.v === v) unhitch(t);
+  for (let i = 0; i < 2; i++) { const a = (i ? 1 : -1) * (h.x + 1), m = addMan(v.side, v.pos.x + bx * (h.z * 0.4 + i) + bz * a, v.pos.z + bz * (h.z * 0.4 + i) - bx * a, 'ak', { mode: 'hold' }); m.yaw = v.yaw + i * 2; kill(m, by, 'bullet'); }
+  if (MISSION && MISSION.tickets) MISSION.tickets[v.side] -= 1; v.cargo = 0;
+}
+function trTake(v, sp) {
+  PL.armor = null; Object.assign(v.ai, { go: false, halt: false, target: null, pt: null, revT: 0 }); v.evac = false; enterVeh(v); v.speed = sp || 0; PL.proneT = PL.crouchT = false;   // it rolls on at the speed it had
+  SND.shot(v.pos, 'ak'); HUD.msg(Lx({ ru: 'Захвачено: ', uk: 'Захоплено: ', en: 'Captured: ' }) + tr('veh_' + v.type)); HUD.radio(Lx({ ru: 'Трофей наш! ', uk: 'Трофей наш! ', en: 'A trophy for us! ' }) + tr('veh_' + v.type));
+}
+function trCapNet(e, c) {
+  if (e[0] === 'cv' && c) {
+    const v = netUnit(e[1]), a = netAvatarOf(c); if (!v || v.kind !== 'veh' || !v.alive || v.player || v.remote || !v.crew || v.gone || !a || a.side === v.side || Math.hypot(a.pos.x - v.pos.x, a.pos.z - v.pos.z) > 40) return;
+    if (PL.armor && PL.armor.v === v) armorOff(false); if (PL.ride === v) return;
+    trCrewOut(v, a); NET.direct.push([c, ['cw', v.type, +v.pos.x.toFixed(2), +v.pos.z.toFixed(2), +v.yaw.toFixed(3), Math.round(v.hp), +v.speed.toFixed(1), v.ammoF | 0]]); v.gone = true;
+  } else if (e[0] === 'cw' && !c && VSPEC[e[1]] && [2, 3, 4, 5, 6].every(i => Number.isFinite(e[i])) && PL.body && PL.body.alive && !PL.veh) {
+    const u = addVeh(e[1], PL.side, e[2], e[3], e[4]); u.own = true; u.hp = Math.min(u.maxHp, e[5]); u.ammoF = e[7] | 0; trTake(u, e[6]);
+  }
+}
+const _trHud = HUD.update;   // the bar of a held action
+HUD.update = function (dt) { _trHud.call(this, dt); const J = TRP.cap; if (J) { $('prog').style.display = 'block'; $('progBar').style.width = Math.min(100, J.t / trCapT(J.v) * 100) + '%'; } };
+
 // ---- the keys ----
 const _trKey = playerKey;
 playerKey = function (code) {
@@ -233,6 +283,7 @@ playerKey = function (code) {
     if (code === 'KeyH' && TRH[V.type]) { trHook(); return; }
     if (code === 'KeyZ' && trDigs(V)) { trDigKey(); return; }
   }
+  else if (GAME.state === 'play' && PL.body && PL.body.alive && !PL.ride && !PL.veh && trCapKey(code)) return;
   return _trKey(code);
 };
 // a pallet is not a thing to sit in
@@ -244,6 +295,10 @@ supPrompt = function (p) {
   if (V !== TRP.pV) { TRP.pV = V; TRP.pT = GAME.t || 0; }
   if (V && CFG.hints !== 'off' && (GAME.t || 0) - TRP.pT > 12 && !liftOn(V)) r = LZ.inside ? 'X — ' + tr('dropHere') : r !== p ? r.slice(0, r.length - p.length).replace(/ · $/, '') : '';   // the long list of keys goes away after a while: the side panel has the ones that matter
   if (V && TRH[V.type]) { const S = V.sling, q = S ? null : trBelow(V); return S ? 'H — ' + Lx({ ru: 'отцепить: ', uk: 'відчепити: ', en: 'let go: ' }) + tr('veh_' + S.v.type) + (r && ' · ' + r) : q && q.ok ? 'H — ' + Lx({ ru: 'зацепить: ', uk: 'зачепити: ', en: 'hook: ' }) + tr('veh_' + q.v.type) + (r && ' · ' + r) : r; }
+  if (!V && !PL.ride && !CH.held && PL.body && PL.body.alive) {   // an enemy machine within reach
+    const q = PL.armor ? trFoe(PL.armor.v) && { v: PL.armor.v } : trFoeNear(), hold = q && 'E ' + tr('hold') + ' — ' + Lx({ ru: 'захватить: ', uk: 'захопити: ', en: 'capture: ' }) + tr('veh_' + q.v.type);
+    if (q) return PL.armor ? hold + ' · ' + Lx({ ru: 'пробел — спрыгнуть', uk: 'пробіл — зістрибнути', en: 'Space — jump off' }) : hold;
+  }
   if (!V && !PL.ride && !PL.armor && !CH.held) { const u = supNear(); if (u && u.S.load) return tr('veh_' + u.type) + ': F — ' + tr(u.S.sup === 'food' ? 'supFood' : 'supAmmo') + ' (' + Math.ceil(u.stock ?? SUP_STOCK) + ')'; }
   return r;
 };
@@ -254,7 +309,9 @@ trBox.style.cssText = 'position:absolute;left:24px;top:31%;width:270px;display:n
 function trHints() {
   const V = PL.veh, B = PL.body, L = [], add = (k, ru, uk, en) => { if (L.length < 7) L.push([k, Lx({ ru, uk, en })]); };
   if (PL.ride) { add('E', 'открыть дверь, потом прыгнуть', 'відчинити двері, потім стрибнути', 'open the door, then jump'); add('ЛКМ', 'стрелять из двери', 'стріляти з дверей', 'fire from the door'); add('V', 'другой вид', 'інший вид', 'another view'); return L; }
-  if (PL.armor) { add('E', 'спрыгнуть с брони', 'зістрибнути з броні', 'jump off the armour'); add('ЛКМ', 'стрелять на ходу', 'стріляти на ходу', 'fire on the move'); return L; }
+  const F = CH.held ? null : PL.armor ? trFoe(PL.armor.v) && PL.armor : trFoeNear();
+  if (F) add('E', `держи: захватить ${tr('veh_' + F.v.type)}. Можно на ходу`, `тримай: захопити ${tr('veh_' + F.v.type)}. Можна на ходу`, `hold: capture the ${tr('veh_' + F.v.type)}, even on the move`);
+  if (PL.armor) { if (F) add(Lx({ ru: 'Пробел', uk: 'Пробіл', en: 'Space' }), 'спрыгнуть', 'зістрибнути', 'jump off'); else add('E', 'спрыгнуть с брони', 'зістрибнути з броні', 'jump off the armour'); add('ЛКМ', 'стрелять на ходу', 'стріляти на ходу', 'fire on the move'); return L; }
   if (V) {
     const seats = V.S.seats || 0, low = trLow(V), n = V.cargo || 0, run = seats ? UNITS.filter(m => m.brd && m.brd.v === V).length : 0;
     if (TRH[V.type]) {
@@ -314,7 +371,7 @@ function trHintsDraw() {
 }
 const _trMis = updateMission;
 updateMission = function (dt) {
-  if (TRP.m !== MISSION) trStart(); _trMis(dt); if (TRP.dig) trDigStep(dt);
+  if (TRP.m !== MISSION) trStart(); _trMis(dt); if (TRP.dig) trDigStep(dt); if (TRP.cap) trCapStep(dt);
   if (TRP.sink) { const D = TRP.sink; if ((D.k += dt * 0.8) >= 1) { D.k = 1; TRP.sink = null; } }
   if ((TRP.t -= dt) <= 0) { TRP.t = 1; if (TRP.slots.length) trSlots(); }
   if ((TRP.hT -= dt) <= 0) { TRP.hT = 0.25; trHintsDraw(); }
