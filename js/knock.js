@@ -140,7 +140,7 @@ bwHit = function (w, d) {
 const _knMan = updateMan;
 updateMan = function (u, dt) {
   const K = u.kb; if (!K || !u.alive) return _knMan(u, dt);
-  const h0 = heightAt(u.pos.x, u.pos.z); u.pos.x += K.x * dt; u.pos.z += K.z * dt; collideCircle(u.pos, 0.35, 1.7); inWorld(u.pos);
+  const h0 = heightAt(u.pos.x, u.pos.z); u.pos.x += K.x * dt; u.pos.z += K.z * dt; COL_IN = !!u.player; collideCircle(u.pos, 0.35, 1.7); COL_IN = false; inWorld(u.pos);
   const s = Math.max(0, 1 - dt * (K.y > 0.02 ? 0.6 : 5)); K.x *= s; K.z *= s; u.pos.y = heightAt(u.pos.x, u.pos.z); if (Math.abs(u.pos.y - h0) > 2) K.x = K.z = 0;
   u.spd = 0; u.vel.set(0, 0, 0); u.yaw = K.yaw; u.root.position.copy(u.pos); u.root.rotation.y = u.yaw;
 };

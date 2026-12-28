@@ -365,7 +365,7 @@ function digUpdate(dt, B, busy, fx, fz, moving) {
     let d = wall ? Math.max(0.15, wall.t - 0.2) : 0.9;
     for (let s = 0.2; s <= d; s += 0.1) if (heightAt(B.pos.x + fx * s, B.pos.z + fz * s) > B.pos.y + 0.5) { d = Math.max(0.15, s - 0.2); break; }   // nor into the wall of a pit
     const x = B.pos.x + fx * d, z = B.pos.z + fz * d; let y = heightAt(x, z);
-    for (const b of bldNear(x, z)) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 > y && b.y1 < B.pos.y + 1.4) y = b.y1;   // on a mound or a box
+    for (const b of bldNear(x, z)) if (b.room) y = vlFloor(x, z, y); else if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y1 > y && b.y1 < B.pos.y + 1.4) y = b.y1;   // on a mound or a box
     W.mag--; digBuild(MOUSE.l ? 2 : 3, x, y + 0.01, z, 0); SND.click(); HUD.msg(tr(MOUSE.l ? 'lampSet' : 'candleSet'));
   }
 }

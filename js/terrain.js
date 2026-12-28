@@ -507,11 +507,12 @@ const BH = new Map(), BHS = 24;
 function hashBuildings() { BH.clear(); BLD.forEach(b => { for (let gx = Math.floor(b.x0 / BHS); gx <= Math.floor(b.x1 / BHS); gx++) for (let gz = Math.floor(b.z0 / BHS); gz <= Math.floor(b.z1 / BHS); gz++) { const k = gx * 10007 + gz; if (!BH.has(k)) BH.set(k, []); BH.get(k).push(b); } }); }
 function bldNear(x, z) { return BH.get(Math.floor(x / BHS) * 10007 + Math.floor(z / BHS)) || []; }
 // push a circle (a person or vehicle at height y..y+h) out of the solid boxes
+let COL_IN = false;    // the player may walk into the rooms of a house; for everybody else its whole block (solid marked `room`) is closed
 let COL_LOW = false;   // the AI's soldiers step over spoil heaps and sandbags (solids marked low) instead of getting caught on them
 function collideCircle(p, r, h = 1.8) {
   let hit = false;
   for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const b of bldNear(p.x + gx * r, p.z + gz * r)) {
-    if (p.y + h < b.y0 || p.y > b.y1 - 0.3 || COL_LOW && b.low) continue;
+    if (p.y + h < b.y0 || p.y > b.y1 - 0.3 || COL_LOW && b.low || COL_IN && b.room) continue;
     const cx = clamp(p.x, b.x0, b.x1), cz = clamp(p.z, b.z0, b.z1), dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
     if (d2 >= r * r) continue;
     hit = true;
@@ -528,7 +529,7 @@ function rayBld(o, d, maxD) {
     if (s > best) break;
     const x = o.x + d.x * s, z = o.z + d.z * s;
     for (const b of bldNear(x, z)) {
-      if (seen.has(b)) continue; seen.add(b);
+      if (seen.has(b) || b.room) continue; seen.add(b);
       let t0 = 0, t1 = best;
       for (const [oo, dd, lo, hi] of [[o.x, d.x, b.x0, b.x1], [o.y, d.y, b.y0, b.y1], [o.z, d.z, b.z0, b.z1]]) {
         if (Math.abs(dd) < 1e-9) { if (oo < lo || oo > hi) { t0 = 1e9; break; } continue; }

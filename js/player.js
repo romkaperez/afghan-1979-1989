@@ -489,11 +489,11 @@ function updateOnFoot(dt, seat = null) {
   // a slope too steep to climb pushes back
   const n = normalAt(B.pos.x, B.pos.z, _v1);
   if (n.y < 0.62 && B.pos.y - heightAt(ox, oz) < 1.5 && heightAt(B.pos.x, B.pos.z) > heightAt(ox, oz)) { B.pos.x = ox + n.x * dt * 2; B.pos.z = oz + n.z * dt * 2; }
-  collideCircle(B.pos, 0.35, crouch ? 1.2 : 1.75);
+  COL_IN = true; collideCircle(B.pos, 0.35, crouch ? 1.2 : 1.75); COL_IN = false;
   for (const u of UNITS) if (u.kind === 'veh' && !isAir(u) && u.alive !== undefined && u.root.visible) { const dx = B.pos.x - u.pos.x, dz = B.pos.z - u.pos.z, r = u.m.half.x + 0.6, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 0.001) { const d = Math.sqrt(d2); B.pos.x = u.pos.x + dx / d * r; B.pos.z = u.pos.z + dz / d * r; } }
   inWorld(B.pos);
   if (PIT.list.length) pitStep(B, ox, oz);   // the walls of a trench or a dugout (dig.js)
-  const gy = PIT.roofs.length ? pitGround(B.pos.x, B.pos.z, B.pos.y) : heightAt(B.pos.x, B.pos.z), ws = waterAt(B.pos.x, B.pos.z);
+  const gy = vlFloor(B.pos.x, B.pos.z, PIT.roofs.length ? pitGround(B.pos.x, B.pos.z, B.pos.y) : heightAt(B.pos.x, B.pos.z)), ws = waterAt(B.pos.x, B.pos.z);
   // deep water: afloat with the eyes just over the surface (Space lifts the head a little), no jumping
   PL.swim = !PL.chute && ws - gy > SWIM_DEPTH && B.pos.y < ws - 0.5;
   if (PL.swim) { const ty = ws - 1.45 + (KEY.Space ? 0.12 : 0); PL.vy = lerp(PL.vy, (ty - B.pos.y) * 3, Math.min(1, dt * 4)); PL.onGround = false; }
