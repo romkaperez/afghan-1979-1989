@@ -4,7 +4,7 @@
 // relief under the light, counted in metres on the model. Then the weapons in the player's hands, cut from their side
 // silhouettes with chamfered edges, held by hands with fingers. Soldiers near the camera carry the same weapons.
 const SF_GLSL = `
-  varying vec3 vSP; varying float vSK; float sfH = 0.0;
+  varying vec3 vSP, vSN; varying float vSK; float sfH = 0.0; vec3 sfG = vec3(0.0); uniform sampler2D sfT; uniform mat3 normalMatrix;
   float sfR(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   float sfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(sfR(i), sfR(i + vec3(1, 0, 0)), f.x), mix(sfR(i + vec3(0, 1, 0)), sfR(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(sfR(i + vec3(0, 0, 1)), sfR(i + vec3(1, 0, 1)), f.x), mix(sfR(i + vec3(0, 1, 1)), sfR(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -15,17 +15,27 @@ const SF_KIND = {
   paint: `float a = sfN(p * 28.0), b = sfN(p * 130.0); diffuseColor.rgb *= 0.84 + 0.3 * a; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.13, 0.125), smoothstep(0.7, 0.76, a * 0.6 + b * 0.4) * 0.7); sfH = b * 0.0002 * k;`,
   wood: `float w = sfN(p * vec3(26.0, 26.0, 5.0)), g = sfN(vec3(p.xy * 210.0, p.z * 11.0)), r = 0.5 + 0.5 * sin((p.y * 1.0 + p.x * 0.6) * 520.0 + w * 14.0); diffuseColor.rgb *= 0.62 + 0.3 * g + 0.26 * r * w + 0.18 * w; sfH = -g * 0.00022 * k;`,
   skin: `float a = sfN(p * 90.0), b = sfN(p * 420.0); diffuseColor.rgb *= vec3(0.93, 0.9, 0.88) + vec3(0.1, 0.13, 0.15) * a; sfH = b * 0.00012 * k;`,
-  cloth: `float q = sfN(p * vec3(9.0, 13.0, 9.0)), f = 1.0 - abs(2.0 * sfN(p * vec3(15.0, 25.0, 15.0) + q * 2.6) - 1.0), s = 1.0 - abs(2.0 * sfN(p * vec3(34.0, 52.0, 34.0) + q * 3.0) - 1.0); f *= f;
-    float wv = clamp(0.0011 / fw - 0.35, 0.0, 1.0), t = (sin((p.x + p.z) * 3600.0) * sin(p.y * 3600.0)) * wv; diffuseColor.rgb *= mix(1.0, 0.76 + 0.24 * f + 0.1 * s + 0.09 * q + 0.07 * t, vSK); sfH = (f * 0.006 + s * 0.0014) * k * vSK;`,
+  cloth: `vec3 an = pow(abs(vSN), vec3(3.0)); an /= an.x + an.y + an.z + 1e-4; vec3 tx = texture2D(sfT, p.zy * 2.9).xyz, ty = texture2D(sfT, p.xz * 2.9).xyz, tz = texture2D(sfT, p.xy * 2.9 + 0.37).xyz;
+    float f = tx.z * an.x + ty.z * an.y + tz.z * an.z; tx = tx * 2.0 - 1.0; ty = ty * 2.0 - 1.0; tz = tz * 2.0 - 1.0; sfG = (vec3(0.0, tx.y, tx.x) * an.x + vec3(ty.x, 0.0, ty.y) * an.y + vec3(tz.x, tz.y, 0.0) * an.z) * min(k, 1.2) * vSK * 1.15;
+    float wv = clamp(0.0011 / fw - 0.35, 0.0, 1.0), t = (sin((p.x + p.z) * 3600.0) * sin(p.y * 3600.0)) * wv; diffuseColor.rgb *= mix(1.0, 0.72 + 0.44 * f + 0.07 * t, vSK);`,
 };
+// creases of cloth: a tiling map, its slope in x and y and its height
+const SF_FOLD = { value: (() => {
+  const N = 256, h = new Float32Array(N * N), G = []; let s = 90125; for (let i = 0; i < 4096; i++) G.push((s = (s * 16807) % 2147483647) / 2147483647);
+  const vn = (x, y, P, o) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), q = (a, b) => G[(((a % P + P) % P) * 37 + ((b % P + P) % P) * 101 + o * 577) & 4095]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / N, v = y / N, a = vn(u * 4, v * 4, 4, 1), b = vn(u * 4, v * 4, 4, 2);
+    const w = (P, o, k) => { const t = 1 - Math.abs(2 * vn(u * P + (a - 0.5) * k, v * P + (b - 0.5) * k, P, o) - 1); return t * t * (3 - 2 * t); }; h[y * N + x] = 0.62 * w(4, 3, 1.8) + 0.28 * w(8, 4, 2.2) + 0.1 * w(17, 5, 2.0); }
+  const d = new Uint8Array(N * N * 4), at = (x, y) => h[((y + N) % N) * N + (x + N) % N]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, q = t => clamp(Math.round(127.5 + t * 127.5), 0, 255); d[i] = q((at(x + 1, y) - at(x - 1, y)) * 9); d[i + 1] = q((at(x, y + 1) - at(x, y - 1)) * 9); d[i + 2] = Math.round(clamp(at(x, y), 0, 1) * 255); d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+})() };
 function surf(m, kind, amp = 1, at = false, size = 1) {   // size: how many times larger the pattern is than on a man
   if (!m || m.userData.sf) return m; m.userData.sf = kind; const old = m.onBeforeCompile;
   m.onBeforeCompile = (sh, r) => {
-    if (old) old.call(m, sh, r);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP; varying float vSK;' + (at ? ' attribute float sfK;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = position; vSK = ' + (at ? 'sfK' : '1.0') + ';');
+    if (old) old.call(m, sh, r); sh.uniforms.sfT = SF_FOLD;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP, vSN; varying float vSK;' + (at ? ' attribute float sfK;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = position; vSN = normal; vSK = ' + (at ? 'sfK' : '1.0') + ';');
     sh.fragmentShader = sh.fragmentShader.replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\n' + SF_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 p = vSP / ${size.toFixed(1)}; float fw = max(length(fwidth(p)), 1e-5), k = ${amp.toFixed(2)} * clamp(0.02 / fw, 0.0, 1.0); if (fw < 0.025) { vec3 c0 = diffuseColor.rgb * 0.92; ${SF_KIND[kind]} diffuseColor.rgb = mix(diffuseColor.rgb, c0, smoothstep(0.012, 0.025, fw)); } else diffuseColor.rgb *= 0.92; }`)
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nif (sfH != 0.0) normal = sfBump(normal, sfH);');
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${kind === 'cloth' ? 'normal = normalize(normal - normalMatrix * sfG);' : 'if (sfH != 0.0) normal = sfBump(normal, sfH);'}`);
   };
   m.customProgramCacheKey = () => 'sf' + kind + amp + at + size; m.needsUpdate = true; return m;
 }
@@ -68,7 +78,7 @@ const gnBelt = (w, x0, y0, x1, y1, z, n) => { const br = gnMat(0xa8842f, 'metal'
 
 // ---- the weapons. All along -Z, the bore at y 0.01, the pistol grip at z 0.12; returns the muzzle and where the left hand goes ----
 function gnBuild(w, kind, side) {
-  const S = gnMat(0x3d3d3b, 'metal', 0.38, 0.4), D = gnMat(0x252524, 'metal', 0.5, 0.3), L = gnMat(0x6d6e6c, 'metal', 0.25, 0.6), W = gnMat(kind === 'bur' ? 0x6a4526 : kind === 'svd' ? 0x74431f : side === 'sov' ? 0x7d3a17 : 0x754722, 'wood', 0.42), BK = gnMat(0x8c3d18, 'paint', 0.32), PL_ = gnMat(0x2b2d2b, 'metal', 0.6), G = gnMat(0x40472f, 'paint', 0.6);
+  const S = gnMat(0x3d3d3b, 'metal', 0.38, 0.4), D = gnMat(0x252524, 'metal', 0.5, 0.3), L = gnMat(0x6d6e6c, 'metal', 0.25, 0.6), W = gnMat(kind === 'bur' ? 0x6a4526 : kind === 'svd' ? 0x74431f : side === 'sov' ? 0x67401f : 0x5f3e22, 'wood', 0.42), BK = gnMat(0x6a3018, 'paint', 0.34), PL_ = gnMat(0x2b2d2b, 'metal', 0.6), G = gnMat(0x40472f, 'paint', 0.6);
   const cut = (p, t, m, x, b, h) => gnCut(w, p, t, m, x, b, h), box = (...a) => gnBox(w, ...a), T = (...a) => gnT(w, ...a);
   const B = { ak: 0.45, aks: 0.24, rpk: 0.62, pkm: 0.62, svd: 0.66, bur: 0.62, m16: 0.5, car15: 0.3, fal: 0.54, m60: 0.62 }[kind] || 0.45, f = -0.2 - B; let lh = -0.29, lw = 0.024, ly = -0.028;
   const brake = (z, r, l) => { T(r, z - l, z, 0.01, D); for (let i = 0; i < 3; i++) T(r * 1.09, z - l + 0.008 + i * l * 0.28, z - l + 0.013 + i * l * 0.28, 0.01, S); T(r * 0.55, z - l - 0.0006, z - l, 0.01, gnMat(0x050505, 'paint', 1)); };

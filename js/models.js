@@ -3,19 +3,19 @@
 // Every vehicle is built from simple solids to the real machine's proportions (nose towards -Z, up +Y),
 // then each rigid part is merged per material so a whole tank costs only a few draw calls.
 const M = {
-  green: new THREE.MeshStandardMaterial({ color: 0x8a9466, map: tex('green_metal_rust', 0.35), normalMap: tex('green_metal_rust_n', 0.35, false), roughness: 0.78, metalness: 0.35 }),
-  greenD: new THREE.MeshStandardMaterial({ color: 0x5d6744, map: tex('green_metal_rust', 0.35), roughness: 0.85, metalness: 0.3 }),
-  steel: new THREE.MeshStandardMaterial({ color: 0x3a3c38, roughness: 0.45, metalness: 0.75 }),
+  green: new THREE.MeshStandardMaterial({ color: 0xc9c79a, map: tex('green_metal_rust', 0.35), normalMap: tex('green_metal_rust_n', 0.35, false), roughness: 0.78, metalness: 0.35 }),
+  greenD: new THREE.MeshStandardMaterial({ color: 0x9c9c74, map: tex('green_metal_rust', 0.35), roughness: 0.85, metalness: 0.3 }),
+  steel: new THREE.MeshStandardMaterial({ color: 0x4a4a44, roughness: 0.5, metalness: 0.4 }),
   black: new THREE.MeshStandardMaterial({ color: 0x1a1a18, roughness: 0.9 }),
-  rubber: new THREE.MeshStandardMaterial({ color: 0x222220, roughness: 0.95 }),
-  track: new THREE.MeshStandardMaterial({ color: 0x3b3833, roughness: 0.8, metalness: 0.5, map: canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#555'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2a2a'; for (let y = 0; y < h; y += 16) c.fillRect(0, y, w, 6); }, 1) }),
+  rubber: new THREE.MeshStandardMaterial({ color: 0x39352e, roughness: 0.95 }),
+  track: new THREE.MeshStandardMaterial({ color: 0x6b6250, roughness: 0.85, metalness: 0.15, map: canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#555'; c.fillRect(0, 0, w, h); c.fillStyle = '#2a2a2a'; for (let y = 0; y < h; y += 16) c.fillRect(0, y, w, 6); }, 1) }),
   glass: new THREE.MeshStandardMaterial({ color: 0x1d2a2c, roughness: 0.05, metalness: 0.9, transparent: true, opacity: 0.75 }),
   tarp: new THREE.MeshStandardMaterial({ color: 0x77714c, roughness: 0.95 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x6b4a2c, roughness: 0.8 }),
   bakelite: new THREE.MeshStandardMaterial({ color: 0x7a3417, roughness: 0.6 }),
   under: new THREE.MeshStandardMaterial({ color: 0x8ea3b2, roughness: 0.6, metalness: 0.3 }),
   silver: new THREE.MeshStandardMaterial({ color: 0xa4a9a8, roughness: 0.35, metalness: 0.8 }),
-  light: new THREE.MeshStandardMaterial({ color: 0xfff6d0, emissive: 0x332a10, roughness: 0.2 }),
+  light: new THREE.MeshStandardMaterial({ color: 0xcfcab6, emissive: 0x1c170a, roughness: 0.2 }),
   burnt: new THREE.MeshStandardMaterial({ color: 0x1f1b18, roughness: 1, metalness: 0.2 }),
   star: new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, map: canvasTex(64, 64, (c) => {
     c.translate(32, 32); c.fillStyle = '#fff'; const S = (r, k) => { c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.4 : r; c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } c.closePath(); c.fillStyle = k; c.fill(); };
@@ -74,7 +74,8 @@ function bake(g) {
     if (c.isMesh && !c.userData.keep) {
       c.updateMatrix(); const geo = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrix);
       if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
-      for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k)) geo.deleteAttribute(k);
+      for (const k of Object.keys(geo.attributes)) if (!['position', 'normal', 'uv'].includes(k) && !(k === 'color' && c.material.vertexColors)) geo.deleteAttribute(k);
+      if (c.material.vertexColors && !geo.attributes.color) geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 3).fill(1), 3));
       if (!by.has(c.material)) by.set(c.material, []); by.get(c.material).push(geo); g.remove(c);
     } else if (c.isGroup || (c.isObject3D && !c.isMesh && c.children.length)) bake(c);
   }
@@ -100,7 +101,7 @@ function buildT62() {
     part(hull, BOX(0.58, 0.07, 5.8), M.track, x, 0.88, 0);   // upper run of the track
     part(hull, BOX(0.58, 0.07, 4.9), M.track, x, 0.04, 0);
     tubeX(hull, 0.36, 0.58, M.track, x, 0.47, -2.9); tubeX(hull, 0.36, 0.58, M.track, x, 0.47, 2.95);
-    for (let i = 0; i < 5; i++) { tubeX(hull, 0.4, 0.5, M.greenD, x, 0.42, -1.9 + i * 0.95, 18); tubeX(hull, 0.16, 0.54, M.steel, x, 0.42, -1.9 + i * 0.95, 8); }
+    for (let i = 0; i < 5; i++) { tubeX(hull, 0.4, 0.5, M.rubber, x, 0.42, -1.9 + i * 0.95, 20); tubeX(hull, 0.335, 0.53, M.greenD, x, 0.42, -1.9 + i * 0.95, 18); tubeX(hull, 0.16, 0.54, M.steel, x, 0.42, -1.9 + i * 0.95, 8); }
   }
   // right fender fuel tanks and left fender stowage boxes
   for (let i = 0; i < 3; i++) part(hull, BOX(0.5, 0.42, 1.15), M.green, 1.42, 1.56, -0.6 + i * 1.25);
@@ -532,9 +533,9 @@ function buildSoldier(side, weapon, look = {}) {
   if (side === 'muj') ball(head, 0.075, smat(0x1d1813), 0, -0.075, -0.045, 0.95, 0.8, 0.85);   // beard
   if (look.ghillie === 'grass') {   // strands of dry and green grass all over: the sniper's suit from the films
     const gm = [smat(0x6f7a3a), smat(0x8f8f4e), smat(0x56602c), smat(0xa39a5c)];
-    for (let i = 0; i < 70; i++) { const onHead = i < 20, l = rand(0.18, 0.4), s = part(onHead ? head : torso, BOX(0.025, l, 0.012), gm[i % 4], rand(-0.2, 0.2), onHead ? rand(-0.02, 0.16) : rand(0.0, 0.62), rand(-0.14, 0.2), rand(-0.6, 0.6), rand(0, 3), rand(-0.6, 0.6)); s.castShadow = false; }
-    for (const l of legs || []) for (let i = 0; i < 10; i++) part(l.th || l, BOX(0.025, rand(0.15, 0.3), 0.012), gm[i % 4], rand(-0.1, 0.1), rand(-0.45, 0), rand(-0.1, 0.1), rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5));
-  } else if (look.ghillie) for (let i = 0; i < 9; i++) { const g = new THREE.IcosahedronGeometry(0.11 + Math.random() * 0.06, 0); part(i < 3 ? head : torso, g, cloth, rand(-0.2, 0.2), i < 3 ? rand(0, 0.12) : rand(0.1, 0.6), rand(-0.05, 0.2)); }
+    for (let i = 0; i < 70; i++) { const onHead = i < 20, l = rand(0.18, 0.4), s = part(onHead ? head : torso, BOX(0.025, l, 0.012), gm[i % 4], rand(-0.2, 0.2), onHead ? rand(-0.02, 0.16) : rand(0.0, 0.62), rand(-0.14, 0.2), rand(-0.6, 0.6), rand(0, 3), rand(-0.6, 0.6)); s.castShadow = false; s.userData.gh = 1; }
+    for (const l of legs || []) for (let i = 0; i < 10; i++) part(l.th || l, BOX(0.025, rand(0.15, 0.3), 0.012), gm[i % 4], rand(-0.1, 0.1), rand(-0.45, 0), rand(-0.1, 0.1), rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)).userData.gh = 1;
+  } else if (look.ghillie) for (let i = 0; i < 9; i++) { const g = new THREE.IcosahedronGeometry(0.11 + Math.random() * 0.06, 0); part(i < 3 ? head : torso, g, cloth, rand(-0.2, 0.2), i < 3 ? rand(0, 0.12) : rand(0.1, 0.6), rand(-0.05, 0.2)).userData.gh = 1; }
   for (const s of [-1, 1]) {
     const sh = grp(torso, s * 0.25, 0.52, 0); ball(sh, 0.077, cloth, -s * 0.02, 0.0, 0, 1, 0.95, 1); limb(sh, 0.066, 0.053, 0.28, cloth, -0.15); if (side === 'sov') part(sh, BOX(0.02, 0.08, 0.08), cloth, s * 0.062, -0.13, 0);
     const el = grp(sh, 0, -0.3, 0); ball(el, 0.055, cloth, 0, 0, 0); limb(el, 0.053, 0.04, 0.22, cloth, -0.11); limb(el, 0.047, 0.047, 0.03, cloth, -0.215); limb(el, 0.032, 0.028, 0.05, skin, -0.245);   // rolled cuff, wrist
@@ -543,7 +544,7 @@ function buildSoldier(side, weapon, look = {}) {
   }
   const gun = gunModel(torso, gunKind(side, weapon)); gun.userData.gun = true; gun.userData.rpg = weapon === 'rpg' || weapon === 'stinger';
   if (typeof manCoat === 'function') manCoat({ look, torso, arms, cloth });   // winter clothes (cold.js), seen from afar too
-  const far = farParts(body); if (typeof manMore === 'function') manMore({ side, weapon, look: { ...look, hat }, torso, head, legs, arms, gun, cloth, pants, gear, lea, met }); if (typeof manBake === 'function') manBake(body); bake(body); lodAdd(body, far, 28);
+  const far = farParts(body); if (typeof manMore === 'function') manMore({ side, weapon, look: { ...look, hat }, torso, head, legs, arms, gun, cloth, pants, gear, lea, met, skinM: skin, hatM: hatC }); if (typeof manBake === 'function') manBake(body); bake(body); lodAdd(body, far, 28);
   return { root, body, hip, torso, head, legs, arms, gun, ph: Math.random() * 6 };
 }
 // in deep water: a front crawl when moving, treading water when not; the root stands at the water surface - 1.2
@@ -777,6 +778,7 @@ function buildAn12(west = false) {
 // Western-type aircraft flown by the mujahideen side, in their own green markings
 M.wgrey = new THREE.MeshStandardMaterial({ color: 0x7c8580, roughness: 0.6, metalness: 0.4 });
 M.wtan = new THREE.MeshStandardMaterial({ color: 0x8e7d58, roughness: 0.75, metalness: 0.25 });
+M.pick = new THREE.MeshStandardMaterial({ color: 0xa39a84, roughness: 0.6 });
 M.wolive = new THREE.MeshStandardMaterial({ color: 0x5a5f3e, roughness: 0.8, metalness: 0.2 });
 M.mark = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, map: canvasTex(64, 64, c => {
   c.clearRect(0, 0, 64, 64); c.fillStyle = '#f2f0e6'; c.beginPath(); c.arc(32, 32, 30, 0, 7); c.fill();
@@ -1011,15 +1013,15 @@ function buildM113() {
 }
 // "technical": a light pickup with a heavy machine gun bolted in the bed
 function buildTech() {
-  const root = new THREE.Group(), b = grp(root), P = smat(0xa39a84, 0.6), D = M.black;
-  part(b, BOX(1.8, 0.25, 4.9), D, 0, 0.62, 0);
-  part(b, BOX(1.75, 0.55, 1.6), P, 0, 1.0, -1.6);   // bonnet
-  part(b, BOX(1.75, 0.95, 1.3), P, 0, 1.2, -0.25);   // cab
+  const root = new THREE.Group(), b = grp(root), P = M.pick, D = M.black, RB = (w, h, d, r) => { const g = sdBox(w, h, d, r); g.deleteAttribute('color'); return g; };
+  part(b, BOX(1.72, 0.25, 4.8), D, 0, 0.62, 0);
+  part(b, RB(1.75, 0.55, 1.62, 0.1), P, 0, 1.0, -1.6);   // bonnet
+  part(b, RB(1.75, 0.95, 1.32, 0.1), P, 0, 1.2, -0.25);   // cab
   part(b, BOX(1.6, 0.5, 0.05), M.glass, 0, 1.45, -0.92, -0.3);
   for (const s of [-1, 1]) part(b, BOX(0.05, 0.4, 0.9), M.glass, s * 0.88, 1.45, -0.25);
   part(b, BOX(1.8, 0.1, 2.0), P, 0, 0.8, 1.45);   // the bed
-  for (const s of [-1, 1]) part(b, BOX(0.06, 0.45, 2.0), P, s * 0.88, 1.05, 1.45);
-  part(b, BOX(1.8, 0.45, 0.06), P, 0, 1.05, 2.43);
+  for (const s of [-1, 1]) part(b, RB(0.07, 0.47, 2.0, 0.03), P, s * 0.87, 1.05, 1.45);
+  part(b, RB(1.8, 0.47, 0.07, 0.03), P, 0, 1.05, 2.43);
   part(b, BOX(1.6, 0.14, 0.1), M.steel, 0, 0.62, -2.45);
   part(b, BOX(0.25, 0.15, 0.06), M.light, -0.6, 1.05, -2.41); part(b, BOX(0.25, 0.15, 0.06), M.light, 0.6, 1.05, -2.41);
   wheels(b, [[-0.82, 0.38, -1.55], [0.82, 0.38, -1.55], [-0.82, 0.38, 1.4], [0.82, 0.38, 1.4]], 0.38, 0.26, M.rubber, M.wgrey);

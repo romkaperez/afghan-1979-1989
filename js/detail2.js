@@ -205,6 +205,7 @@ detApply = function (t, m) {
 function manMore(o) {
   const { side, weapon, look, torso, head, legs, arms, gun, cloth, pants, gear, lea, met } = o, blk = smat(0x1d1d1b, 0.7), red = smat(0x8c2018), helmet = look.hat === 'helmet', web = smat(side === 'sov' ? 0x4c4a30 : 0x5a4a34);
   const ring = (g, r, t, mat, x, y, z, rx = Math.PI / 2, rz = 0, sx = 1) => { const q = new THREE.TorusGeometry(r, t, 5, 14); q.scale(sx, 1, 1); return part(g, q, mat, x, y, z, rx, 0, rz); };
+  if (!o.sd) {   // the plain figure; js/soldier.js dresses its own
   legs.forEach((l, i) => {
     const s = i ? 1 : -1; for (const y of [-0.12, -0.2, -0.36]) ring(l.th, 0.088 - y * -0.03, 0.007, pants, 0, y, 0, Math.PI / 2 + 0.12 * (y < -0.15 ? -1 : 1)); part(l.th, BOX(0.012, 0.42, 0.012), pants, s * 0.092, -0.22, 0); part(l.th, BOX(0.045, 0.05, 0.13), pants, s * 0.092, -0.175, 0); part(l.th, CYL(0.009, 0.009, 0.01, 6), met, s * 0.124, -0.185, 0, 0, 0, Math.PI / 2);
     if (helmet || look.hat === 'vdv' || side === 'sov' && look.camo === 'butan') { const k = part(l.kn, BOX(0.115, 0.13, 0.035), gear, 0, -0.005, -0.078); k.updateMatrix(); part(l.kn, BOX(0.09, 0.09, 0.02), blk, 0, 0, -0.098); for (const y of [-0.045, 0.045]) ring(l.kn, 0.079, 0.009, gear, 0, y, 0); }
@@ -223,11 +224,12 @@ function manMore(o) {
   for (const x of [-0.09, 0.09]) part(torso, CYL(0.008, 0.008, 0.006, 6), met, x, 0.475, -0.135, Math.PI / 2);
   for (const s of [-1, 1]) { part(torso, BOX(0.02, 0.26, 0.012), web, s * 0.09, 0.33, 0.25); part(torso, BOX(0.03, 0.022, 0.018), met, s * 0.09, 0.27, 0.258); }
   if (side === 'muj') { ring(torso, 0.092, 0.035, smat(pick([0x6b5a40, 0x4a4a44, 0x7a3a2c])), 0, 0.61, 0.0, Math.PI / 2 - 0.12, 0, 1.15); part(torso, BOX(0.09, 0.28, 0.02), smat(0x6b5a40), 0.07, 0.48, -0.15, 0, 0, 0.12); part(torso, BOX(0.035, 0.2, 0.025), lea, -0.12, -0.06, -0.15, 0, 0, 0.3); part(torso, BOX(0.03, 0.08, 0.03), M.wood, -0.155, 0.07, -0.15, 0, 0, 0.3); const w = new THREE.TorusGeometry(0.19, 0.03, 5, 16); w.scale(1, 0.7, 1); part(torso, w, smat(0x5c4c38), 0, 0.06, 0, Math.PI / 2); }
+  }
   if (weapon === 'rpg') for (let i = 0; i < 3; i++) { const x = -0.09 + i * 0.09; part(torso, CYL(0.022, 0.022, 0.3, 8), M.wood, x, 0.55, 0.24); part(torso, CYL(0.045, 0.03, 0.1, 10), M.greenD, x, 0.72, 0.24); part(torso, new THREE.ConeGeometry(0.045, 0.17, 10), M.greenD, x, 0.855, 0.24); }
   if (weapon === 'pkm') { for (let i = 0; i < 13; i++) { const q = i / 12, x = lerp(0.17, -0.17, q), y = lerp(0.54, 0.1, q); part(torso, CYL(0.009, 0.009, 0.07, 6), smat(0xa8842f, 0.35), x, y, -0.15, 0, 0, 0.75); } barTo(torso, [0.19, 0.57, -0.143], [-0.19, 0.07, -0.143], 0.02, blk); part(torso, BOX(0.13, 0.12, 0.08), M.greenD, -0.2, -0.05, 0.07); }
   if (weapon === 'stinger') part(torso, BOX(0.16, 0.2, 0.12), M.greenD, 0, 0.15, 0.29);
   if (weapon === 'ak' && Math.random() < 0.14) { part(torso, BOX(0.26, 0.34, 0.11), smat(0x3f4630), 0, 0.36, 0.3); part(torso, BOX(0.2, 0.05, 0.02), blk, 0, 0.48, 0.36); for (const x of [-0.05, 0.03]) part(torso, CYL(0.014, 0.014, 0.03, 8), met, x, 0.545, 0.3); part(torso, CYL(0.004, 0.007, 1.1, 5), blk, 0.1, 1.05, 0.3, 0.08); }   // the radio operator
-  if (helmet) { ring(head, 0.146, 0.011, web, 0, 0.05, 0, Math.PI / 2, 0, 0.96); for (const s of [-1, 1]) part(head, BOX(0.012, 0.17, 0.014), lea, s * 0.112, -0.045, -0.01, 0.15); part(head, BOX(0.17, 0.05, 0.05), blk, 0, 0.1, -0.125, -0.35); for (const s of [-1, 1]) part(head, BOX(0.07, 0.036, 0.012), smat(0x26323a, 0.3), s * 0.04, 0.102, -0.152, -0.35); }
+  if (helmet && !o.sd) { ring(head, 0.146, 0.011, web, 0, 0.05, 0, Math.PI / 2, 0, 0.96); for (const s of [-1, 1]) part(head, BOX(0.012, 0.17, 0.014), lea, s * 0.112, -0.045, -0.01, 0.15); part(head, BOX(0.17, 0.05, 0.05), blk, 0, 0.1, -0.125, -0.35); for (const s of [-1, 1]) part(head, BOX(0.07, 0.036, 0.012), smat(0x26323a, 0.3), s * 0.04, 0.102, -0.152, -0.35); }
   else if (side === 'sov' && look.hat === 'beret') { part(head, CYL(0.016, 0.016, 0.006, 8), M.brass, 0, 0.1, -0.128, Math.PI / 2); ring(head, 0.112, 0.01, blk, 0, 0.068, 0); }
   // the weapon: a sling, screws, a pull-through under the barrel
   if (gun) { const L = weapon === 'rpg' || weapon === 'stinger' ? 0.34 : 0.3; barTo(gun, [0.028, -0.02, -L], [0.045, -0.15, -0.02], 0.014, lea); barTo(gun, [0.045, -0.15, -0.02], [0.028, -0.03, L * 0.95], 0.014, lea); for (const z of [-0.06, 0.02, 0.09]) part(gun, CYL(0.005, 0.005, 0.054, 6), met, 0, 0.005, z, 0, 0, Math.PI / 2); part(gun, BOX(0.012, 0.018, 0.06), met, 0.027, 0.022, -0.01); part(gun, BOX(0.03, 0.012, 0.012), met, 0.035, 0.02, 0.03); }
@@ -237,18 +239,19 @@ const MANM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8
 function manBake(body) {
   const list = []; body.traverse(g => list.push(g));
   for (const g of list) {
-    const gs = [], old = []; for (const c of g.children) if (c.isMesh && !c.userData.keep && !Array.isArray(c.material) && !c.material.map && !c.material.transparent && c.material !== M.glass && c.material.color) old.push(c);
+    const gs = [], old = []; for (const c of g.children) if (c.isMesh && !c.userData.keep && !Array.isArray(c.material) && !c.material.map && !c.material.vertexColors && !c.material.transparent && c.material !== M.glass && c.material.color) old.push(c);
     if (old.length < 2) continue;
-    for (const c of old) { c.updateMatrix(); const q = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrix); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); const n = q.attributes.position.count, col = new Float32Array(n * 3), v = c.material.color; for (let i = 0; i < n; i++) { col[i * 3] = v.r; col[i * 3 + 1] = v.g; col[i * 3 + 2] = v.b; } q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.setAttribute('sfK', new THREE.BufferAttribute(new Float32Array(n).fill(c.material.userData.sf ? 0 : c.material.roughness > 0.85 ? 1 : 0), 1)); gs.push(q); g.remove(c); }
+    for (const c of old) { c.updateMatrix(); const q = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone()).applyMatrix4(c.matrix); for (const k of Object.keys(q.attributes)) if (k !== 'position' && k !== 'normal') q.deleteAttribute(k); const n = q.attributes.position.count, col = new Float32Array(n * 3), v = c.material.color, A = (c.geometry.index ? c.geometry.toNonIndexed() : c.geometry).attributes.color; for (let i = 0; i < n; i++) { col[i * 3] = v.r * (A ? A.getX(i) : 1); col[i * 3 + 1] = v.g * (A ? A.getY(i) : 1); col[i * 3 + 2] = v.b * (A ? A.getZ(i) : 1); } q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.setAttribute('sfK', new THREE.BufferAttribute(new Float32Array(n).fill(c.material.userData.sf ? 0 : c.material.roughness > 0.85 ? 1 : 0), 1)); gs.push(q); g.remove(c); }
     const o = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(gs), MANM); o.castShadow = o.receiveShadow = true; o.userData.keep = true; g.add(o);
   }
 }
 
 // Men are built once per look and then copied: the copies share the geometry, so a spawned squad costs next to nothing.
-const D2_MEN = new Map(), _buildSoldier = buildSoldier;
+let D2_T = 0; const D2_MEN = new Map(), _buildSoldier = buildSoldier;
 buildSoldier = function (side, weapon, look = {}) {
   const key = side + weapon + JSON.stringify(look); let A = D2_MEN.get(key); if (!A) D2_MEN.set(key, A = []);
-  let P; if (A.length < (side === 'muj' ? 6 : 3)) { P = _buildSoldier(side, weapon, look); P.lod = LODS.pop(); A.push(P); } else P = pick(A);
+  const now = performance.now(), calm = GAME.state !== 'play' || now - D2_T > 2500;   // in battle a new variant at most every 2.5 s: building one takes a moment
+  let P; if (!A.length || calm && A.length < (side === 'muj' ? 6 : 3)) { P = _buildSoldier(side, weapon, look); P.lod = LODS.pop(); A.push(P); D2_T = performance.now(); } else P = pick(A);
   const root = P.root.clone(true), map = new Map(), walk = (a, b) => { map.set(a, b); for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]); }; walk(P.root, root); const f = o => map.get(o), l = P.lod;
   LODS.push({ root: f(l.root), N: l.N.map(f), F: l.F.map(f), d2: l.d2, far: false, miss: 0 });
   return { root, body: f(P.body), hip: f(P.hip), torso: f(P.torso), head: f(P.head), legs: P.legs.map(q => ({ th: f(q.th), kn: f(q.kn) })), arms: P.arms.map(q => ({ sh: f(q.sh), el: f(q.el) })), gun: f(P.gun), ph: Math.random() * 6 };
