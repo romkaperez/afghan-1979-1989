@@ -580,10 +580,14 @@ groundMat.onBeforeCompile = sh => {
       vec2 uX = dFdx(vUv), uY = dFdy(vUv); vec4 cR = vec4(0.0), cV = vec4(0.0); vec3 nR = vec3(0.5, 0.5, 1.0), nV = nR, nM = nR, nS = nR;
       if (sw.y > 0.01) {   // rock from three sides, so that a cliff is not a smear
         vec3 gn = abs(normalize(vGN)); gn = pow(gn, vec3(4.0)); gn /= gn.x + gn.y + gn.z; vec2 rX = vGW.zy * 0.0667, rZ = vGW.xy * 0.0667, rY = vUv * 0.6, dX = gX.zy * 0.0667, eX = gY.zy * 0.0667, dZ = gX.xy * 0.0667, eZ = gY.xy * 0.0667;
-        cR = texture2DGradEXT(tRock, rY, uX * 0.6, uY * 0.6) * gn.y; nR = texture2DGradEXT(nRock, rY, uX * 0.6, uY * 0.6).xyz * gn.y; float gs = gn.y;
+        cR = texture2DGradEXT(tRock, rY, uX * 0.6, uY * 0.6) * gn.y; nR = texture2DGradEXT(nRock, rY, uX * 0.6, uY * 0.6).xyz * gn.y; float gs = gn.y, farK = smoothstep(60.0, 420.0, length(vViewPosition));
         if (gn.x > 0.02) { cR += texture2DGradEXT(tRock, rX, dX, eX) * gn.x; nR += texture2DGradEXT(nRock, rX, dX, eX).xyz * gn.x; gs += gn.x; }
         if (gn.z > 0.02) { cR += texture2DGradEXT(tRock, rZ, dZ, eZ) * gn.z; nR += texture2DGradEXT(nRock, rZ, dZ, eZ).xyz * gn.z; gs += gn.z; }
-        cR = mix(cR / gs, texture2DGradEXT(tRock, (rX * gn.x + rZ * gn.z + rY * gn.y) * 0.19, uX * 0.114, uY * 0.114), 0.35); nR /= gs;
+        cR = mix(cR / gs, texture2DGradEXT(tRock, (rX * gn.x + rZ * gn.z + rY * gn.y) * 0.19, uX * 0.114, uY * 0.114), 0.35 + 0.3 * farK); nR /= gs;
+        // far away the fine pattern would repeat: broad folds of the rock and its layers take over
+        vec2 rB = rX * gn.x + rZ * gn.z + rY * gn.y; nR = mix(nR, texture2DGradEXT(nRock, rB * 0.11 + 0.2, uX * 0.066, uY * 0.066).xyz, 0.25 + 0.45 * farK);
+        float lay = texture2D(tRock, vec2(vGW.y * 0.0085 + (vGW.x + vGW.z) * 0.0005, 0.37 + (vGW.x - vGW.z) * 0.00012)).g;
+        cR.rgb *= mix(1.0, 0.7 + 0.75 * lay, smoothstep(0.72, 0.45, gn.y) * 0.7);
       }
       if (sw.z > 0.01) { cV = texture2DGradEXT(tGrav, vUv * 1.4, uX * 1.4, uY * 1.4); nV = texture2DGradEXT(nGrav, vUv * 1.4, uX * 1.4, uY * 1.4).xyz; }
       // stones and tufts stand out of the finer stuff where two kinds of ground meet
@@ -737,18 +741,22 @@ function buildMap(id) {
   {
     const RZ = def.big ? WORLD.play + 60 : 1900;
     const pts = []; for (let z = -RZ; z <= RZ; z += 3) pts.push([roadX(z), z]);
-    const pos = [], uv = [], idx = [], W = 3.6;
+    const W = 4.8, NA = 6, NL = 80, rows = [];   // six strips across, so it lies on the ground without sinking in; pieces of 240 m, only the ones in view are drawn
     let L = 0;
     pts.forEach(([x, z], i) => {
       const [x2, z2] = pts[Math.min(i + 1, pts.length - 1)], [x0, z0] = pts[Math.max(i - 1, 0)];
       let dx = x2 - x0, dz = z2 - z0; const l = Math.hypot(dx, dz); dx /= l; dz /= l;
       if (i) L += Math.hypot(x - pts[i - 1][0], z - pts[i - 1][1]);
-      for (const s of [-1, 1]) { const px = x - dz * W * s, pz = z + dx * W * s; pos.push(px, heightAt(px, pz) + 0.08, pz); uv.push(s * 0.5 + 0.5, L / 7.2); }
-      if (i) { const a = (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      const r = []; for (let k = 0; k <= NA; k++) { const s = k / NA * 2 - 1, px = x - dz * W * s, pz = z + dx * W * s; r.push([px, heightAt(px, pz) + 0.09, pz, s * 0.5 + 0.5, L / 7.2]); } rows.push(r);
     });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
     roadMat.color.setHex(def.look === 'winter' ? 0xf0f2f6 : 0xd8c8b0); linMat(roadMat, true);
-    const r = new THREE.Mesh(g, roadMat); r.receiveShadow = true; WORLD.group.add(r);
+    for (let i0 = 0; i0 < rows.length - 1; i0 += NL) {
+      const pos = [], nor = [], uv = [], idx = [], n = Math.min(NL, rows.length - 1 - i0), q = NA + 1;
+      for (let i = 0; i <= n; i++) for (const [x, y, z, u, v] of rows[i0 + i]) { pos.push(x, y, z); uv.push(u, v); normalAt(x, z, _v1); nor.push(_v1.x, _v1.y, _v1.z); }
+      for (let i = 0; i < n; i++) for (let k = 0; k < NA; k++) { const a = i * q + k; idx.push(a, a + 1, a + q, a + 1, a + q + 1, a + q); }   // facing up
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+      const r = new THREE.Mesh(g, roadMat); r.receiveShadow = true; WORLD.group.add(r);
+    }
   }
   ROAD.length = 0; for (let z = WORLD.play; z >= -WORLD.play; z -= 6) ROAD.push(V3(roadX(z), 0, z));
   ROAD.forEach(p => p.y = heightAt(p.x, p.z));

@@ -23,9 +23,13 @@ function aeroSetup(def, bases, flat) { MAP.fields = null; MAP.fields = ['sov', '
 // the slopes in the approach are cut down before the places are laid, the field itself is levelled after them
 function aeroCap(x, z, h) {
   for (const F of MAP.fields) {
-    const dx = Math.abs(x - F.cx), dz = Math.abs(z - F.z); if (dx > 900 || dz > F.len / 2 + 1500) continue;
+    const dx = Math.abs(x - F.cx), dz = Math.abs(z - F.z); if (dx > 1100 || dz > F.len / 2 + 1760) continue;
     const u = Math.max(0, dz - F.len / 2 - 60), v = Math.max(0, dx - AERO.hw);
-    h = Math.min(h, F.h + 2 + u * 0.085 + Math.max(0, u - 500) * 0.06 + Math.max(0, v - 30 - u * 0.12) * 0.75);
+    // beside the way in the slopes go up in ribs and gullies, never higher than 3 in 4; far off the limit fades away
+    const s = Math.max(0, v - 30 - u * 0.12), rib = s > 0 ? 1 - Math.abs(noise2(z / 210 + 31, dx / 700)) * 1.3 - Math.abs(noise2(z / 88 - 7, dx / 330)) * 0.55 : 1;
+    const c = F.h + 2 + u * 0.085 + Math.max(0, u - 500) * 0.06 + s * 0.75 * (0.4 + 0.6 * Math.max(0, rib)) * (0.35 + 0.65 * s / (s + 90)) + 420 * (smooth(800, 1100, dx) + smooth(1450, 1760, u));
+    AERO.open = Math.min(AERO.open ?? 1, smooth(8, 60, s) + smooth(1450, 1600, u));
+    if (h > c - 14) { const q = clamp((h - c) / 28 + 0.5, 0, 1); h = lerp(h, c, q) - 14 * q * (1 - q); }
   }
   return h;
 }
