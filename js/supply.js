@@ -225,9 +225,9 @@ function supHang(S, dt) {   // a weight on a rope of a fixed length under the he
   const u = S.u, v = S.v; _spH.set(u.pos.x, u.pos.y + 0.1, u.pos.z);
   for (let i = 0; i < 3 && dt; i++) {
     const h = Math.min(dt, 0.1) / 3; S.vel.y -= 9.8 * h; { const q = 1 - Math.exp(-1.6 * h); S.vel.x += (u.vel.x * 0.93 - S.vel.x) * q; S.vel.y += (u.vel.y - S.vel.y) * q * 0.4; S.vel.z += (u.vel.z * 0.93 - S.vel.z) * q; } S.p.addScaledVector(S.vel, h);
-    _spD.copy(S.p).sub(_spH); const L = _spD.length() || 1; if (L > SUP_ROPE) { _spD.multiplyScalar(1 / L); S.p.copy(_spH).addScaledVector(_spD, SUP_ROPE); const w = (S.vel.x - u.vel.x) * _spD.x + (S.vel.y - u.vel.y) * _spD.y + (S.vel.z - u.vel.z) * _spD.z; if (w > 0) S.vel.addScaledVector(_spD, -w); }
+    _spD.copy(S.p).sub(_spH); const L = _spD.length() || 1, R = S.len || SUP_ROPE; if (L > R) { _spD.multiplyScalar(1 / L); S.p.copy(_spH).addScaledVector(_spD, R); const w = (S.vel.x - u.vel.x) * _spD.x + (S.vel.y - u.vel.y) * _spD.y + (S.vel.z - u.vel.z) * _spD.z; if (w > 0) S.vel.addScaledVector(_spD, -w); }
   }
-  if (S.p.distanceTo(_spH) > SUP_ROPE * 1.6) { S.p.copy(_spH).y -= SUP_ROPE; S.vel.copy(u.vel); }
+  if (S.p.distanceTo(_spH) > (S.len || SUP_ROPE) * 1.6) { S.p.copy(_spH).y -= SUP_ROPE; S.vel.copy(u.vel); }
   v.yaw = angLerp(v.yaw, u.yaw, Math.min(1, dt * 1.5)); const c = Math.cos(v.yaw), s = Math.sin(v.yaw), ox = clamp((S.p.x - _spH.x) / SUP_ROPE, -0.6, 0.6), oz = clamp((S.p.z - _spH.z) / SUP_ROPE, -0.6, 0.6);
   v.pitch = -(ox * s + oz * c) * 0.8; v.roll = (ox * c - oz * s) * 0.8; v.pos.set(S.p.x, S.p.y - S.top - 0.9, S.p.z); v.speed = 0; supPut(v);
 }

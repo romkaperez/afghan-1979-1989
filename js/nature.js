@@ -179,7 +179,7 @@ function natW(x, z) {
 }
 NS.sp = new Float32Array(3); NS.ti = new Float32Array(4);
 function natDepth(x, z, y) {   // 0..1 of the full depth; -1 where there is a hole or a house
-  if (heightAt(x, z) < y - 0.1) return -1;
+  if (heightAt(x, z) < y - 0.005) return -1;
   for (const b of bldNear(x, z)) if (b.kind !== 'rock' && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && b.y0 < y + 0.6) return -1;
   let w = smooth(0.35, 0.75, natW(x, z)); if (w <= 0) return 0;
   w *= smooth(3.7, 5.2, Math.abs(x - roadX(z))); const A = MAP.airfield; if (w <= 0 || aeroAt(x, z, 1.5) || (A && Math.abs(x - A.x - 50) < 32 && Math.abs(z - A.z) < A.len / 2) || waterAt(x, z) > y - 0.12) return 0;
