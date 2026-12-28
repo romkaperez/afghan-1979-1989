@@ -1,18 +1,18 @@
 'use strict';
 // ======================= RADIOACTIVE DUST =======================
-// Every nuclear blast throws up dust. Ten seconds later it starts to drift down the wind, spreads and settles. It is gone
+// Every nuclear blast throws up dust. Thirty seconds later it comes down, 1500 m around, and drifts down the wind. It is gone
 // after one day of the game (10, 20 or 40 minutes), weaker by the hour; rain washes it out of the air twice as fast. A man in it breathes it in and carries it away on his clothes: the dust on him goes on
 // hurting until he washes it off (in a river or the sea, in the rain, slowly at his own base). 0 puts the gas mask on; a closed vehicle keeps the
 // dust out, a roof most of it. The host moves the clouds and sends them round with the rest of the crisis.
-const FO = { wait: 10, v: 6, r0: 260, grow: 640, top: 260, max: 10, k: 0, tick: 0, ai: 0, puff: 0, br: 0, ash: null, on: false, st: 0 };
+const FO = { wait: 30, v: 6, r: 1500, top: 260, max: 10, k: 0, lv: 0, sh: 1, tick: 0, ai: 0, puff: 0, br: 0, ash: null, on: false, st: 0 };
 const foK = () => MISSION && MISSION.nk || null;
 const foLife = () => CYC.len || 1200;   // a day and a night
-const foR = q => FO.r0 + FO.grow * (1 - Math.exp(-Math.max(0, q.a) / 250)), foS = q => smooth(0, 15, q.a) * (1 - clamp(q.a / foLife(), 0, 1)) ** 1.5;
+const foR = q => FO.r, foS = q => smooth(0, 15, q.a) * (1 - clamp(q.a / foLife(), 0, 1)) ** 1.5;
 const foH = q => Math.max(1, Math.ceil(24 * (1 - Math.max(0, q.a) / foLife())));   // hours of the game it will still lie
 const foRain = () => CYC.on && CYC.kind === 'rain' && CYC.rain ? CYC.rain.material.uniforms.op.value : 0;
 function foDose(p, up = true) {   // 0..1 in the open at this place
   const K = foK(); if (!K || !K.dust) return 0; let k = 0;
-  for (const q of K.dust) { const d2 = ((p.x - q.x) ** 2 + (p.z - q.z) ** 2) / foR(q) ** 2; if (d2 < 1) k = Math.max(k, foS(q) * (1 - d2)); }
+  for (const q of K.dust) { const d2 = ((p.x - q.x) ** 2 + (p.z - q.z) ** 2) / foR(q) ** 2; if (d2 < 1) k = Math.max(k, foS(q) * (1 - d2 * d2)); }
   return k && up ? k * (1 - smooth(FO.top * 0.5, FO.top, p.y - heightAt(p.x, p.z))) : k;
 }
 const _foBoom = nkBoom;
@@ -32,9 +32,27 @@ function foMove(K, dt) {
   }
 }
 function foRoof(B) { return PIT.roofs.some(R => B.pos.x > R.x0 && B.pos.x < R.x1 && B.pos.z > R.z0 && B.pos.z < R.z1 && B.pos.y < R.y0 + 0.1) || !!rayBld(V3(B.pos.x, B.pos.y + 1.2, B.pos.z), V3(0, 1, 0), 8); }
+// how deep in the ground a man is, counted in dugouts: the room at the way in is 1, the one behind it 2, the third takes no dust at all
+// (as many rooms from the nearest way in, or as many times the depth of a dugout under the ground)
+const FO_IN = [1, 0.25, 0.08, 0];
+function foLevel(p) {
+  if (!PIT.list.length) return 0; const a = digRoomOf(p); if (!a) return 0;
+  const seen = new Set([a]); let row = [a], n = 1;
+  for (; n < 3 && row.length; n++) {
+    const nx = [];
+    for (const q of row) for (const [u, v, l] of [[1, 0, q.hw], [-1, 0, q.hw], [0, 1, q.hl], [0, -1, q.hl]]) for (const t of [-0.8, -0.4, 0, 0.4, 0.8]) {
+      const U = u ? u * (q.hl + 0.15) : t * l, V = v ? v * (q.hw + 0.15) : t * l, x = q.cx + q.ax * U - q.az * V, z = q.cz + q.az * U + q.ax * V;
+      for (const o of PIT.list) if (!seen.has(o) && pitIn(o, x, z)) { if (!o.room) return Math.max(n, foDeep(p)); seen.add(o); nx.push(o); }   // a ramp or a trench: the way in
+    }
+    row = nx;
+  }
+  return 3;
+}
+const foDeep = p => Math.min(3, Math.floor((groundH(p.x, p.z) - p.y) / PIT_DEPTH.dug + 0.1));
 function foPlayer(K, T) {
   const B = PL.body; if (!B || !B.alive) { FO.k = 0; return; }
-  const V = PL.veh || PL.ride, shut = V && V.cls !== 'static' && V.type !== 'tech' && V.type !== 'jeep' && !V.S.open, k = foDose(V ? V.pos : B.pos) * (shut ? 0.06 : foRoof(B) ? 0.25 : 1); FO.k = k;
+  const lv = FO.lv = PL.veh || PL.ride ? 0 : foLevel(B.pos);
+  const V = PL.veh || PL.ride, shut = V && V.cls !== 'static' && V.type !== 'tech' && V.type !== 'jeep' && !V.S.open, k = foDose(V ? V.pos : B.pos) * (shut ? 0.06 : lv ? FO_IN[lv] : foRoof(B) ? 0.25 : 1); FO.k = k;
   const safe = MISSION.t - K.spawnT < 10, wet = !V && waterAt(B.pos.x, B.pos.z) - heightAt(B.pos.x, B.pos.z) > 0.4, base = MAP.bases[PL.side], home = base && Math.hypot(base.x - B.pos.x, base.z - B.pos.z) < 70;
   if (!safe && !shut) PL.dust = Math.min(1, PL.dust + k * 0.045 * (PL.mask ? 0.5 : 1) * T);
   PL.dust = Math.max(0, PL.dust - (wet ? 0.2 : home ? 0.06 : 0.003 + (shut ? 0 : foRain() * 0.03)) * T);
@@ -48,7 +66,7 @@ function foPlayer(K, T) {
 }
 function foOthers(K, T) {   // soldiers and the far squads, alone or on the host
   if (!K.dust.length) return;
-  for (const u of UNITS.slice()) if (u.alive && u.kind === 'man' && !u.isPlayer && !u.inVeh && !u.mirror && !u.remote) { const k = foDose(u.pos); if (k > 0.05) damage(u, 0.8 * k * T, 'bullet', null); }
+  for (const u of UNITS.slice()) if (u.alive && u.kind === 'man' && !u.isPlayer && !u.inVeh && !u.mirror && !u.remote) { let k = foDose(u.pos); if (k > 0.05) k *= FO_IN[foLevel(u.pos)]; if (k > 0.05) damage(u, 0.8 * k * T, 'bullet', null); }
   if (!MP.client) for (const q of WAR.sq) if (!q.real && q.n > 0) { const k = foDose(q, false); if (k > 0.05) warHit(q, q.n * 0.0015 * k * T, null); }
 }
 const _foMission = updateMission;
@@ -87,7 +105,8 @@ const foHaze = document.createElement('div');   // the sky takes no fog, so the 
 foHaze.style.cssText = 'position:absolute;inset:0;display:none;pointer-events:none'; $('hud').insertBefore(foHaze, $('hud').firstChild);
 const _foAtmo = updateAtmo;
 updateAtmo = function (dt) {
-  _foAtmo(dt); if (GAME.state === 'pause') return; const K = foK(), D = K && K.dust || [], k = D.length ? foDose(camera.position) : 0;
+  _foAtmo(dt); if (GAME.state === 'pause') return; const K = foK(), D = K && K.dust || []; FO.sh += ((K && PL.body && PL.body.alive ? FO_IN[FO.lv] : 1) - FO.sh) * Math.min(1, dt * 2);   // under the logs the air clears
+  const k = D.length ? foDose(camera.position) * FO.sh : 0;
   if (k > 0.01 && !FO.ash) FO.ash = foAsh();
   if (FO.ash) { FO.ash.visible = k > 0.01; const U = FO.ash.material.uniforms; U.t.value = AT.t; U.op.value = Math.min(1, k * 1.6); U.cam.value.copy(camera.position); U.lit.value = 0.15 + 0.85 * CYC.tw; if (D[0]) U.w.value.set(Math.cos(D[0].w), Math.sin(D[0].w)); }
   if (k > 0.01 && CYC.on) { scene.fog.density *= 1 + 30 * k; WVIS *= 1 - 0.5 * k; FOGD.value = scene.fog.density; scene.fog.color.lerp(_cc2.setRGB(0.36, 0.29, 0.15).multiplyScalar(0.1 + 0.9 * CYC.tw), 0.85 * Math.min(1, k * 1.3)); }
@@ -96,9 +115,9 @@ updateAtmo = function (dt) {
   if ((FO.puff -= dt) <= 0) {
     FO.puff = 0.3;
     for (const q of D) { const s = foS(q); if (s < 0.05 || Math.hypot(q.x - camera.position.x, q.z - camera.position.z) > 5000) continue;
-      for (let n = 0; n < 5; n++) {
+      for (let n = 0; n < 12 / Math.max(1, D.length / 3); n++) {
       const a = rand(0, 6.283), r = foR(q) * Math.sqrt(Math.random()) * 0.85, x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r; if (Math.hypot(x - camera.position.x, z - camera.position.z) < 170) continue;   // near the eye the haze does it
-      SMOKE.add(x, heightAt(x, z) + rand(20, 190), z, Math.cos(q.w) * foV(q), rand(-1.2, 0), Math.sin(q.w) * foV(q), rand(10, 15), 90, rand(170, 250), 0x5e4a1e, 0x86703a, 0.85 * s, 0, 0, 0); } }
+      SMOKE.add(x, heightAt(x, z) + rand(20, 190), z, Math.cos(q.w) * foV(q), rand(-1.2, 0), Math.sin(q.w) * foV(q), rand(10, 15), 120, rand(230, 330), 0x5e4a1e, 0x86703a, 0.85 * s, 0, 0, 0); } }
   }
   const m = !!(K && PL.mask && PL.body && PL.body.alive && GAME.state === 'play' && !(PL.veh && PL.cam !== 'fp')); if (m !== FO.on) { FO.on = m; foMask.style.display = m ? 'block' : 'none'; }
   if (m && AU.ctx && (FO.br -= dt) <= 0) { FO.br = 3.2; burst(AU.master, anow(), 'bandpass', 900, 0.8, 0.9, 0.035, 0.3); burst(AU.master, anow() + 1.5, 'bandpass', 480, 0.8, 1.1, 0.045, 0.3); }   // his own breath
@@ -116,15 +135,17 @@ warDrawMap = function (x, P, scale, R, big) {
 function foHud(K, me) {
   if (!K.dust) return ''; let h = '', b = null, bd = 1e9; const left = q => ' · ' + tr('foHudLeft').replace('%', foH(q));
   for (const q of K.dust) if (foS(q) > 0.05 || q.a < 0) { const d = Math.max(0, Math.hypot(q.x - me.x, q.z - me.z) - foR(q)); if (d < bd) { bd = d; b = q; } }
-  if (FO.k > 0.02) h += `<div style="color:#e8cd50">☢ ${tr('foHudIn')}${PL.mask ? '' : ' · 0 — ' + tr('foHudMask')}${b ? left(b) : ''}</div>`;
+  const lv = b && bd <= 0 && b.a > 0 ? FO.lv : 0; if (lv) h += `<div style="color:${lv > 2 ? '#8fdc8f' : '#cdbb74'}">${lv > 2 ? tr('foHudDeep') : tr('foHudRoom').replace('%', lv)}${left(b)}</div>`;
+  else if (FO.k > 0.02) h += `<div style="color:#e8cd50">☢ ${tr('foHudIn')}${PL.mask ? '' : ' · 0 — ' + tr('foHudMask')}${b ? left(b) : ''}</div>`;
+  else if (b && b.a < 0) h += `<div style="color:${bd > 0 ? '#cdbb74' : '#ff8a3c'}">☢ ${tr('foHudFall').replace('%', Math.ceil(-b.a))}${bd > 0 ? ' · ' + Math.round(bd / 50) * 50 + ' ' + tr('u_m') : ' · ' + tr('foHudHide')}</div>`;
   else if (b && bd < 2500) h += `<div style="color:#cdbb74">☢ ${tr('foHudNear')} ${Math.round(bd / 50) * 50} ${tr('u_m')} · ${tr('foHudWind')} ${foDir(b.w)}${left(b)}</div>`;
   if (PL.dust > 0.02) h += `<div style="color:${PL.dust > 0.25 ? '#ff8a3c' : '#e8cd50'}">${tr('foHudOn')} ${Math.round(PL.dust * 100)}%${PL.dust > 0.25 ? ' · ' + tr('foHudWash') : ''}</div>`;
   return h;
 }
 
 Object.assign(NUKE_STR.ru, { foDirs: 'север,северо-восток,восток,юго-восток,юг,юго-запад,запад,северо-запад', foGo: 'Радиоактивная пыль поднялась! Ветер несёт её на %', foIn: 'Радиоактивная пыль! Надень противогаз (0) и уходи поперёк ветра', foInM: 'Вокруг радиоактивная пыль, противогаз держит', foOn: 'Пыль осела на одежде и облучает тебя. Смой её в воде', foMuch: 'Сильное заражение! Срочно в воду или на базу', foClean: 'Пыль смыта, ты чист',
-  foMaskOn: 'Противогаз надет', foMaskOff: 'Противогаз снят', foHudIn: 'РАДИОАКТИВНАЯ ПЫЛЬ', foHudMask: 'противогаз', foHudNear: 'пыль в', foHudLeft: 'осядет через % ч', foHudWind: 'ветер на', foHudOn: 'Пыль на тебе', foHudWash: 'смой в воде или на базе' });
+  foMaskOn: 'Противогаз надет', foMaskOff: 'Противогаз снят', foHudIn: 'РАДИОАКТИВНАЯ ПЫЛЬ', foHudMask: 'противогаз', foHudNear: 'пыль в', foHudLeft: 'осядет через % ч', foHudWind: 'ветер на', foHudOn: 'Пыль на тебе', foHudWash: 'смой в воде или на базе', foHudFall: 'пыль выпадет через % с', foHudHide: 'уходи или в укрытие!', foHudRoom: 'Блиндаж % из 3: пыль слабее, копай глубже', foHudDeep: 'Глубокий блиндаж: пыль не доходит' });
 Object.assign(NUKE_STR.uk, { foDirs: 'північ,північний схід,схід,південний схід,південь,південний захід,захід,північний захід', foGo: 'Радіоактивний пил піднявся! Вітер несе його на %', foIn: 'Радіоактивний пил! Вдягни протигаз (0) і йди впоперек вітру', foInM: 'Навколо радіоактивний пил, протигаз тримає', foOn: 'Пил осів на одязі й опромінює тебе. Змий його у воді', foMuch: 'Сильне зараження! Терміново у воду або на базу', foClean: 'Пил змито, ти чистий',
-  foMaskOn: 'Протигаз вдягнено', foMaskOff: 'Протигаз знято', foHudIn: 'РАДІОАКТИВНИЙ ПИЛ', foHudMask: 'протигаз', foHudNear: 'пил за', foHudLeft: 'осяде за % год', foHudWind: 'вітер на', foHudOn: 'Пил на тобі', foHudWash: 'змий у воді або на базі' });
+  foMaskOn: 'Протигаз вдягнено', foMaskOff: 'Протигаз знято', foHudIn: 'РАДІОАКТИВНИЙ ПИЛ', foHudMask: 'протигаз', foHudNear: 'пил за', foHudLeft: 'осяде за % год', foHudWind: 'вітер на', foHudOn: 'Пил на тобі', foHudWash: 'змий у воді або на базі', foHudFall: 'пил випаде через % с', foHudHide: 'тікай або в укриття!', foHudRoom: 'Бліндаж % із 3: пил слабший, копай глибше', foHudDeep: 'Глибокий бліндаж: пил не доходить' });
 Object.assign(NUKE_STR.en, { foDirs: 'north,north-east,east,south-east,south,south-west,west,north-west', foGo: 'Radioactive dust is up! The wind carries it %', foIn: 'Radioactive dust! Put the gas mask on (0) and leave across the wind', foInM: 'Radioactive dust all around, the mask holds', foOn: 'Dust has settled on your clothes and irradiates you. Wash it off in water', foMuch: 'Heavy contamination! Get to water or to your base now', foClean: 'The dust is washed off, you are clean',
-  foMaskOn: 'Gas mask on', foMaskOff: 'Gas mask off', foHudIn: 'RADIOACTIVE DUST', foHudMask: 'gas mask', foHudNear: 'dust in', foHudLeft: 'gone in % h', foHudWind: 'wind to the', foHudOn: 'Dust on you', foHudWash: 'wash it off in water or at the base' });
+  foMaskOn: 'Gas mask on', foMaskOff: 'Gas mask off', foHudIn: 'RADIOACTIVE DUST', foHudMask: 'gas mask', foHudNear: 'dust in', foHudLeft: 'gone in % h', foHudWind: 'wind to the', foHudOn: 'Dust on you', foHudWash: 'wash it off in water or at the base', foHudFall: 'dust falls in % s', foHudHide: 'get out or take cover!', foHudRoom: 'Dugout % of 3: less dust, dig further in', foHudDeep: 'Deep dugout: the dust does not reach you' });
