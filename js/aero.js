@@ -241,7 +241,7 @@ function gearFlare(u) {
 }
 function gearWarn(u, up) {
   if (u.gearDn || up > 160 || u.speed > 150 || (u.gwT = (u.gwT || 0) - 1 / 60) > 0) return; const F = aeroHome(u.pos);
-  if (F && Math.abs(u.pos.x - F.x) < 300 && Math.abs(u.pos.z - F.z) < F.len / 2 + 1500 && u.vel.y < 1) { u.gwT = 3; HUD.warn(tr('gearWarn')); }
+  if (F && Math.abs(u.pos.x - F.x) < 300 && Math.abs(u.pos.z - F.z) < F.len / 2 + 1500 && u.vel.y < 1) { u.gwT = 3; HUD.warn(tr('gearWarn')); COCKPIT.say('gear'); }
 }
 
 // ---- rolling: throttle, brakes, steering, the nose comes up at speed ----
@@ -287,7 +287,7 @@ function aeroService(u, F, dt) {
   if (full && !hurt && PL.flares >= FL) { if (u.svc) { u.svc = 0; HUD.radio(tr('svcDone')); } return; }
   if (!u.svc) HUD.msg(tr('svc')); u.svc = (u.svc || 0) + dt;
   if (u.dmg) u.dmg.fire = 0; u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.09 * dt); if (u.hp >= u.maxHp) u.dmg = null;
-  if (u.svc > 6 && !(full && PL.flares >= FL)) { if (A) applyArm(u, A.id); PL.flares = Math.max(PL.flares, FL); SND.reload(); }
+  if (u.svc > 6 && !(full && PL.flares >= FL)) { if (A) applyArm(u, A.id); PL.flares = Math.max(PL.flares, FL); SND.reload(); COCKPIT.say('full'); }
 }
 // nobody at the controls: it rolls to a stop and stands
 function aeroRest(u, dt) {
