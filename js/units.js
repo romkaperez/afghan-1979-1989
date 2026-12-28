@@ -103,7 +103,7 @@ function updateMan(u, dt) {
           for (let i = 0; i < 14; i++) SMOKE.add(eye.x - dir.x * 1.5, eye.y, eye.z - dir.z * 1.5, -dir.x * 6 + rand(-1, 1), rand(0, 1), -dir.z * 6 + rand(-1, 1), rand(1.5, 3), 0.6, 3.5, 0xc9c2b5, 0xd6d0c4, 0.7, 0, 1.6, -0.1);   // back-blast
         }
       } else if (u.weapon === 'stinger') {
-        if (A.rpgT <= 0 && A.ammo > 0 && isAir(T)) {
+        if (A.rpgT <= 0 && A.ammo > 0 && isAir(T) && fairOK(T)) {
           A.rpgT = rand(18, 28); A.ammo--;
           const dir = V3().copy(tc).sub(eye).normalize(), o = eye.clone().addScaledVector(dir, 1);
           launch('stinger', o, dir.multiplyScalar(60), u, T); muzzleFx(o, dir, true); SND.shot(o, 'big');

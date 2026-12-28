@@ -261,7 +261,7 @@ function supSlings(dt) {
     if (S.fall || !u.alive || u.falling || !UNITS.includes(u)) {   // the helicopter is hit: the load falls on its own
       if (!S.fall) { S.fall = true; u.sling = null; HUD.radio(tr('supLostL')); }
       S.vel.y -= 9.8 * dt; S.p.addScaledVector(S.vel, dt); v.pos.set(S.p.x, S.p.y - S.top - 0.9, S.p.z); v.roll += dt * 0.7; const g = heightAt(v.pos.x, v.pos.z);
-      if (v.pos.y <= g) { const hard = -S.vel.y; supDown(S, false); SUP.slings.splice(i, 1); if (hard > 7) damage(v, 1e5, 'blast', null, 'body'); } else supPut(v); continue;
+      if (v.pos.y <= g) { const hard = -S.vel.y; supDown(S, false); SUP.slings.splice(i, 1); if (hard > 7) damage(v, 1e5, 'blast', S.foe && S.me && PL.body || null, 'body'); } else supPut(v); continue;
     }
     _spO.copy(v.pos); supHang(S, dt); const g = heightAt(v.pos.x, v.pos.z);
     if (S.carry && PL.veh === v) { v.vel.copy(S.vel); camera.position.add(_spO.subVectors(v.pos, _spO)); }   // you are inside: the view goes with the machine, not a frame behind

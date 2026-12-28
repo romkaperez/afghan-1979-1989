@@ -90,7 +90,7 @@ function netGuestState(c, list) {
     if (!a) {
       if (r[1]) a = addMan(r[3], r[4], r[6], r[2], {}, { camo: r[15] });
       else { if (!VSPEC[r[2]]) continue; a = addVeh(r[2], r[3], r[4], r[6], r[7], { alt: 0 }); }
-      a.remote = true; a.owner = c.peer; a.lid = r[0]; a.ai = null; NET.av.set(key, a);
+      a.remote = true; a.owner = c.peer; a.lid = r[0]; a.ai = null; a.bornT = GAME.t || 0; NET.av.set(key, a);
     }
     netSetState(a, r[4], r[5], r[6], r[7], r[8], r[9], r[10], r[11], r[12]);
     a.rvis = r[14]; a.crew = !!(r[12] & 256);

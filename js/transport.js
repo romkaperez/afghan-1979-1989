@@ -124,7 +124,7 @@ const trV = u => ({ tank: 20, ifv: 26, apc: 28, truck: 32, heli: 32, plane: 20 }
 function trBelow(u) {   // what the hook can reach, or the nearest thing it could reach from closer by
   let best = null, bd = 1e9;
   for (const v of UNITS) {
-    if (v.kind !== 'veh' || v === u || !v.alive || v.cls === 'plane' || v.type === 'depot' || v.player || v.remote || v.mirror || v.falling || v.hung || v.side !== PL.side && v.crew || Math.abs(v.speed) > 2) continue;
+    if (v.kind !== 'veh' || v === u || !v.alive || v.cls === 'plane' || v.type === 'depot' || v.player || v.remote || v.mirror || v.falling || v.hung || v.side === 'none') continue;
     if (v.cls === 'heli' && v.crew || SUP.slings.some(S => S.v === v)) continue;
     const d = Math.hypot(v.pos.x - u.pos.x, v.pos.z - u.pos.z); if (d < bd && d < 90) { bd = d; best = v; }
   }
@@ -136,15 +136,19 @@ function trHook() {
   const q = trBelow(u);
   if (!q) { HUD.msg(Lx({ ru: 'Внизу нечего цеплять: нужны техника, пушка, пустой вертолёт или паллета', uk: 'Унизу нічого чіпляти: потрібні техніка, гармата, порожній вертоліт або палета', en: 'Nothing to hook below: a vehicle, a gun, an empty helicopter or a pallet' })); return; }
   const v = q.v, name = tr('veh_' + v.type);
+  if (!q.ok && Math.abs(v.speed) > 1 && v.crew && v.side === PL.side && q.d < 60) {   // your own crew sees the helicopter over it and stops
+    v.holdT = (GAME.t || 0) + 25; HUD.msg(Lx({ ru: `${name}: экипаж останавливается. Зависни над ним и жми H`, uk: `${name}: екіпаж зупиняється. Зависни над ним і тисни H`, en: `${name}: the crew is stopping. Hover over it and press H` })); return;
+  }
   if (!q.ok) { HUD.msg(Lx({ ru: `Ближе к грузу: ${name}, ${Math.round(q.d)} м в сторону, высота ${Math.round(q.h)} м (надо до 26)`, uk: `Ближче до вантажу: ${name}, ${Math.round(q.d)} м убік, висота ${Math.round(q.h)} м (треба до 26)`, en: `Closer to the load: ${name}, ${Math.round(q.d)} m aside, ${Math.round(q.h)} m up (26 at most)` })); return; }
   for (const t of TOW.slice()) if (t.v === v || t.g === v) unhitch(t);
   const i = SUP.list.findIndex(R => R.u === v); if (i >= 0) SUP.list.splice(i, 1);   // the supply truck does not drive home from under you
   v.root.updateMatrixWorld(true); const top = clamp(new THREE.Box3().setFromObject(v.root).max.y - v.root.position.y, 0.7, v.cls === 'heli' ? 4 : 3);
-  const T = { u, v, top, p: V3(v.pos.x, v.pos.y + top + 0.9, v.pos.z), vel: V3(), t: 0, off: false, near: true, carry: true, me: true, crew: i >= 0 ? false : v.crew, go: v.ai && v.ai.go };
+  const T = { u, v, top, p: V3(v.pos.x, v.pos.y + top + 0.9, v.pos.z), vel: V3(), t: 0, off: false, near: true, carry: true, me: true, foe: v.side !== PL.side, crew: i >= 0 ? false : v.crew, go: v.ai && v.ai.go };
   T.len = Math.max(SUP_ROPE, T.p.distanceTo(_spH.set(u.pos.x, u.pos.y + 0.1, u.pos.z)));
   v.evac = false; v.crew = false; v.hung = true; v.speed = 0; if (v.ai) { v.ai.go = false; v.ai.target = null; }
   u.sling = T; SUP.slings.push(T); TRP.sl.push(T); SND.clank(v.pos);
-  HUD.msg(Lx({ ru: `На подвеске: ${name}. Поднимайся плавно. H — отцепить`, uk: `На підвісці: ${name}. Піднімайся плавно. H — відчепити`, en: `On the hook: ${name}. Climb gently. H — let go` }));
+  if (T.foe) HUD.msg(Lx({ ru: `Враг на тросе: ${name}! Поднимись выше и жми H, чтобы скинуть`, uk: `Ворог на тросі: ${name}! Піднімись вище й тисни H, щоб скинути`, en: `Enemy on the hook: ${name}! Climb and press H to drop it` }));
+  else HUD.msg(Lx({ ru: `На подвеске: ${name}. Поднимайся плавно. H — отцепить`, uk: `На підвісці: ${name}. Піднімайся плавно. H — відчепити`, en: `On the hook: ${name}. Climb gently. H — let go` }));
 }
 function trDrop(S) {
   const v = S.v, h = v.pos.y - heightAt(v.pos.x, v.pos.z);
@@ -203,6 +207,7 @@ const trPitAt = p => TRP.pits.find(D => Math.hypot(D.x - p.x, D.z - p.z) < 13);
 const _trDrive = driveVeh, _trPlace = placeVeh;   // it goes down into the pit, and the heaps of earth round it do not hold it
 function trDepth(x, z) { let d = 0; for (const D of TRP.pits) if (Math.abs(D.x - x) < 11 && Math.abs(D.z - z) < 11) for (const p of D.pits) d = Math.max(d, pitDepth(p, x, z) * (D.k ?? 1)); return d; }
 driveVeh = function (u, thr, steer, dt) {
+  if (u.holdT) { if (u.player || (GAME.t || 0) > u.holdT) u.holdT = 0; else { thr = steer = 0; u.speed *= Math.max(0, 1 - dt * 2.5); if (u.ai) u.ai.stuckT = u.ai.revT = 0; } }
   if (!TRP.pits.length || !trPitAt(u.pos)) return _trDrive(u, thr, steer, dt);
   const w = COL_LOW, v = PIT.veh; COL_LOW = PIT.veh = true; try { return _trDrive(u, thr, steer, dt); } finally { COL_LOW = w; PIT.veh = v; }
 };
@@ -294,7 +299,7 @@ supPrompt = function (p) {
   const V = PL.veh; let r = _trPrompt(p);
   if (V !== TRP.pV) { TRP.pV = V; TRP.pT = GAME.t || 0; }
   if (V && CFG.hints !== 'off' && (GAME.t || 0) - TRP.pT > 12 && !liftOn(V)) r = LZ.inside ? 'X — ' + tr('dropHere') : r !== p ? r.slice(0, r.length - p.length).replace(/ · $/, '') : '';   // the long list of keys goes away after a while: the side panel has the ones that matter
-  if (V && TRH[V.type]) { const S = V.sling, q = S ? null : trBelow(V); return S ? 'H — ' + Lx({ ru: 'отцепить: ', uk: 'відчепити: ', en: 'let go: ' }) + tr('veh_' + S.v.type) + (r && ' · ' + r) : q && q.ok ? 'H — ' + Lx({ ru: 'зацепить: ', uk: 'зачепити: ', en: 'hook: ' }) + tr('veh_' + q.v.type) + (r && ' · ' + r) : r; }
+  if (V && TRH[V.type]) { const S = V.sling, q = S ? null : trBelow(V); return S ? '' : q && q.ok ? 'H — ' + Lx({ ru: 'зацепить: ', uk: 'зачепити: ', en: 'hook: ' }) + tr('veh_' + q.v.type) + (r && ' · ' + r) : r; }
   if (!V && !PL.ride && !CH.held && PL.body && PL.body.alive) {   // an enemy machine within reach
     const q = PL.armor ? trFoe(PL.armor.v) && { v: PL.armor.v } : trFoeNear(), hold = q && 'E ' + tr('hold') + ' — ' + Lx({ ru: 'захватить: ', uk: 'захопити: ', en: 'capture: ' }) + tr('veh_' + q.v.type);
     if (q) return PL.armor ? hold + ' · ' + Lx({ ru: 'пробел — спрыгнуть', uk: 'пробіл — зістрибнути', en: 'Space — jump off' }) : hold;
@@ -316,7 +321,8 @@ function trHints() {
     const seats = V.S.seats || 0, low = trLow(V), n = V.cargo || 0, run = seats ? UNITS.filter(m => m.brd && m.brd.v === V).length : 0;
     if (TRH[V.type]) {
       const S = V.sling, q = S ? null : trBelow(V);
-      if (S) add('H', `поставить груз (${tr('veh_' + S.v.type)}). Сначала опустись: выше 2,5 м он разобьётся`, `поставити вантаж (${tr('veh_' + S.v.type)}). Спершу опустись: вище 2,5 м він розіб’ється`, `set the load down (${tr('veh_' + S.v.type)}). Come low first: from over 2.5 m it breaks`);
+      if (S && S.foe) add('H', 'скинуть врага. Выше 2,5 м его машина разобьётся', 'скинути ворога. Вище 2,5 м його машина розіб’ється', 'drop the enemy. From over 2.5 m the machine is wrecked');
+      else if (S) add('H', `поставить груз (${tr('veh_' + S.v.type)}). Сначала опустись: выше 2,5 м он разобьётся`, `поставити вантаж (${tr('veh_' + S.v.type)}). Спершу опустись: вище 2,5 м він розіб’ється`, `set the load down (${tr('veh_' + S.v.type)}). Come low first: from over 2.5 m it breaks`);
       else if (q && q.ok) add('H', `зацепить: ${tr('veh_' + q.v.type)}`, `зачепити: ${tr('veh_' + q.v.type)}`, `hook: ${tr('veh_' + q.v.type)}`);
       else if (q) add('H', `груз рядом: ${tr('veh_' + q.v.type)}, ${Math.round(q.d)} м. Зависни над ним`, `вантаж поруч: ${tr('veh_' + q.v.type)}, ${Math.round(q.d)} м. Зависни над ним`, `a load is near: ${tr('veh_' + q.v.type)}, ${Math.round(q.d)} m. Hover over it`);
       else add('H', 'трос: зависни и цепляй танк, БМП, пушку, пустой вертолёт, паллету с едой или патронами', 'трос: зависни й чіпляй танк, БМП, гармату, порожній вертоліт, палету з їжею або набоями', 'sling: hover and hook a tank, an IFV, a gun, an empty helicopter, a pallet of food or ammunition');
@@ -359,7 +365,15 @@ function trHints() {
   return L;
 }
 const TR_KEY = { 'ЛКМ': 'LMB', 'ПКМ': 'RMB', 'Ми-8': 'Mi-8' };
+const trRope = document.createElement('div'); trRope.id = 'rope';   // always there while something hangs on the hook, with the hints off too
+trRope.style.cssText = 'position:absolute;left:50%;bottom:21%;transform:translateX(-50%);display:none;padding:7px 16px;background:rgba(20,17,12,.6);border:1px solid #c7a65a;color:#f3ecd6;font-size:18px;white-space:nowrap;pointer-events:none'; $('hud').appendChild(trRope);
+function trRopeDraw() {
+  const V = PL.veh, S = GAME.state === 'play' && V && V.alive && TRH[V.type] && V.sling; let h = '';
+  if (S && !S.off && !S.fall) { const a = Math.max(0, S.v.pos.y - heightAt(S.v.pos.x, S.v.pos.z)), low = a < 2.5; h = `<b style="color:#f2c94c">[H]</b> ${low ? Lx({ ru: 'ОТЦЕПИТЬ', uk: 'ВІДЧЕПИТИ', en: 'RELEASE' }) : Lx({ ru: 'СКИНУТЬ', uk: 'СКИНУТИ', en: 'DROP' })}: ${tr('veh_' + S.v.type)} · ${Math.round(a)} ${tr('u_m')}`; }
+  if (h !== TRP.rope) { TRP.rope = h; trRope.innerHTML = h; trRope.style.display = h ? 'block' : 'none'; }
+}
 function trHintsDraw() {
+  trRopeDraw();
   const B = PL.body, on = CFG.hints !== 'off' && GAME.state === 'play' && B && B.alive && !PL.evacMap && !PL.callMap && !PL.artyMap && !KEY.KeyM && !(PL.fiber && PROJ.includes(PL.fiber)) && !(PL.introT > 0);
   let h = ''; if (on) { const L = trHints(); h = L.map(([k, t]) => `<div><b style="color:#f2c94c">${GAME.lang === 'en' ? TR_KEY[k] || k : k}</b> — ${t}</div>`).join(''); }
   if (h !== TRP.last) { TRP.last = h; trBox.innerHTML = h; trBox.style.display = h ? 'block' : 'none'; }

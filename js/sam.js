@@ -136,7 +136,7 @@ function samAI(u, dt) {
   const on = aimTurret(u, unitCenter(T, V3()), dt);
   A.sLk = on ? (A.sLk || 0) + dt : Math.max(0, (A.sLk || 0) - dt * 2);
   const lock = SAM_LOCK * 1.6 * (T.player ? 1 / DIFF.acc : 1);
-  if (A.sLk > lock && u.ammoS > 0 && u.reload <= 0) { samFire(u, T); u.reload = rand(S.gap, S.gap * 1.8); A.sLk = 0; }
+  if (A.sLk > lock && u.ammoS > 0 && u.reload <= 0 && fairOK(T)) { samFire(u, T); u.reload = rand(S.gap, S.gap * 1.8); A.sLk = 0; }
 }
 const _samVeh = updateVeh;
 updateVeh = function (u, dt) {
