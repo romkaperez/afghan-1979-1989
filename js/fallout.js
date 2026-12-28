@@ -2,7 +2,7 @@
 // ======================= RADIOACTIVE DUST =======================
 // Every nuclear blast throws up dust. Thirty seconds later it comes down, 1500 m around, and drifts down the wind. It is gone
 // after one day of the game (10, 20 or 40 minutes), weaker by the hour; rain washes it out of the air twice as fast. A man in it breathes it in and carries it away on his clothes: the dust on him goes on
-// hurting until he washes it off (in a river or the sea, in the rain, slowly at his own base). 0 puts the gas mask on; a closed vehicle keeps the
+// hurting until he washes it off (in a river or the sea, in the rain, slowly at his own base). 0 puts on the gas mask, for those who took it instead of a second weapon; a closed vehicle keeps the
 // dust out, a roof most of it. The host moves the clouds and sends them round with the rest of the crisis.
 const FO = { wait: 30, v: 6, r: 1500, top: 260, max: 10, k: 0, lv: 0, sh: 1, tick: 0, ai: 0, puff: 0, br: 0, ash: null, on: false, st: 0 };
 const foK = () => MISSION && MISSION.nk || null;
@@ -42,7 +42,7 @@ function foLevel(p) {
     const nx = [];
     for (const q of row) for (const [u, v, l] of [[1, 0, q.hw], [-1, 0, q.hw], [0, 1, q.hl], [0, -1, q.hl]]) for (const t of [-0.8, -0.4, 0, 0.4, 0.8]) {
       const U = u ? u * (q.hl + 0.15) : t * l, V = v ? v * (q.hw + 0.15) : t * l, x = q.cx + q.ax * U - q.az * V, z = q.cz + q.az * U + q.ax * V;
-      for (const o of PIT.list) if (!seen.has(o) && pitIn(o, x, z)) { if (!o.room) return Math.max(n, foDeep(p)); seen.add(o); nx.push(o); }   // a ramp or a trench: the way in
+      for (const o of PIT.list) if (!seen.has(o) && pitIn(o, x, z)) { if (o.pool) continue; if (!o.room && !o.pas) return Math.max(n, foDeep(p)); seen.add(o); (o.pas ? row : nx).push(o); }   // a corridor or stairs are no room of their own   // a ramp or a trench: the way in
     }
     row = nx;
   }
@@ -51,13 +51,14 @@ function foLevel(p) {
 const foDeep = p => Math.min(3, Math.floor((groundH(p.x, p.z) - p.y) / PIT_DEPTH.dug + 0.1));
 function foPlayer(K, T) {
   const B = PL.body; if (!B || !B.alive) { FO.k = 0; return; }
+  if (PL.mask && !foHas()) PL.mask = false;
   const lv = FO.lv = PL.veh || PL.ride ? 0 : foLevel(B.pos);
   const V = PL.veh || PL.ride, shut = V && V.cls !== 'static' && V.type !== 'tech' && V.type !== 'jeep' && !V.S.open, k = foDose(V ? V.pos : B.pos) * (shut ? 0.06 : lv ? FO_IN[lv] : foRoof(B) ? 0.25 : 1); FO.k = k;
-  const safe = MISSION.t - K.spawnT < 10, wet = !V && waterAt(B.pos.x, B.pos.z) - heightAt(B.pos.x, B.pos.z) > 0.4, base = MAP.bases[PL.side], home = base && Math.hypot(base.x - B.pos.x, base.z - B.pos.z) < 70;
+  const safe = MISSION.t - K.spawnT < 10, wet = !V && (waterAt(B.pos.x, B.pos.z) - heightAt(B.pos.x, B.pos.z) > 0.4 || tnPool(B.pos)), base = MAP.bases[PL.side], home = base && Math.hypot(base.x - B.pos.x, base.z - B.pos.z) < 70;
   if (!safe && !shut) PL.dust = Math.min(1, PL.dust + k * 0.045 * (PL.mask ? 0.5 : 1) * T);
   PL.dust = Math.max(0, PL.dust - (wet ? 0.2 : home ? 0.06 : 0.003 + (shut ? 0 : foRain() * 0.03)) * T);
   if (wet && FO.was > 0 && PL.dust <= 0) HUD.msg(tr('foClean')); FO.was = PL.dust;
-  const st = PL.dust > 0.6 ? 3 : PL.dust > 0.25 ? 2 : k > 0.08 && !shut ? 1 : 0; if (st > FO.st) HUD.msg(tr(st === 1 ? PL.mask ? 'foInM' : 'foIn' : st === 2 ? 'foOn' : 'foMuch')); FO.st = st;
+  const st = PL.dust > 0.6 ? 3 : PL.dust > 0.25 ? 2 : k > 0.08 && !shut ? 1 : 0; if (st > FO.st) HUD.msg(tr(st === 1 ? PL.mask ? 'foInM' : foHas() ? 'foIn' : 'foInN' : st === 2 ? 'foOn' : 'foMuch')); FO.st = st;
   if (safe || CHEAT.god) return;
   const air = k * 4 * (PL.mask ? 0.12 : 1), own = Math.max(0, PL.dust - 0.25) * 1.6;
   if (AU.ctx && k + PL.dust > 0.05) for (let i = 0; i < (k * 12 + PL.dust * 4) * T * 2; i++) burst(AU.master, anow() + Math.random() * T, 'highpass', 3500, 1, 0.012, 0.2, 0.001);   // the Geiger counter
@@ -76,9 +77,13 @@ updateMission = function (dt) {
 };
 const _foSpawn = spawnPlayer;
 spawnPlayer = function (...a) { const r = _foSpawn(...a); PL.dust = 0; PL.mask = false; FO.st = FO.was = 0; return r; };
+SEC_CHOICE.splice(SEC_CHOICE.indexOf('none'), 0, 'mask');
+const foHas = () => PL.hasMask && !PL.weapons.kit;   // whoever picks a folded gun up leaves the mask
+const _foLoad = giveLoadout;
+giveLoadout = function (L) { _foLoad(L); PL.hasMask = L.sec === 'mask'; };
 const _foKey = playerKey;
 playerKey = function (code) {
-  if (code === 'Digit0' && foK() && GAME.state === 'play' && PL.body && PL.body.alive) { PL.mask = !PL.mask; SND.click(); HUD.msg(tr(PL.mask ? 'foMaskOn' : 'foMaskOff')); return; }
+  if (code === 'Digit0' && foK() && GAME.state === 'play' && PL.body && PL.body.alive) { if (!foHas()) { HUD.msg(tr('foNoMask')); return; } PL.mask = !PL.mask; SND.click(); HUD.msg(tr(PL.mask ? 'foMaskOn' : 'foMaskOff')); return; }
   return _foKey(code);
 };
 
@@ -136,7 +141,7 @@ function foHud(K, me) {
   if (!K.dust) return ''; let h = '', b = null, bd = 1e9; const left = q => ' · ' + tr('foHudLeft').replace('%', foH(q));
   for (const q of K.dust) if (foS(q) > 0.05 || q.a < 0) { const d = Math.max(0, Math.hypot(q.x - me.x, q.z - me.z) - foR(q)); if (d < bd) { bd = d; b = q; } }
   const lv = b && bd <= 0 && b.a > 0 ? FO.lv : 0; if (lv) h += `<div style="color:${lv > 2 ? '#8fdc8f' : '#cdbb74'}">${lv > 2 ? tr('foHudDeep') : tr('foHudRoom').replace('%', lv)}${left(b)}</div>`;
-  else if (FO.k > 0.02) h += `<div style="color:#e8cd50">☢ ${tr('foHudIn')}${PL.mask ? '' : ' · 0 — ' + tr('foHudMask')}${b ? left(b) : ''}</div>`;
+  else if (FO.k > 0.02) h += `<div style="color:#e8cd50">☢ ${tr('foHudIn')}${PL.mask || !foHas() ? '' : ' · 0 — ' + tr('foHudMask')}${b ? left(b) : ''}</div>`;
   else if (b && b.a < 0) h += `<div style="color:${bd > 0 ? '#cdbb74' : '#ff8a3c'}">☢ ${tr('foHudFall').replace('%', Math.ceil(-b.a))}${bd > 0 ? ' · ' + Math.round(bd / 50) * 50 + ' ' + tr('u_m') : ' · ' + tr('foHudHide')}</div>`;
   else if (b && bd < 2500) h += `<div style="color:#cdbb74">☢ ${tr('foHudNear')} ${Math.round(bd / 50) * 50} ${tr('u_m')} · ${tr('foHudWind')} ${foDir(b.w)}${left(b)}</div>`;
   if (PL.dust > 0.02) h += `<div style="color:${PL.dust > 0.25 ? '#ff8a3c' : '#e8cd50'}">${tr('foHudOn')} ${Math.round(PL.dust * 100)}%${PL.dust > 0.25 ? ' · ' + tr('foHudWash') : ''}</div>`;
@@ -144,8 +149,8 @@ function foHud(K, me) {
 }
 
 Object.assign(NUKE_STR.ru, { foDirs: 'север,северо-восток,восток,юго-восток,юг,юго-запад,запад,северо-запад', foGo: 'Радиоактивная пыль поднялась! Ветер несёт её на %', foIn: 'Радиоактивная пыль! Надень противогаз (0) и уходи поперёк ветра', foInM: 'Вокруг радиоактивная пыль, противогаз держит', foOn: 'Пыль осела на одежде и облучает тебя. Смой её в воде', foMuch: 'Сильное заражение! Срочно в воду или на базу', foClean: 'Пыль смыта, ты чист',
-  foMaskOn: 'Противогаз надет', foMaskOff: 'Противогаз снят', foHudIn: 'РАДИОАКТИВНАЯ ПЫЛЬ', foHudMask: 'противогаз', foHudNear: 'пыль в', foHudLeft: 'осядет через % ч', foHudWind: 'ветер на', foHudOn: 'Пыль на тебе', foHudWash: 'смой в воде или на базе', foHudFall: 'пыль выпадет через % с', foHudHide: 'уходи или в укрытие!', foHudRoom: 'Блиндаж % из 3: пыль слабее, копай глубже', foHudDeep: 'Глубокий блиндаж: пыль не доходит' });
+  foMaskOn: 'Противогаз надет', foMaskOff: 'Противогаз снят', foHudIn: 'РАДИОАКТИВНАЯ ПЫЛЬ', foHudMask: 'противогаз', foHudNear: 'пыль в', foHudLeft: 'осядет через % ч', foHudWind: 'ветер на', foHudOn: 'Пыль на тебе', foHudWash: 'смой в воде или на базе', foInN: 'Радиоактивная пыль! Уходи поперёк ветра или под землю', foNoMask: 'Противогаза нет: возьми его в снаряжении вместо второго оружия', sec_mask: 'Противогаз (вместо оружия)', foHudFall: 'пыль выпадет через % с', foHudHide: 'уходи или в укрытие!', foHudRoom: 'Блиндаж % из 3: пыль слабее, копай глубже', foHudDeep: 'Глубокий блиндаж: пыль не доходит' });
 Object.assign(NUKE_STR.uk, { foDirs: 'північ,північний схід,схід,південний схід,південь,південний захід,захід,північний захід', foGo: 'Радіоактивний пил піднявся! Вітер несе його на %', foIn: 'Радіоактивний пил! Вдягни протигаз (0) і йди впоперек вітру', foInM: 'Навколо радіоактивний пил, протигаз тримає', foOn: 'Пил осів на одязі й опромінює тебе. Змий його у воді', foMuch: 'Сильне зараження! Терміново у воду або на базу', foClean: 'Пил змито, ти чистий',
-  foMaskOn: 'Протигаз вдягнено', foMaskOff: 'Протигаз знято', foHudIn: 'РАДІОАКТИВНИЙ ПИЛ', foHudMask: 'протигаз', foHudNear: 'пил за', foHudLeft: 'осяде за % год', foHudWind: 'вітер на', foHudOn: 'Пил на тобі', foHudWash: 'змий у воді або на базі', foHudFall: 'пил випаде через % с', foHudHide: 'тікай або в укриття!', foHudRoom: 'Бліндаж % із 3: пил слабший, копай глибше', foHudDeep: 'Глибокий бліндаж: пил не доходить' });
+  foMaskOn: 'Протигаз вдягнено', foMaskOff: 'Протигаз знято', foHudIn: 'РАДІОАКТИВНИЙ ПИЛ', foHudMask: 'протигаз', foHudNear: 'пил за', foHudLeft: 'осяде за % год', foHudWind: 'вітер на', foHudOn: 'Пил на тобі', foHudWash: 'змий у воді або на базі', foInN: 'Радіоактивний пил! Тікай впоперек вітру або під землю', foNoMask: 'Протигаза немає: візьми його у спорядженні замість другої зброї', sec_mask: 'Протигаз (замість зброї)', foHudFall: 'пил випаде через % с', foHudHide: 'тікай або в укриття!', foHudRoom: 'Бліндаж % із 3: пил слабший, копай глибше', foHudDeep: 'Глибокий бліндаж: пил не доходить' });
 Object.assign(NUKE_STR.en, { foDirs: 'north,north-east,east,south-east,south,south-west,west,north-west', foGo: 'Radioactive dust is up! The wind carries it %', foIn: 'Radioactive dust! Put the gas mask on (0) and leave across the wind', foInM: 'Radioactive dust all around, the mask holds', foOn: 'Dust has settled on your clothes and irradiates you. Wash it off in water', foMuch: 'Heavy contamination! Get to water or to your base now', foClean: 'The dust is washed off, you are clean',
-  foMaskOn: 'Gas mask on', foMaskOff: 'Gas mask off', foHudIn: 'RADIOACTIVE DUST', foHudMask: 'gas mask', foHudNear: 'dust in', foHudLeft: 'gone in % h', foHudWind: 'wind to the', foHudOn: 'Dust on you', foHudWash: 'wash it off in water or at the base', foHudFall: 'dust falls in % s', foHudHide: 'get out or take cover!', foHudRoom: 'Dugout % of 3: less dust, dig further in', foHudDeep: 'Deep dugout: the dust does not reach you' });
+  foMaskOn: 'Gas mask on', foMaskOff: 'Gas mask off', foHudIn: 'RADIOACTIVE DUST', foHudMask: 'gas mask', foHudNear: 'dust in', foHudLeft: 'gone in % h', foHudWind: 'wind to the', foHudOn: 'Dust on you', foHudWash: 'wash it off in water or at the base', foInN: 'Radioactive dust! Leave across the wind or go underground', foNoMask: 'No gas mask: take it in the loadout instead of a second weapon', sec_mask: 'Gas mask (no second weapon)', foHudFall: 'dust falls in % s', foHudHide: 'get out or take cover!', foHudRoom: 'Dugout % of 3: less dust, dig further in', foHudDeep: 'Deep dugout: the dust does not reach you' });

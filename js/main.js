@@ -96,7 +96,7 @@ const HUD = {
       else w += `<br>${tr('spd')} ${(Math.abs(V.speed) * 3.6).toFixed(0)} ${tr('u_kmh')}${V.reload > 0 ? ' · ' + tr('reloading') : ''}${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}${V.S.arty && PL.artyInfo ? '<br>' + tr('artyDist') + ' ' + PL.artyInfo.dist.toFixed(0) + ' ' + tr('u_m') + (PL.artyInfo.ok ? '' : ' (' + tr('artyMax') + ' ' + V.S.arty.range + ')') + ' · ' + (V.salvo > 0 ? tr('artyFiring') : V.reload > 0 ? tr('reloading') + ' ' + Math.ceil(V.reload) + ' ' + tr('u_s') : tr('artyReady')) : ''}`;
     } else {
       const W = PL.weapons[PL.w];
-      if (W) w = PL.w === 'shovel' ? `<b>${wName(PL.w)}</b> <span class="big">${tr('dm_' + DIG.mode)}</span> · ${tr('shovelHint')}` : PL.w === 'kit' ? `<b>${wName(PL.w)}</b> · ${tr('kitHint')}` : PL.w === 'lamp' ? `<b>${wName(PL.w)}</b> <span class="big">${W.mag}</span> · ${tr('lampHint')}` : `<b>${wName(PL.w)}</b> <span class="big">${W.mag}</span> / ${W.res}${PL.reloadT > 0 ? ' · ' + tr('reloading') : ''}`;
+      if (W) w = PL.w === 'shovel' ? `<b>${wName(PL.w)}</b> <span class="big">${PL.body && digRoomOf(PL.body.pos) ? tr('dm_' + DIG.sub) + ' · ' + tr('digLvl') + ' ' + tnLevel(PL.body.pos) : tr('dm_' + DIG.mode)}</span> · ${tr('shovelHint')}` : PL.w === 'kit' ? `<b>${wName(PL.w)}</b> · ${tr('kitHint')}` : PL.w === 'lamp' ? `<b>${wName(PL.w)}</b> <span class="big">${W.mag}</span> · ${tr('lampHint')}` : `<b>${wName(PL.w)}</b> <span class="big">${W.mag}</span> / ${W.res}${PL.reloadT > 0 ? ' · ' + tr('reloading') : ''}`;
       w += `<br>💣 ${PL.grenades} · ✚ ${PL.bandage}/4${PL.airOK ? (PL.char && PL.char.fastSupport ? ' · B ' + tr('mortS') + ' ' : ' · ✈ ') + (PL.airT > 0 ? Math.ceil(PL.airT) + ' ' + tr('u_s') : PL.char && PL.char.fastSupport ? tr('readyM') : tr('ready')) : ''}${MISSION ? ' · N ' + (MISSION.bombCd > MISSION.t ? Math.ceil(MISSION.bombCd - MISSION.t) + ' ' + tr('u_s') : tr(PL.char && PL.char.fastSupport ? 'rocketsS' : PL.side === 'muj' ? 'bombs3M' : 'bombs3')) : ''}`;
       w += `<div class="slots">${WSLOT.map((s, i) => PL.weapons[s] ? `<span class="${s === PL.w ? 'on' : ''}">${i + 1} ${wName(s)}</span>` : '').join('')}<span class="${BN.on ? 'on' : ''}">8 ${tr('bnName')}</span><span class="${PL.eatT > 0 ? 'on' : ''}">9 ${tr('ration')} ${PL.food || 0}</span><span class="${SUP.open ? 'on' : ''}">Y ${tr('supKey')}</span></div>`;
       const vb = Math.round(PL.vis * 5); w += `<div class="slots">${tr('vis')}: <span class="on">${'▮'.repeat(vb)}</span>${'▯'.repeat(5 - vb)}</div>`;
@@ -277,7 +277,7 @@ function curLoad() {
   const ch = C.find(c => c.id === L.char);
   if (!CAMO_CHOICE[side].includes(L.camo)) L.camo = CAMO_CHOICE[side][0];
   if (!PRI_CHOICE[side].includes(L.pri)) L.pri = ch.pri;
-  if (!SEC_CHOICE.includes(L.sec)) L.sec = ch.sec;
+  if (!SEC_CHOICE.includes(L.sec) || L.sec === 'mask' && GAME.mission && !GAME.mission.nuke) L.sec = ch.sec;
   if (!SIGHTS[L.sight]) L.sight = L.pri === 'svd' ? 'iron' : 'iron';
   if (!VEH_CHOICE[side].includes(L.veh)) L.veh = 'foot';
   return L;
@@ -315,7 +315,7 @@ function renderLoadout() {
   const pb = $('lPri'); pb.innerHTML = '';
   for (const id of PRI_CHOICE[side]) optBtn(pb, enText(WSPEC[id].name), id === L.pri, () => { L.pri = id; renderLoadout(); });
   const sb = $('lSec'); sb.innerHTML = '';
-  for (const id of SEC_CHOICE) optBtn(sb, id === 'stinger' ? (side === 'sov' ? enText('ПЗРК «Стрела-2М»') : tr('manpads') + ' ' + tr('w_stinger')) : tr('sec_' + id + (side === 'muj' && (id === 'rpg' || id === 'atgm' || id === 'fmortar' || id === 'fmg') ? 'M' : '')), id === L.sec, () => { L.sec = id; renderLoadout(); });
+  for (const id of SEC_CHOICE) if (id !== 'mask' || d.nuke) optBtn(sb, id === 'stinger' ? (side === 'sov' ? enText('ПЗРК «Стрела-2М»') : tr('manpads') + ' ' + tr('w_stinger')) : tr('sec_' + id + (side === 'muj' && (id === 'rpg' || id === 'atgm' || id === 'fmortar' || id === 'fmg') ? 'M' : '')), id === L.sec, () => { L.sec = id; renderLoadout(); });
   const gb = $('lSight'); gb.innerHTML = '';
   for (const id of Object.keys(SIGHTS)) optBtn(gb, sightName(id, side), id === L.sight, () => { L.sight = id; renderLoadout(); });
   const vb = $('lVeh'); vb.innerHTML = '';

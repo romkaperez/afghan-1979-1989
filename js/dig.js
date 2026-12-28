@@ -5,7 +5,8 @@
 //   trench  - a pit 1.25 m deep across your front with the spoil heaped before it: crouch in it and you are below ground,
 //             stand up and you look and shoot over the spoil; Space at its wall climbs out
 //   dugout  - a room 2.3 m under the ground, a ramp down to it, a roof of logs under a heap of earth over it
-//   room    - with the shovel inside a dugout, facing a wall: one more room behind it, as many as the ground allows
+//   room    - with the shovel inside a dugout, facing a wall: one more room behind it, as many as the ground allows;
+//             or a corridor, a way down to a deeper level, one more way out (tunnel.js)
 //   mound   - an earth parapet on the ground (no digging)
 // The pits are real: the ground everyone walks on, bullets hit and grenades roll on is lower there (heightAt), and
 // the ground's surface is cut open over the pits nearest the camera (a discard in the ground shader).
@@ -57,7 +58,7 @@ heightAt = function (x, z) {
   const g = groundH(x, z);
   if (PIT.off || !PIT.list.length) return g;
   const a = PIT.hash.get(pitKey(x, z)); if (!a) return g;
-  let d = 0; for (const p of a) { const q = pitDepth(p, x, z); if (q > d) d = q; }
+  let d = 0; for (const p of a) { if (p.cov && !PIT.deep) continue; const q = pitDepth(p, x, z); if (q > d) d = q; }
   return g - d;
 };
 // the drawn ground keeps its own shape: the pits are cut out of it in the shader, not out of its triangles
@@ -79,7 +80,7 @@ chunkMesh = function (c, step) { PIT.off++; try { return _chunkMesh(c, step); } 
 // the pits nearest the camera go to the shader
 function pitUniforms() {
   const cp = camera.position, U = PIT.U;
-  const near = PIT.list.length <= PIT.N ? PIT.list : PIT.list.slice().sort((a, b) => Math.hypot(a.cx - cp.x, a.cz - cp.z) - Math.hypot(b.cx - cp.x, b.cz - cp.z)).slice(0, PIT.N);
+  const open = PIT.list.filter(p => !p.cov), near = open.length <= PIT.N ? open : open.sort((a, b) => Math.hypot(a.cx - cp.x, a.cz - cp.z) - Math.hypot(b.cx - cp.x, b.cz - cp.z)).slice(0, PIT.N);
   near.forEach((p, i) => { U.pitR.value[i].set(p.cx, p.cz, p.ax, p.az); U.pitS.value[i].set(p.hl - 0.01, p.hw - 0.01, 0, 0); });
   U.pitN.value = near.length;
 }
@@ -120,9 +121,13 @@ function pitMesh(D) {
         const [x0, z0] = P(ta), [x1, z1] = P(tb), [y0x, y0z] = P(ia), [y1x, y1z] = P(ib);
         const b0 = heightAt(y0x - ox * 0.03, y0z - oz * 0.03), b1 = heightAt(y1x - ox * 0.03, y1z - oz * 0.03);
         const t0 = heightAt(y0x + ox * 0.03, y0z + oz * 0.03) + 0.02, t1 = heightAt(y1x + ox * 0.03, y1z + oz * 0.03) + 0.02;
-        if (t0 - b0 < 0.05 && t1 - b1 < 0.05) continue;   // the next pit goes on here
-        const s0 = ta * L / 2.5, s1 = tb * L / 2.5;
-        quad([x0, b0, z0, s0, b0 / 2.5], [x1, b1, z1, s1, b1 / 2.5], [x1, Math.max(t1, b1), z1, s1, t1 / 2.5], [x0, Math.max(t0, b0), z0, s0, t0 / 2.5]);
+        const s0 = ta * L / 2.5, s1 = tb * L / 2.5, wall = (a0, a1, c0, c1) => quad([x0, a0, z0, s0, a0 / 2.5], [x1, a1, z1, s1, a1 / 2.5], [x1, Math.max(c1, a1), z1, s1, c1 / 2.5], [x0, Math.max(c0, a0), z0, s0, c0 / 2.5]);
+        const top = (x, z) => p.cov ? tnCeil(p, x - ox * 0.03, z - oz * 0.03) + 0.05 : groundH(x, z) + 0.02;   // under whole ground the wall ends at the ceiling
+        if (t0 - b0 < 0.05 && t1 - b1 < 0.05) {   // the next pit goes on here; over a lower tunnel the earth goes on above its mouth
+          const mx = (y0x + y1x) / 2 + ox * 0.03, mz = (y0z + y1z) / 2 + oz * 0.03, q = PIT.list.find(q => q !== p && q.cov && pitIn(q, mx, mz)); if (!q) continue;
+          const c0 = tnCeil(q, y0x + ox * 0.03, y0z + oz * 0.03), c1 = tnCeil(q, y1x + ox * 0.03, y1z + oz * 0.03), e0 = top(y0x, y0z), e1 = top(y1x, y1z); if (e0 - c0 > 0.06 || e1 - c1 > 0.06) wall(c0, c1, e0, e1); continue;
+        }
+        if (p.cov) wall(b0, b1, Math.min(t0, top(y0x, y0z)), Math.min(t1, top(y1x, y1z))); else wall(b0, b1, t0, t1);
       }
     }
   }
@@ -132,7 +137,7 @@ function pitMesh(D) {
 // where a man stands: the dug ground, or the top of a dugout's roof if he is up on it
 function pitGround(x, z, y) {
   let h = heightAt(x, z);
-  for (const R of PIT.roofs) if (x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1 && y > R.y0 + 0.2) h = Math.max(h, R.top);
+  for (const R of PIT.roofs) if (x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1 && y > R.y0 + 0.2) h = Math.max(h, R.cov ? groundH(x, z) : R.top);
   return h;
 }
 // the walls of a pit stop you walking out of it; Space climbs out
@@ -163,6 +168,7 @@ WSLOT.push('shovel', 'lamp');
 const _playerKey = playerKey;
 playerKey = function (code) {
   if (code === 'KeyR' && GAME.state === 'play' && PL.w === 'shovel' && !PL.veh && !PL.ride && PL.body && PL.body.alive) {
+    if (digRoomOf(PL.body.pos)) { DIG.sub = TN.modes[(TN.modes.indexOf(DIG.sub) + 1) % TN.modes.length]; DIG.kind = null; DIG.t = 0; SND.click(); HUD.msg(tr('dm_' + DIG.sub)); return; }
     DIG.mode = DIG_MODES[(DIG_MODES.indexOf(DIG.mode) + 1) % DIG_MODES.length]; DIG.kind = null; DIG.t = 0; SND.click(); HUD.msg(tr('dm_' + DIG.mode)); return;
   }
   _playerKey(code);
@@ -289,7 +295,7 @@ function digRoom(D, x, z, rx, rz, fx, fz, pit, hi) {
 }
 // the room of a dugout you stand in, and where the next one goes from the way you look
 const DIG_ROOMS = 10;
-const digRoomOf = p => PIT.list.find(q => q.room && pitIn(q, p.x, p.z) && p.y < groundH(p.x, p.z) - 1) || null;
+const digRoomOf = p => PIT.list.find(q => (q.room || q.pas) && pitIn(q, p.x, p.z) && p.y < groundH(p.x, p.z) - 1) || null;
 function digNext(p, fx, fz) {
   const u = fx * p.ax + fz * p.az, v = -fx * p.az + fz * p.ax, a = Math.abs(u) > Math.abs(v) ? Math.sign(u) * p.hl * 2 : 0, b = a ? 0 : Math.sign(v) * p.hw * 2;
   return { x: p.cx + p.ax * a - p.az * b, z: p.cz + p.az * a + p.ax * b, yaw: Math.atan2(-p.az, p.ax) };
@@ -298,7 +304,7 @@ function digRoomCheck(x, z, yaw) {
   if (waterAt(x, z) - groundH(x, z) > -0.3) return 'digWater';
   const e = 1.5, n = _v1.set(groundH(x - e, z) - groundH(x + e, z), 2 * e, groundH(x, z - e) - groundH(x, z + e)).normalize(); if (n.y < 0.85) return 'digSteep';
   if (Math.abs(x - roadX(z)) < 8) return 'digRoad';
-  if (PIT.list.filter(p => p.room && Math.hypot(p.cx - x, p.cz - z) < 16).length >= DIG_ROOMS) return 'digMany';
+  if (PIT.list.filter(p => p.room && !p.cov && Math.hypot(p.cx - x, p.cz - z) < 16).length >= DIG_ROOMS) return 'digMany';
   const c = Math.cos(yaw), s = Math.sin(yaw); for (const a of [-1.5, 0, 1.5]) for (const b of [-1.4, 0, 1.4]) { const px = x + c * a - s * b, pz = z - s * a - c * b; if (groundH(px, pz) - heightAt(px, pz) > 0.1) return 'digMeets'; }   // the ramp, a trench or another room is there already
   const g = groundH(x, z); for (const b of bldNear(x, z)) if (x + 1.9 > b.x0 && x - 1.9 < b.x1 && z + 1.9 > b.z0 && z - 1.9 < b.z1 && b.y1 > g + 0.3 && !DIG.list.some(D => D.solids.includes(b))) return 'digBlocked';
   return null;
@@ -329,21 +335,21 @@ function digUpdate(dt, B, busy, fx, fz, moving) {
   const W = PL.weapons[PL.w];
   if (PL.w === 'shovel') {
     if (!MOUSE.l) DIG.lock = false;
-    const here = PL.w === 'shovel' ? digRoomOf(B.pos) : null, mode = here ? 'room' : DIG.mode, want = busy || DIG.lock || !PL.onGround || PL.swim || moving > 0.6 || !MOUSE.l ? null : mode;
+    const here = PL.w === 'shovel' ? digRoomOf(B.pos) : null, mode = here ? DIG.sub : DIG.mode, want = busy || DIG.lock || !PL.onGround || PL.swim || moving > 0.6 || !MOUSE.l ? null : mode;
     if (want !== DIG.kind) { DIG.kind = want; DIG.t = 0; DIG.sndT = 0.28; }
     if (want) {
       DIG.t += dt * (PL.char && PL.char.fastTrap ? 1.4 : 1);
-      const need = DIG_NEED[want], d = want === 'para' ? 1.25 : want === 'trench' || want === 'punji' ? 1.3 : 4.8, x = B.pos.x + fx * d, z = B.pos.z + fz * d;
+      const need = DIG_NEED[want], d = want === 'para' ? 1.25 : want === 'trench' || want === 'punji' ? 1.3 : want === 'pool' ? 2 : 4.8, x = B.pos.x + fx * d, z = B.pos.z + fz * d;
       if ((DIG.sndT -= dt) <= 0) {   // a stroke: the blade bites, earth flies
         DIG.sndT = DIG_STROKE;
         if (AU.ctx) burst(AU.master, anow(), 'lowpass', 520, 1, 0.16, 0.22);
         debris(V3(B.pos.x + fx * 0.9, heightAt(B.pos.x + fx * 0.9, B.pos.z + fz * 0.9) + 0.1, B.pos.z + fz * 0.9), 3, 2.2, 0.5);
       }
-      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara', room: 'digRoom', punji: 'digPunji' };
+      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara', room: 'digRoom', cor: 'digCor', down: 'digDown', exit: 'digExit', pool: 'digPool', punji: 'digPunji' };
       if ((DIG.msgT -= dt) <= 0) { DIG.msgT = 0.2; HUD.msg(tr(T[want]) + ' ' + Math.min(99, Math.floor(DIG.t / need * 100)) + '%'); }
       if (DIG.t >= need) {
         DIG.t = 0; DIG.kind = null; DIG.lock = true;
-        if (want === 'room') { const q = digNext(here, fx, fz), no = digRoomCheck(q.x, q.z, q.yaw); if (no) HUD.msg(tr(no)); else { digBuild(8, q.x, 0, q.z, q.yaw); HUD.msg(tr('digRoomOk')); SND.clank(B.pos); } return; }
+        if (here) { const no = tnDig(here, want, B.pos, fx, fz); HUD.msg(tr(no || T[want] + 'Ok')); if (!no) SND.clank(B.pos); return; }
         const step = want === 'dug' ? Math.PI / 2 : Math.PI / 4, yaw = Math.round(PL.yaw / step) * step;
         const why = digCheck(want, x, z, yaw) || (want === 'punji' && groundH(x, z) - heightAt(x, z) > 0.1 ? 'digMeets' : null);
         if (why) HUD.msg(tr(why));
@@ -376,7 +382,7 @@ function digCheck(kind, x, z, yaw) {
     if (own && (own.type === 0 || own.type === 4)) continue;   // mounds and spoil heaps do not stop the next one
     return 'digBlocked';
   }
-  for (const R of PIT.roofs) if (x + r > R.x0 && x - r < R.x1 && z + r > R.z0 && z - r < R.z1) return 'digBlocked';
+  for (const R of PIT.roofs) if (!R.cov && x + r > R.x0 && x - r < R.x1 && z + r > R.z0 && z - r < R.z1) return 'digBlocked';
   return null;
 }
 // the shovel swings while you dig
