@@ -7,13 +7,13 @@
 // The places are found with rays against the model, so a piece always sits on its surface. A type's pieces are worked
 // out once and merged into the model's own meshes; every later machine of the type shares those geometries.
 for (const [n, sx, sy, k] of [['green', 1.9, 1.15, 0.6], ['greenD', 0.9, 0.7, 0.5], ['camo', 1.25, 0.8, 1], ['silver', 1.1, 0.7, 1], ['grey', 1.9, 1.2, 1], ['wgrey', 1.2, 0.75, 1], ['wtan', 1.3, 0.8, 1], ['wolive', 1.7, 1.05, 0.7], ['pick', 9, 9, 0.7]]) {
-  const m = M[n]; if (!m) continue; const U = { dkS: { value: new THREE.Vector2(sx, sy) }, dkK: { value: k }, dkC: { value: n === 'camo' ? 1 : 0 }, dkB: { value: new THREE.Vector4(...({ green: [0.118, 0.13, 0.05, 1], greenD: [0.085, 0.092, 0.036, 1] }[n] || [0, 0, 0, 0])) }, dkD: { value: { green: 1, greenD: 0.9, wtan: 0.8, wolive: 1, pick: 0.85 }[n] || 0.16 } };
+  const m = M[n]; if (!m) continue; const U = { dkS: { value: new THREE.Vector2(sx, sy) }, dkK: { value: k }, dkC: { value: n === 'camo' ? 1 : 0 }, dkB: { value: new THREE.Vector4(...({ green: [0.118, 0.13, 0.05, 1], greenD: [0.085, 0.092, 0.036, 1] }[n] || [0, 0, 0, 0])) }, dkD: { value: { green: 1, greenD: 0.9, wtan: 0.8, wolive: 1, pick: 0.85 }[n] || 0.16 }, dkA: { value: ['camo', 'silver', 'grey', 'wgrey'].includes(n) ? 1 : 0 } };
   if (U.dkD.value > 0.5) { m.metalness = 0.06; m.roughness = 0.7; }   // paint, not metal: it takes its colour from the light
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vOP, vON;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvOP = position; vON = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vOP, vON; float dkHt = 0.0; uniform vec2 dkS; uniform vec4 dkB; uniform float dkK, dkC, dkD; float dkDu = 0.0;
+        varying vec3 vOP, vON; float dkHt = 0.0; uniform vec2 dkS; uniform vec4 dkB; uniform float dkK, dkC, dkD, dkA; float dkDu = 0.0;
         vec3 dkBump(vec3 n, float h) { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), a = cross(sy, n), b = cross(n, sx); float d = dot(sx, a); vec3 g = sign(d) * (dFdx(h) * a + dFdy(h) * b); return normalize(abs(d) * n - g); }
         float dkH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
         float dkN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dkH(i), dkH(i + vec2(1, 0)), f.x), mix(dkH(i + vec2(0, 1)), dkH(i + vec2(1, 1)), f.x), f.y); }`)
@@ -29,6 +29,7 @@ for (const [n, sx, sy, k] of [['green', 1.9, 1.15, 0.6], ['greenD', 0.9, 0.7, 0.
           float chip = smoothstep(0.80 - 0.26 * ew, 0.83 - 0.26 * ew, cn + 0.1 * dkN(q * 95.0) - 0.05) * ck * dkK, core = smoothstep(0.86 - 0.26 * ew, 0.90 - 0.26 * ew, cn + 0.06 * dkN(q * 120.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.115, 0.045, 0.02), chip * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.27, 0.265, 0.25), chip * core * 0.7);
           if (an.y < 0.6) { float sx1 = an.x > an.z ? vOP.z : vOP.x, sr = dkN(vec2(sx1 * 21.0, vOP.y * 1.3)) * dkN(vec2(sx1 * 6.0 + 3.0, 1.0 + floor(c.y))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.055, 0.022), smoothstep(0.42, 0.75, sr) * 0.5 * dkK * dkD); }   // rust running down
+          if (dkA > 0.5) { float g = an.y > an.x ? vOP.x : vOP.y, st = dkN(vec2(g * 7.0, vOP.z * 0.9 + 4.0)) * (0.5 + 0.5 * dkN(vec2(g * 41.0, vOP.z * 1.1))); diffuseColor.rgb *= 1.0 - 0.2 * smoothstep(0.3, 0.8, st) - 0.3 * smoothstep(0.1, -0.85, vON.y) * (0.6 + 0.6 * dkN(q * 1.3)); diffuseColor.rgb *= 0.93 + 0.14 * dkN(q * 0.45 + 2.0); }   // oil and grime drawn back by the air, a dirty belly, paint faded in patches
           float dirt = dkN(q * vec2(5.0, 1.1)) * 0.6 + dkN(q * 0.9) * 0.4;
           diffuseColor.rgb *= 1.0 + dkK * (-0.5 * ln - 0.28 * rt + (dkH(id) - 0.5) * 0.12 - 0.22 * smoothstep(0.45, 0.85, dirt));
           { float dn = dkN(q * 1.7 + 3.0) * 0.5 + dkN(q * 7.0) * 0.3 + dkN(q * 31.0) * 0.2; dkDu = dkD * clamp(smoothstep(0.5, 0.95, vON.y) * smoothstep(0.25, 0.85, dn) * 0.5 + smoothstep(1.15, 0.2, vOP.y) * (0.08 + 0.6 * smoothstep(0.2, 0.8, dn)) + 0.18 * smoothstep(0.5, 0.8, dn) + 0.12 * ln, 0.0, 0.62); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.27, 0.165) * (0.8 + 0.4 * dn), dkDu); }   // dust on top, below and in the joints

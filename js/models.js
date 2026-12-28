@@ -229,7 +229,7 @@ function buildMi24() {
   }), M.camo));
   // stepped tandem cockpits: the gunner in front and low, the pilot behind and higher
   const can = (z, y, sx, sy, sz) => { const g = new THREE.SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(sx, sy, sz); part(b, g, M.glass, 0, y, z); };
-  can(-7.1, 1.45, 0.55, 0.7, 1.0); can(-5.5, 2.05, 0.62, 0.75, 1.05);
+  can(-7.1, 1.45, 0.56, 1.1, 1.05); can(-5.5, 2.05, 0.64, 0.98, 1.1);
   b.add(new THREE.Mesh(loftGeo(-4.2, 5.6, t => [lerp(0.55, 0.8, Math.min(1, t * 4)) * (t > 0.85 ? lerp(1, 0.6, (t - 0.85) / 0.15) : 1), lerp(0.25, 0.42, Math.min(1, t * 3)), 2.95]), M.camo));   // engine hump
   for (const s of [-1, 1]) { tubeZ(b, 0.36, 0.9, M.greenD, s * 0.62, 2.95, -4.3, 14); tubeZ(b, 0.25, 0.7, M.black, s * 1.2, 2.7, 1.2, 10); }   // intakes, exhausts
   part(b, new THREE.SphereGeometry(0.3, 12, 8), M.steel, 0, 0.85, -8.4);   // chin gun turret
@@ -763,7 +763,7 @@ function buildAn12(west = false) {
     const h = t < 0.12 ? lerp(0.6, 1.9, Math.sqrt(t / 0.12)) : t < 0.66 ? 1.95 : lerp(1.95, 0.55, (t - 0.66) / 0.34);
     return [w, h, t < 0.66 ? 0 : lerp(0, 1.4, (t - 0.66) / 0.34)];
   }, 26, 24), west ? M.wtan : M.grey));
-  const n = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); n.scale(1.1, 0.9, 1.6); part(b, n, west ? M.black : M.glass, 0, -0.5, -15.2);   // the navigator's glazed nose
+  if (west) { const n = new THREE.SphereGeometry(1, 18, 12); n.scale(0.52, 0.62, 0.8); part(b, n, M.black, 0, 0, -15.95); } else { const n = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); n.scale(1.1, 0.95, 1.65); part(b, n, M.glass, 0, -0.5, -14.3); }   // the navigator's glazed nose
   const c = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(1.2, 0.6, 1.8); part(b, c, M.glass, 0, 1.4, -13);   // the cockpit
   const sk = west ? M.wtan : M.grey;
   part(b, wingGeo([[-19, -1.6], [19, -0.6], [19, 1.6], [-19, 1.6]].map(([x, z]) => [x, Math.abs(x) > 2 ? z + Math.abs(x) * 0.04 : z]), 0.45), sk, 0, 1.9, -2);
@@ -797,9 +797,9 @@ const marks = (b, x, y, z, s = 1.2) => { part(b, BOX(0.04, s, s), M.mark, x, y, 
 function buildF4() {
   const root = new THREE.Group(), b = grp(root);
   b.add(new THREE.Mesh(loftGeo(-9.5, 19, t => {
-    const w = t < 0.25 ? lerp(0.1, 0.75, Math.sqrt(t / 0.25)) : t < 0.75 ? lerp(0.75, 1.25, Math.min(1, (t - 0.25) * 6)) : lerp(1.25, 0.8, (t - 0.75) / 0.25);
-    const h = t < 0.25 ? lerp(0.1, 0.75, Math.sqrt(t / 0.25)) : t < 0.75 ? 0.85 : lerp(0.85, 0.6, (t - 0.75) / 0.25);
-    return [w, h, t < 0.25 ? lerp(-0.2, 0.1, t / 0.25) : 0.1];
+    const w = t < 0.25 ? lerp(0.41, 0.75, Math.sin(t / 0.25 * 1.5708)) : t < 0.75 ? lerp(0.75, 1.25, Math.min(1, (t - 0.25) * 6)) : lerp(1.25, 0.8, (t - 0.75) / 0.25);
+    const h = t < 0.25 ? lerp(0.41, 0.75, Math.sin(t / 0.25 * 1.5708)) : t < 0.75 ? 0.85 : lerp(0.85, 0.6, (t - 0.75) / 0.25);
+    return [w, h, t < 0.25 ? lerp(-0.1, 0.1, t / 0.25) : 0.1];
   }, 20, 24), M.wtan));
   const c = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(0.5, 0.55, 2.4); part(b, c, M.glass, 0, 0.75, -4.6);
   part(b, new THREE.ConeGeometry(0.42, 1.6, 14), M.wgrey, 0, -0.1, -10.2, -Math.PI / 2);   // radome
@@ -849,7 +849,7 @@ function swingWings(root, px, py, pz, pts, mat) {
 // MiG-23: the Soviet swing-wing fighter, side intakes, one tall fin
 function buildMiG23() {
   const root = new THREE.Group(), b = grp(root);
-  b.add(new THREE.Mesh(loftGeo(-8.5, 17, t => { const w = t < 0.25 ? lerp(0.1, 0.62, Math.sqrt(t / 0.25)) : t < 0.85 ? 0.75 : lerp(0.75, 0.55, (t - 0.85) / 0.15); const h = t < 0.25 ? lerp(0.1, 0.68, Math.sqrt(t / 0.25)) : 0.8; return [w, h, t < 0.25 ? lerp(-0.1, 0.1, t / 0.25) : 0.1]; }, 18, 22), M.wtan));
+  b.add(new THREE.Mesh(loftGeo(-8.5, 17, t => { const w = t < 0.25 ? lerp(0.35, 0.62, Math.sin(t / 0.25 * 1.5708)) : t < 0.85 ? 0.75 : lerp(0.75, 0.55, (t - 0.85) / 0.15); const h = t < 0.25 ? lerp(0.35, 0.68, Math.sin(t / 0.25 * 1.5708)) : 0.8; return [w, h, t < 0.25 ? lerp(-0.1, 0.1, t / 0.25) : 0.1]; }, 18, 22), M.wtan));
   const c = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(0.44, 0.5, 1.5); part(b, c, M.glass, 0, 0.68, -4.3);
   part(b, new THREE.ConeGeometry(0.36, 1.3, 14), M.wgrey, 0, 0, -9.1, -Math.PI / 2);
   for (const s of [-1, 1]) {
@@ -893,7 +893,7 @@ function buildB52() {
     const h = t < 0.1 ? lerp(0.7, 1.9, Math.sqrt(t / 0.1)) : t < 0.85 ? 1.9 : lerp(1.9, 0.9, (t - 0.85) / 0.15);
     return [w, h, t < 0.1 ? lerp(-0.4, 0, t / 0.1) : t > 0.85 ? lerp(0, 0.7, (t - 0.85) / 0.15) : 0];
   }, 22, 30), M.wolive));
-  part(b, BOX(2.2, 0.5, 3), M.glass, 0, 1.6, -20.5);
+  { const g = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2); g.scale(1.2, 0.95, 1.9); part(b, g, M.glass, 0, 1.3, -20.5); }
   for (const s of [-1, 1]) part(b, wingGeo([[0, -6], [s * 27, 8], [s * 27, 10.2], [0, 4]].map(([x, z]) => [x + s * 1.5, z]), 0.5), M.wolive, 0, 1.6, 0);
   for (const x of [-15.5, -8.5, 8.5, 15.5]) for (const d of [-0.55, 0.55]) tubeZ(b, 0.55, 4.2, M.wgrey, x + d, 0.4, x === -15.5 || x === 15.5 ? 4.6 : 0.8, 12);   // four pods of two engines
   part(b, wingGeo([[0, 18], [9, 23.5], [9, 25], [0, 24.5], [-9, 25], [-9, 23.5]], 0.3), M.wolive, 0, 2.4, 0);
@@ -948,7 +948,7 @@ function buildJetLifter(west = false) {
     const h = t < 0.1 ? lerp(0.7, 2.4, Math.sqrt(t / 0.1)) : t < 0.7 ? 2.45 : lerp(2.45, 0.7, (t - 0.7) / 0.3);
     return [w, h, t < 0.7 ? 0 : lerp(0, 1.9, (t - 0.7) / 0.3)];
   }, 26, 28), sk));
-  if (!west) { const n = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); n.scale(1.3, 1.0, 1.8); part(b, n, M.glass, 0, -0.8, -22); }   // the glazed navigator's nose of the Il-76
+  if (!west) { const n = new THREE.SphereGeometry(1, 14, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2); n.scale(1.35, 1.15, 1.75); part(b, n, M.glass, 0, -0.8, -21.2); }   // the glazed navigator's nose of the Il-76
   else part(b, new THREE.ConeGeometry(1.2, 2.4, 14), M.black, 0, -0.2, -23.6, -Math.PI / 2);
   const c = new THREE.SphereGeometry(1, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2); c.scale(1.5, 0.6, 2); part(b, c, M.glass, 0, 1.9, -19.5);
   for (const s of [-1, 1]) part(b, wingGeo([[0, -6], [s * 24, 4], [s * 24, 6.4], [0, 2.4]].map(([x, z]) => [x + s * 1.5, z]), 0.5), sk, 0, 2.4, 0);

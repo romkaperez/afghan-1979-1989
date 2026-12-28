@@ -27,7 +27,7 @@ function cwMan(g, x, y, z, o) {
   const h = grp(m, 0, 0, 0.03); { const q = CYL(0.052, 0.06, 0.12, 10); part(h, q, skin, 0, -0.12, 0.015); }
   ball(h, 0.112, skin, 0, 0, 0, 0.88, 1.08, 0.98); ball(h, 0.07, skin, 0, -0.055, -0.03, 0.95, 0.8, 0.95);
   if (o.hat === 'helmet') {
-    const c = smat(west ? (o.n % 2 ? 0x5a6244 : 0xd4d4cc) : 0xd8d8d0, 0.4); { const q = new THREE.SphereGeometry(0.142, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62); q.scale(0.96, 1.05, 1.06); part(h, q, c, 0, 0.022, 0.014, 0.22); }
+    const c = smat(west ? (o.n % 2 ? 0x5a6244 : 0x9c9d94) : 0x9ea096, 0.75); { const q = new THREE.SphereGeometry(0.142, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62); q.scale(0.96, 1.05, 1.06); part(h, q, c, 0, 0.022, 0.014, 0.22); }
     { const q = new THREE.SphereGeometry(0.146, 16, 8, Math.PI + 0.35, Math.PI - 0.7, Math.PI * 0.32, Math.PI * 0.24); part(h, q, smat(0x15191c, 0.12), 0, 0.022, 0.002); }   // the dark visor
     part(h, BOX(0.09, 0.085, 0.07), dark, 0, -0.07, -0.105); part(h, CYL(0.022, 0.022, 0.05, 8), dark, 0, -0.115, -0.115, 0.4);   // the oxygen mask
     for (const s of [-1, 1]) part(h, CYL(0.045, 0.045, 0.03, 12), c, s * 0.13, -0.02, 0.015, 0, 0, Math.PI / 2);
