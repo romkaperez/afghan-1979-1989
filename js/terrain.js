@@ -565,25 +565,47 @@ const inWorld = p => { p.x = clamp(p.x, -WORLD.play, WORLD.play); p.z = clamp(p.
 
 // ======================= BUILDING A MAP =======================
 const ROAD = [];
-const GROUND_U = { tRock: { value: tex('rock_face_03') }, tGrav: { value: tex('gravel_road') }, nRock: { value: tex('rock_face_03_n', 1, false) }, nGrav: { value: tex('gravel_road_n', 1, false) } };
+const GROUND_U = { tRock: { value: tex('rock_face_03') }, tGrav: { value: tex('gravel_road') }, nRock: { value: tex('rock_face_03_n', 1, false) }, nGrav: { value: tex('gravel_road_n', 1, false) }, tMead: { value: tex('meadow') }, nMead: { value: tex('meadow_n', 1, false) }, nSnow: { value: tex('snow_n', 1, false) } };
 const groundMat = new THREE.MeshStandardMaterial({ map: tex('dry_ground_rocks'), normalMap: tex('dry_ground_rocks_n', 1, false), roughness: 0.97, metalness: 0, normalScale: new THREE.Vector2(1.2, 1.2) });
 groundMat.onBeforeCompile = sh => {
   Object.assign(sh.uniforms, GROUND_U);
-  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat; attribute vec4 tint; varying vec3 vSplat; varying vec4 vTint;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat; vTint = tint;');
-  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRock, tGrav, nRock, nGrav; varying vec3 vSplat; varying vec4 vTint;')
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 splat; attribute vec4 tint; varying vec3 vSplat; varying vec4 vTint; varying vec3 vGW; varying vec3 vGN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSplat = splat; vTint = tint; vGW = position; vGN = normal;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tRock, tGrav, nRock, nGrav, tMead, nMead, nSnow; varying vec3 vSplat; varying vec4 vTint; varying vec3 vGW; varying vec3 vGN;')
     .replace('#include <map_fragment>', `
       vec3 sw = vSplat / max(vSplat.x + vSplat.y + vSplat.z, 1e-3);
-      vec2 uB = vUv * 0.23 + 0.31;
+      vec2 uB = vUv * 0.23 + 0.31; vec3 gX = dFdx(vGW), gY = dFdy(vGW);
       vec4 cG = mix(texture2D(map, vUv), texture2D(map, uB), 0.5);
-      vec4 cR = mix(texture2D(tRock, vUv * 0.6), texture2D(tRock, uB * 0.7), 0.5);
-      vec4 cV = texture2D(tGrav, vUv * 1.4);
+      // only the kinds of ground that lie here are read; the steps between pixels are taken before the branches
+      vec2 uX = dFdx(vUv), uY = dFdy(vUv); vec4 cR = vec4(0.0), cV = vec4(0.0); vec3 nR = vec3(0.5, 0.5, 1.0), nV = nR, nM = nR, nS = nR;
+      if (sw.y > 0.01) {   // rock from three sides, so that a cliff is not a smear
+        vec3 gn = abs(normalize(vGN)); gn = pow(gn, vec3(4.0)); gn /= gn.x + gn.y + gn.z; vec2 rX = vGW.zy * 0.0667, rZ = vGW.xy * 0.0667, rY = vUv * 0.6, dX = gX.zy * 0.0667, eX = gY.zy * 0.0667, dZ = gX.xy * 0.0667, eZ = gY.xy * 0.0667;
+        cR = texture2DGradEXT(tRock, rY, uX * 0.6, uY * 0.6) * gn.y; nR = texture2DGradEXT(nRock, rY, uX * 0.6, uY * 0.6).xyz * gn.y; float gs = gn.y;
+        if (gn.x > 0.02) { cR += texture2DGradEXT(tRock, rX, dX, eX) * gn.x; nR += texture2DGradEXT(nRock, rX, dX, eX).xyz * gn.x; gs += gn.x; }
+        if (gn.z > 0.02) { cR += texture2DGradEXT(tRock, rZ, dZ, eZ) * gn.z; nR += texture2DGradEXT(nRock, rZ, dZ, eZ).xyz * gn.z; gs += gn.z; }
+        cR = mix(cR / gs, texture2DGradEXT(tRock, (rX * gn.x + rZ * gn.z + rY * gn.y) * 0.19, uX * 0.114, uY * 0.114), 0.35); nR /= gs;
+      }
+      if (sw.z > 0.01) { cV = texture2DGradEXT(tGrav, vUv * 1.4, uX * 1.4, uY * 1.4); nV = texture2DGradEXT(nGrav, vUv * 1.4, uX * 1.4, uY * 1.4).xyz; }
+      // stones and tufts stand out of the finer stuff where two kinds of ground meet
+      vec3 hh = vec3(cG.g, cR.g * 1.1, cV.g) + sw * 1.6; float ht = max(hh.x, max(hh.y, hh.z)) - 0.35; hh = max(hh - ht, 0.0) * step(0.004, sw); sw = hh / (hh.x + hh.y + hh.z);
       vec4 texelColor = cG * sw.x + cR * sw.y + cV * sw.z;
       texelColor = mapTexelToLinear(texelColor);
-      float macro = texture2D(map, vUv * 0.012).r;
+      float macro = texture2D(map, vUv * 0.012).r, mid = texture2D(map, vUv * 0.045 + 0.4).g;
       texelColor.rgb *= 0.72 + 0.55 * macro;
-      texelColor.rgb = mix(texelColor.rgb * vTint.rgb, vec3(0.78, 0.8, 0.84) * (0.85 + 0.3 * macro), vTint.a);
+      // the meadow: living grass where the tint is green, yellower on dry patches, worn through to the earth here and there
+      float mead = clamp((vTint.g - max(vTint.r, vTint.b)) * 3.3, 0.0, 1.0) * clamp(vSplat.x + 0.25 - vSplat.y, 0.0, 1.0), lush = vTint.a; texelColor.rgb *= vTint.rgb;
+      if (mead > 0.02 && lush < 0.97) {
+        vec3 mT = mapTexelToLinear(mix(texture2DGradEXT(tMead, vUv * 2.3, uX * 2.3, uY * 2.3), texture2DGradEXT(tMead, uB * 3.1, uX * 0.713, uY * 0.713), 0.45)).rgb; float mL = dot(mT, vec3(0.3, 0.6, 0.1));
+        mead = smoothstep(0.25, 0.6, mead + (mL - 0.22) * 0.9 + (mid - 0.45) * 0.5);
+        vec3 mC = mix(vec3(0.62, 0.86, 0.2), vec3(1.12, 1.02, 0.34), smoothstep(0.3, 0.62, mid * 0.6 + macro * 0.4)) * mL * 0.86;
+        texelColor.rgb = mix(texelColor.rgb, mC * (0.75 + 0.5 * macro), mead); nM = texture2DGradEXT(nMead, vUv * 2.3, uX * 2.3, uY * 2.3).xyz;
+      } else mead = 0.0;
+      // snow fills the hollows first and lets the tops of the stones through at its edge
+      float snw = smoothstep(0.3, 0.55, lush + (0.42 - cG.g * sw.x - cR.g * sw.y - cV.g * sw.z) * 0.55 * (1.0 - lush * 0.6)) * step(0.02, lush);
+      if (snw > 0.01) nS = texture2DGradEXT(nSnow, vUv * 4.05, uX * 4.05, uY * 4.05).xyz;
+      texelColor.rgb = mix(texelColor.rgb, vec3(0.40, 0.445, 0.52) * (0.86 + 0.24 * macro), snw);
       diffuseColor *= texelColor;`)
-    .replace('texture2D( normalMap, vUv ).xyz', '(texture2D(normalMap, vUv).xyz * sw.x + texture2D(nRock, vUv * 0.6).xyz * sw.y + texture2D(nGrav, vUv * 1.4).xyz * sw.z)');
+    .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(mix(roughness, 0.84, sw.y), 0.72, snw);')
+    .replace('texture2D( normalMap, vUv ).xyz', 'mix(mix(texture2D(normalMap, vUv).xyz * sw.x + nR * sw.y + nV * sw.z, nM, mead * 0.85), mix(vec3(0.5, 0.5, 1.0), nS, 0.7), snw)');
 };
 const roadMat = new THREE.MeshStandardMaterial({ map: tex('gravel_road', 1), normalMap: tex('gravel_road_n', 1, false), roughness: 1, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, color: 0xd8c8b0 });
 const FOG = { mountain: [0xc9c0ae, 0.00045], green: [0xc4c6b4, 0.0005], desert: [0xd8c8a8, 0.0004], snow: [0xc6ccd4, 0.0005], valley: [0xb9c6c4, 0.00055], forest: [0xb4c2bc, 0.0008], trench: [0xbdb6aa, 0.0008], winter: [0xc9ced6, 0.0011], oasis: [0xd6ab7e, 0.00048], coast: [0xbccdd6, 0.00036] };
@@ -602,6 +624,7 @@ function groundAttr(x, z, h, def, sp, ti, k) {
   sp[k * 3] = Math.max(0, 1 - rock - gr); sp[k * 3 + 1] = rock; sp[k * 3 + 2] = gr;
   let r = 1, gg = 1, b = 1, snow = 0;
   if (B === 'green') { const f = (1 - rock) * smooth(0.55, 0.15, Math.abs(x - riverX(z)) / MAP.width(z)) * (0.7 + 0.3 * fbm(x / 50, z / 50, 2)); r = lerp(1, 0.62, f); gg = lerp(1, 0.86, f); b = lerp(1, 0.45, f); }
+  if (B === 'mountain' && !def.look) { const f = (1 - rock) * (1 - smooth(120, 260, h)) * smooth(-0.15, 0.35, fbm(x / 90, z / 90, 3)) * 0.62; r = lerp(1, 0.72, f); gg = lerp(1, 0.94, f); b = lerp(1, 0.5, f); }
   if (B === 'desert') { const f = 1 - rock * 0.7; r = lerp(1, 1.18, f); gg = lerp(1, 1.02, f); b = lerp(1, 0.78, f); }
   if (B === 'snow' && def.look !== 'winter') snow = smooth(150, 230, h + fbm(x / 80, z / 80, 3) * 40) * (1 - smooth(0.5, 0.75, sl));
   if (def.look === 'valley') { const f = Math.max((1 - rock * 0.85) * smooth(1.6, 0.2, Math.abs(x - riverX(z)) / MAP.width(z)), 0.55 * (1 - rock * 0.5) * (1 - smooth(300, 420, h))) * (0.75 + 0.25 * fbm(x / 60, z / 60, 2)); r = lerp(1, 0.5, f); gg = lerp(1, 0.86, f); b = lerp(1, 0.36, f); snow = smooth(260, 340, h + fbm(x / 80, z / 80, 3) * 50) * (1 - smooth(0.5, 0.75, sl)); }
@@ -772,11 +795,6 @@ function buildMap(id) {
   hashBuildings();
   // ---- vegetation and rocks ----
   {
-    const trunkM = MAT.trunk || (MAT.trunk = new THREE.MeshStandardMaterial({ color: 0x6b5a48, roughness: 1 }));
-    const leafM = MAT.leaf || (MAT.leaf = new THREE.MeshStandardMaterial({ color: 0x3b4720, roughness: 1, flatShading: true }));
-    const poplar = MAT.poplar || (MAT.poplar = new THREE.MeshStandardMaterial({ color: 0x34431b, roughness: 1, flatShading: true }));
-    const win = def.look === 'winter';   // frost on the leaves in winter
-    leafM.color.setHex(win ? 0x9aa3a6 : 0x3b4720).convertSRGBToLinear(); poplar.color.setHex(win ? 0x8e9894 : 0x34431b).convertSRGBToLinear();
     const make = (geo, mat, list, sc, shadow = true, lo) => {   // lo: a cheap shape for far tiles, null to drop them far away
       if (MAP.sea) list = list.filter(t => heightAt(t[0], t[1]) > MAP.sea.y + 1.2);   // nothing grows in the sea
       if (!list.length) return;
@@ -801,13 +819,9 @@ function buildMap(id) {
     const ok = t => !inField(t[0], t[1]) && !bldNear(t[0], t[1]).some(b => t[0] > b.x0 - 1 && t[0] < b.x1 + 1 && t[1] > b.z0 - 1 && t[1] < b.z1 + 1 && b.kind !== 'wall') && Math.abs(t[0] - roadX(t[1])) > 6;
     const trees = TREES.filter(ok), pops = trees.filter(t => t[2] === 0), fruit = trees.filter(t => t[2] === 1);
     const blob = (r, det) => { const g = new THREE.IcosahedronGeometry(r, det), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 1 + (Math.sin(p.getX(i) * 3.1 + p.getY(i) * 2.3) * 0.5 + Math.random() * 0.5) * 0.25; p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; };
-    const tg = new THREE.CylinderGeometry(0.12, 0.22, 1, 6); tg.translate(0, 0.5, 0);
-    make(tg, trunkM, pops, (t, d) => { d.scale.set(1, 3, 1); return 0; }, true, null);
-    const pc = blob(1, 1); pc.scale(1, 4.2, 1);
-    make(pc, poplar, pops, (t, d) => { const s = 0.9 + ((t[0] * 13.7) % 1 + 1) % 1 * 0.6; d.scale.set(s, s, s); return 6 * s; }, true, (() => { const g = blob(1, 0); g.scale(1, 4.2, 1); return g; })());
-    make(tg.clone(), trunkM, fruit, (t, d) => { d.scale.set(1.3, 2, 1.3); return 0; }, true, null);
     fruit.forEach(t => vegAdd(t[0], t[1], 1.4, 0.45)); pops.forEach(t => vegAdd(t[0], t[1], 0.9, 0.3));
-    make(blob(2.2, 1), leafM, fruit, (t, d) => { const s = 0.8 + ((t[1] * 7.3) % 1 + 1) % 1 * 0.5; d.scale.set(s, s * 0.8, s); return 2.6 * s; }, true, blob(2.2, 0));
+    _seed = def.seed * 17 + 9; const oaks = natOaks(def, ZS, LEN, ok); oaks.forEach(t => vegAdd(t[0], t[1], 1.6, 0.45));   // js/nature.js
+    natTrees(def, pops, fruit, oaks);
     _seed = def.seed * 13 + 5; const bushes = [], rocks = [], big = [], pines = [], lushB = def.biome === 'green' || def.look === 'trench';
     // a random spot: anywhere on a small map; on the big one in the valley and up its sides, where the fighting is
     // (on the big map: half in the valley, half anywhere in the open country)
@@ -825,16 +839,7 @@ function buildMap(id) {
       else if (h < lowH && sl < 0.2 && srand() < (def.biome === 'green' ? 0.75 : 0.5)) bushes.push([x, z]);
       else if (srand() < 0.5) (srand() < 0.07 ? big : rocks).push([x, z]);
     }
-    if (pines.length) {   // conifers on the slopes, snowy in winter
-      const win = def.look === 'winter', pm = new THREE.MeshStandardMaterial({ color: win ? 0x40503e : 0x2e4226, roughness: 1, flatShading: true }), parts = [];
-      for (let i = 0; i < 4; i++) { const c = new THREE.ConeGeometry(2.6 - i * 0.55, 3.2, 7); c.translate(0, 2.4 + i * 1.9, 0); parts.push(c); }
-      const pg = THREE.BufferGeometryUtils.mergeBufferGeometries(parts.map(g => g.toNonIndexed()));
-      const tr = new THREE.CylinderGeometry(0.18, 0.3, 2.6, 6); tr.translate(0, 1.3, 0);
-      pines.forEach(t => vegAdd(t[0], t[1], 1.6, 0.6));
-      make(tr, trunkM, pines, (t, d) => { const s = 0.7 + ((t[0] * 3.1) % 1 + 1) % 1 * 0.8; d.scale.set(s, s, s); return -0.2; }, true, null);
-      make(pg, pm, pines, (t, d) => { const s = 0.7 + ((t[0] * 3.1) % 1 + 1) % 1 * 0.8; d.scale.set(s, s, s); return -0.2; }, true, (() => { const c = new THREE.ConeGeometry(2.4, 8.5, 5); c.translate(0, 5.3, 0); return c; })());
-      if (win) { const sg = pg.clone(); sg.scale(1.02, 1, 1.02); sg.translate(0, 0.12, 0); const sm = new THREE.MeshStandardMaterial({ color: 0xeef2f6, roughness: 0.9, flatShading: true, transparent: true, opacity: 0.85 }); make(sg, sm, pines, (t, d) => { const s = 0.7 + ((t[0] * 3.1) % 1 + 1) % 1 * 0.8; d.scale.set(s, s * 0.98, s); return -0.08; }, false, null); }
-    }
+    if (pines.length) { pines.forEach(t => vegAdd(t[0], t[1], 1.6, 0.6)); natPines(def, pines); }   // conifers on the slopes
     if (def.palms) {   // date palms in the oasis
       const pl = []; _seed = def.seed * 5 + 3;
       for (let i = 0; i < 2600 * LEN; i++) { const z = (srand() - 0.5) * (def.big ? ZS : 3400), x = riverX(z) + (srand() - 0.5) * 220; if (Math.abs(x - riverX(z)) < (AT.wl ? 25 : 14) || Math.abs(x - roadX(z)) < 8 || inField(x, z) || Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r * 0.7)) continue; pl.push([x, z]); }
@@ -845,9 +850,9 @@ function buildMap(id) {
       const fg = THREE.BufferGeometryUtils.mergeBufferGeometries(fr);
       make(fg, MAT.palmL || (MAT.palmL = new THREE.MeshStandardMaterial({ color: 0x4f6a2a, roughness: 1, flatShading: true, side: THREE.DoubleSide })), pl, (t, d) => { const hh = 7 + ((t[1] * 5.3) % 1 + 1) % 1 * 4; d.rotation.set(0, t[0], 0); d.scale.set(1, 1, 1); return hh; });
     }
-    const bushM = MAT.bush || (MAT.bush = new THREE.MeshStandardMaterial({ color: 0x5d5a38, roughness: 1, flatShading: true }));
     const lush = def.biome === 'green' || def.look === 'oasis' || def.look === 'trench';
-    make(blob(0.6, 0), bushM, bushes, (t, d) => { const s = (0.6 + srand() * 0.8) * (lush && srand() < 0.6 ? 2.1 : 1); d.scale.set(s, s * 0.62, s); vegAdd(t[0], t[1], 0.62 * s, s > 1.2 ? 1 : 0.55); return 0.15; }, false, null);
+    const bushM = natFol(def.look === 'winter' ? 'bare' : lush || def.look === 'valley' || def.look === 'forest' ? 'leaf' : 'leaf2');
+    make(natGeo('u', () => ({ g: natBush(4) })).g, bushM, bushes, (t, d) => { const s = (0.6 + srand() * 0.8) * (lush && srand() < 0.6 ? 2.1 : 1); d.scale.set(s, s * 0.62, s); vegAdd(t[0], t[1], 0.62 * s, s > 1.2 ? 1 : 0.55); return 0.15; }, false, null);
     const rockM = MAT.rock || (MAT.rock = new THREE.MeshStandardMaterial({ map: tex('rock_face_03', 0.4), normalMap: tex('rock_face_03_n', 0.4, false), roughness: 0.95, color: 0xd9c4a6 }));
     make(blob(1, 1), rockM, rocks, (t, d) => { const s = 0.3 + srand() * 1.1; d.scale.set(s, s * 0.7, s * (0.7 + srand() * 0.5)); d.rotation.set(srand(), srand() * 6, srand()); return s * 0.2; }, true, null);
     make(blob(1, 2), rockM, big, (t, d) => { const s = 2.5 + srand() * 3; d.scale.set(s, s * 0.75, s); d.rotation.set(0, srand() * 6, 0); solid(t[0] - s * 0.8, t[0] + s * 0.8, t[1] - s * 0.8, t[1] + s * 0.8, heightAt(t[0], t[1]) - 2, heightAt(t[0], t[1]) + s * 1.2, 'rock'); return s * 0.25; }, true, blob(1, 0));

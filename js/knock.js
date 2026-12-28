@@ -32,7 +32,7 @@ function knHook(mat, f, key) {
     if (old) old.call(mat, sh, r); sh.uniforms.knW = KN.U; sh.uniforms.knOn = KN.on; sh.uniforms.knF = { value: new THREE.Vector2(f[0], f[1]) };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + KN_GLSL).replace('#include <project_vertex>', '#ifdef USE_INSTANCING\n transformed = knBend(transformed, instanceMatrix);\n#endif\n#include <project_vertex>');
   };
-  mat.customProgramCacheKey = () => 'kn' + key; mat.needsUpdate = true; return mat;
+  const pk = mat.userData.tree ? mat.customProgramCacheKey.call(mat) : ''; mat.customProgramCacheKey = () => 'kn' + key + pk; mat.needsUpdate = true; return mat;
 }
 const knFoot = m => m === MAT.poplar ? [6, 0] : m === MAT.leaf ? [2.6, 0] : m === MAT.palmL ? [0, 9] : [0, 0];   // the crown hangs above its foot
 const _knMap = buildMap;

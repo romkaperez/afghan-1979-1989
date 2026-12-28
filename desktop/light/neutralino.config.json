@@ -1,11 +1,11 @@
 {
   "$schema": "https://raw.githubusercontent.com/neutralinojs/neutralinojs/main/schemas/neutralino.config.schema.json",
   "applicationId": "com.romkaperez.afghan",
-  "version": "1.37.2",
+  "version": "1.38.0",
   "defaultMode": "window",
   "port": 51979,
   "documentRoot": "/resources/",
-  "url": "/index.html?v=1.37.2",
+  "url": "/index.html?v=1.38.0",
   "enableServer": true,
   "enableNativeAPI": true,
   "tokenSecurity": "none",
@@ -27,6 +27,7 @@
       "fullScreen": true,
       "resizable": true,
       "exitProcessOnClose": true,
+      "webviewArgs": "--force_high_performance_gpu",
       "enableInspector": false,
       "icon": "/resources/icon.png"
     }

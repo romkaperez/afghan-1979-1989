@@ -31,7 +31,7 @@ function grMat() {
         vec2 ln = wn * gy * gy + (tr.rg * 2.0 - 1.0) * pr * gy * 0.95;
         transformed.y *= 1.0 - 0.86 * pr; transformed.x += dot(g0.xz, ln) / dot(g0, g0) * length(g0); transformed.z += dot(g2.xz, ln) / dot(g2, g2) * length(g2);
       #endif`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;');   // lit alike from both sides
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * pow(clamp(dot(-geometry.viewDir, directionalLights[0].direction), 0.0, 1.0), 4.0) * 0.45;\n#endif\nreflectedLight.directSpecular *= 0.12; reflectedLight.indirectSpecular *= 0.0;');   // lit alike from both sides
   };
   return knHook(m, [0, 0], 'grass');
 }
@@ -43,13 +43,13 @@ $('sGrD').oninput = e => { CFG.grassD = +e.target.value; grUI(); }; $('sGrR').on
 initGrass = function () {
   for (const k of ['near', 'far']) if (GR[k]) { if (GR[k].m.parent) GR[k].m.parent.remove(GR[k].m); GR[k].m.geometry.dispose(); GR[k].m.material.dispose(); GR[k] = null; }
   GRASS.mesh = null; GR.cells.clear(); grClear();
-  const T = { green: [0x7d9a45, 0.6], desert: [0xb09b62, 0.18], snow: [0x9c9a70, 0.08], mountain: [0x97944f, 0.45], valley: [0x7d9444, 0.8], winter: [0xa8a890, 0.015], oasis: [0x8d9c48, 0.32], forest: [0x668f3a, 0.95], trench: [0x958c4e, 0.75] }, tint = (T[MAP.look] || T[MAP.biome] || [0x8a854a, 0.4]).slice();
+  const T = { green: [0x7d9a45, 0.6], desert: [0xb09b62, 0.18], snow: [0x9c9a70, 0.08], mountain: [0x97944f, 0.45], valley: [0x74903c, 0.8], winter: [0xa8a890, 0.015], oasis: [0x8d9c48, 0.32], forest: [0x668f3a, 0.95], trench: [0x958c4e, 0.75] }, tint = (T[MAP.look] || T[MAP.biome] || [0x8a854a, 0.4]).slice();
   if ((MAP.base || MAP.id) === 'town') tint[1] = 0.55;
   GRASS.base = tint[1]; const gd = grDens(), gr = grDist(); if (gd <= 0) return;
   const hi = CFG.gfx === 'high', q = Math.sqrt(Math.max(1, gd)), qf = q / Math.sqrt(Math.max(1, gr / 80)); GRASS.dens = Math.min(1, tint[1] * 1.7) * Math.min(1, gd);
-  GR.cA = new THREE.Color(tint[0]).convertSRGBToLinear(); GR.cB = new THREE.Color(0xb8a566).convertSRGBToLinear();
+  GR.cA = new THREE.Color(tint[0]).convertSRGBToLinear(); GR.cB = new THREE.Color(0xa89a50).convertSRGBToLinear();
   const layer = (geo, R, cell, step, big) => { const n = Math.ceil((R * 2 / cell + 2) ** 2 * 0.82), m = new THREE.InstancedMesh(geo, grMat(), n); m.setColorAt(0, GR.cA); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = false; WORLD.group.add(m); return { m, R, cell, step, big, n, cx: 1e9, cz: 1e9 }; };
-  GR.near = layer(grTuft(hi ? 13 : 9, 3, 0.3, 0.017, 1), Math.min(hi ? 27 : 20, gr * 0.5), (hi ? 0.56 : 0.72) / q, 2.5, 1); GR.far = layer(grTuft(hi ? 9 : 7, 1, 0.55, 0.04, 2), gr, (hi ? 1.15 : 1.45) / qf, Math.max(4, gr * 0.08), 1.25);
+  GR.near = layer(grTuft(hi ? 15 : 9, 3, 0.32, hi ? 0.011 : 0.013, 1), Math.min(hi ? 27 : 20, gr * 0.5), (hi ? 0.56 : 0.72) / q, 2.5, 1); GR.far = layer(grTuft(hi ? 10 : 7, 1, 0.55, hi ? 0.027 : 0.034, 2), gr, (hi ? 1.15 : 1.45) / qf, Math.max(4, gr * 0.08), 1.25);
   GRASS.mesh = GR.near.m;
 };
 // what grows in a cell: worked out once, then remembered
@@ -60,7 +60,7 @@ function grCell(L, ix, iz) {
   if (r3 < GRASS.dens * (0.45 + 0.55 * smooth(0.1, 0.45, patch)) && Math.abs(x - roadX(z)) > 4.5 && !(A && Math.abs(x - A.x - 50) < 30 && Math.abs(z - A.z) < A.len / 2) && !aeroAt(x, z, 1) && !bldNear(x, z).some(b => x > b.x0 - 0.3 && x < b.x1 + 0.3 && z > b.z0 - 0.3 && z < b.z1 + 0.3)) {
     const h = heightAt(x, z);
     if (h > groundH(x, z) - 0.15 && normalAt(x, z, _gn).y > 0.8 && waterAt(x, z) < h - 0.15) {
-      const s = (0.48 + r1 * 0.38 + 0.22 * smooth(0.3, 0.8, patch)) * L.big, g = clamp(0.62 - patch * 0.55 + (r2 - 0.5) * 0.7, 0, 1), v = 0.82 + r1 * 0.36;
+      const s = (0.4 + r1 * 0.34 + 0.22 * smooth(0.3, 0.8, patch)) * L.big, g = clamp(0.62 - patch * 0.55 + (r2 - 0.5) * 0.7, 0, 1), v = 0.82 + r1 * 0.36;
       c = { x, y: h - 0.03, z, a: r3 * 40, s, w: s * (0.85 + r2 * 0.5), r: lerp(GR.cA.r, GR.cB.r, g) * v, g: lerp(GR.cA.g, GR.cB.g, g) * v, b: lerp(GR.cA.b, GR.cB.b, g) * v };
     }
   }
