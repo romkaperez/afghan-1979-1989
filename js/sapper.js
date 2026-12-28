@@ -90,7 +90,7 @@ function sapDone(w, it) {
     digBuild(2, it.x + fx * 1.2, groundH(it.x, it.z) - PIT_DEPTH.dug + 0.01, it.z + fz * 1.2, 0);   // a lantern
   }
 }
-const sapFree = u => u.kind === 'man' && u.alive && u.ai && !u.ai.sap && u.ai.mode === 'hold' && (!u.squad || u.squad.role === 'hold' && !u.squad.goal) && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.post && u.weapon !== 'stinger';
+const sapFree = u => u.kind === 'man' && u.alive && u.ai && !u.ai.sap && !u.ai.sh && u.ai.mode === 'hold' && (!u.squad || u.squad.role === 'hold' && !u.squad.goal) && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.post && u.weapon !== 'stinger';
 function sapGive(u, w, job) {
   const A = u.ai, now = GAME.t; A.sap = Object.assign({ w, st: 0, t0: now }, job); A.bt = rand(150, 260); A.home = u.pos.clone(); A.stand = true;
 }

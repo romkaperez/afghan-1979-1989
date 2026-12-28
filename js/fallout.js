@@ -18,14 +18,21 @@ function foDose(p, up = true) {   // 0..1 in the open at this place
 const _foBoom = nkBoom;
 nkBoom = function (at, by, show = false) {
   _foBoom(at, by, show); const K = foK(); if (!K || show || MP.client) return;
-  if (K.wind == null) K.wind = rand(0, 6.283); K.wind += rand(-0.4, 0.4);
+  if (K.wind == null) K.wind = rand(0, 6.283);
   K.dust = K.dust || []; K.dust.push({ x: at.x, z: at.z, a: -FO.wait, w: K.wind }); if (K.dust.length > FO.max) K.dust.shift();
 };
 const foDir = w => tr('foDirs').split(',')[(Math.round(Math.atan2(Math.cos(w), -Math.sin(w)) / (Math.PI / 4)) + 8) % 8];   // w: the way it goes, x = cos, z = sin; north is -z
 
-const foV = q => FO.v * Math.exp(-Math.max(0, q.a) / 250) + 0.15;   // it settles: the wind moves it ever less
+const foV = q => FO.v * (0.25 + 0.75 * Math.exp(-Math.max(0, q.a) / 250)) * (q.g || 1);   // it settles: the wind moves it ever less
+// the wind turns and changes its strength: a new direction every one to three minutes, reached little by little (the host's wind; all clouds follow it)
+function foWind(K, dt) {
+  if (K.wind == null) K.wind = rand(0, 6.283); if (K.wT == null) { K.wTo = K.wind; K.gust = K.gTo = 1; K.wT = rand(50, 120); }
+  if ((K.wT -= dt) <= 0) { K.wT = rand(60, 180); K.wTo = K.wind + rand(0.6, 2.2) * (Math.random() < 0.5 ? -1 : 1); K.gTo = rand(0.4, 1.8); if (K.dust.some(q => q.a > 0)) HUD.radio(tr('foTurn').replace('%', foDir(K.wTo))); }
+  K.wind += clamp(K.wTo - K.wind, -0.05 * dt, 0.05 * dt); K.gust += (K.gTo - K.gust) * Math.min(1, dt / 15);
+  for (const q of K.dust) { q.w = K.wind; q.g = K.gust; }
+}
 function foMove(K, dt) {
-  const f = 1 + foRain();
+  if (!MP.client) foWind(K, dt); const f = 1 + foRain();
   for (let i = K.dust.length - 1; i >= 0; i--) {
     const q = K.dust[i], was = q.a; q.a += dt * (q.a > 0 ? f : 1); if (q.a >= foLife()) { K.dust.splice(i, 1); continue; }
     if (q.a > 0) { const v = foV(q); q.x += Math.cos(q.w) * v * dt; q.z += Math.sin(q.w) * v * dt; if (was <= 0) HUD.radio(tr('foGo').replace('%', foDir(q.w))); }
@@ -68,7 +75,7 @@ function foPlayer(K, T) {
 function foOthers(K, T) {   // soldiers and the far squads, alone or on the host
   if (!K.dust.length) return;
   for (const u of UNITS.slice()) if (u.alive && u.kind === 'man' && !u.isPlayer && !u.inVeh && !u.mirror && !u.remote) { let k = foDose(u.pos); if (k > 0.05) k *= FO_IN[foLevel(u.pos)]; if (k > 0.05) damage(u, 0.8 * k * T, 'bullet', null); }
-  if (!MP.client) for (const q of WAR.sq) if (!q.real && q.n > 0) { const k = foDose(q, false); if (k > 0.05) warHit(q, q.n * 0.0015 * k * T, null); }
+  if (!MP.client) for (const q of WAR.sq) if (!q.real && q.n > 0) { const k = foDose(q, false); if (k > 0.05) warHit(q, q.n * (q.mv ? 0.0015 : 0.0004) * k * T, null); }
 }
 const _foMission = updateMission;
 updateMission = function (dt) {
@@ -89,8 +96,8 @@ playerKey = function (code) {
 
 // ---- the network ----
 const _foPack = nkPack, _foUnpack = nkUnpack;
-nkPack = function () { const o = _foPack(), K = foK(); if (o && K.dust) o.f = K.dust.map(q => [Math.round(q.x), Math.round(q.z), r2(q.a), r2(q.w)]); return o; };
-nkUnpack = function (d) { _foUnpack(d); const K = foK(); if (K && d && d.f) K.dust = d.f.map(q => ({ x: q[0], z: q[1], a: q[2], w: q[3] })); };
+nkPack = function () { const o = _foPack(), K = foK(); if (o && K.dust) o.f = K.dust.map(q => [Math.round(q.x), Math.round(q.z), r2(q.a), r2(q.w), r2(q.g || 1)]); return o; };
+nkUnpack = function (d) { _foUnpack(d); const K = foK(); if (K && d && d.f) K.dust = d.f.map(q => ({ x: q[0], z: q[1], a: q[2], w: q[3], g: q[4] || 1 })); };
 
 // ---- the look: ash falling round the camera, a brown haze inside, low clouds seen from afar, the glasses of the mask ----
 function foAsh() {
