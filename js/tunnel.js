@@ -7,7 +7,16 @@
 // y carries the length and the depth: L * 100 + d.
 const TN = { L: 4, W: 0.6, max: 9.6, modes: ['room', 'cor', 'down', 'exit', 'pool'], type: { cor: 11, down: 12, exit: 13 } };
 DIG.sub = 'room'; Object.assign(DIG_NEED, { cor: 6, down: 8, exit: 10 });
-const TN_WOOD = new THREE.MeshStandardMaterial({ map: MAT.wood.map, color: MAT.wood.color, roughness: 1, side: THREE.DoubleSide });
+// rough boards: eight to a tile, each of its own shade, with grain, knots and dark gaps
+const TN_WOOD = new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide, map: canvasTex(512, 512, c => {
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 8; i++) {
+    const y = i * 64, k = 0.72 + r() * 0.4; c.fillStyle = `rgb(${120 * k | 0},${88 * k | 0},${56 * k | 0})`; c.fillRect(0, y, 512, 64);
+    for (let j = 0; j < 26; j++) { const a = y + r() * 62, d = (r() - 0.5) * 7; c.strokeStyle = r() < 0.6 ? `rgba(48,30,16,${0.12 + r() * 0.25})` : `rgba(196,154,104,${0.08 + r() * 0.14})`; c.lineWidth = 0.6 + r() * 1.6; c.beginPath(); c.moveTo(0, a); c.bezierCurveTo(170, a + d, 340, a - d, 512, a); c.stroke(); }
+    for (let j = 0; j < 2; j++) { const a = r() * 512, b = y + 14 + r() * 36; c.fillStyle = 'rgba(44,26,14,.6)'; c.beginPath(); c.ellipse(a, b, 5 + r() * 5, 3 + r() * 3, 0, 0, 7); c.fill(); }
+    c.fillStyle = 'rgba(18,10,5,.92)'; c.fillRect(0, y, 512, 3); const e = r() * 512; c.fillRect(e, y, 3, 64); c.fillStyle = 'rgba(20,16,14,.9)'; for (const q of [-9, 11]) for (const w of [16, 46]) c.fillRect((e + q + 512) % 512, y + w, 4, 4);
+  }
+}) }); TN_WOOD.map.wrapS = TN_WOOD.map.wrapT = THREE.RepeatWrapping; TN_WOOD.map.anisotropy = 4;
 const tnUnder = p => groundH(p.x, p.z) - p.y > 1;
 const tnDeep = (on, f) => { const was = PIT.deep; PIT.deep = on; try { return f(); } finally { PIT.deep = was; } };
 // the ceiling over a covered pit: 2.3 m over its floor, but never less than 0.4 m of earth above it
@@ -26,7 +35,7 @@ normalAt = function (x, z, out) { if (!PIT.deep) return _tnNormal(x, z, out); PI
 const _tnWater = waterAt;     // a floor below the level of the sea is not the sea
 waterAt = function (x, z) { if (!PIT.deep) return _tnWater(x, z); PIT.off++; try { return _tnWater(x, z); } finally { PIT.off--; } };
 const _tnGrass = updateGrass; updateGrass = function (dt, p) { tnDeep(false, () => _tnGrass(dt, p)); };
-const _tnMesh = pitMesh; pitMesh = function (D) { return tnDeep(true, () => _tnMesh(D)); };
+const _tnMesh = pitMesh; pitMesh = function (D) { return tnDeep(true, () => { _tnMesh(D); if (D.pits.some(p => p.cov)) tnTimber(D); }); };
 const _tnClear = digClear; digClear = function () { _tnClear(); PIT.deep = false; DIG.sub = 'room'; };
 // down there you keep a hand's breadth from the walls: with the face right against one the eye would look through it
 function tnGap(p, dx, dz, m) { for (let s = 0.05; s <= m; s += 0.05) if (heightAt(p.x + dx * s, p.z + dz * s) > p.y + 0.55) return s - 0.05; return m; }
@@ -63,20 +72,32 @@ function tnBuild(type, x, y, z, yaw) {
   for (const E of DIG.list) if (E.pits.length && Math.hypot(E.x - x, E.z - z) < 26) pitMesh(E);
   PIT.upT = 0; return D;
 }
-// the timber over a covered pit: planks, beams, posts, steps where it goes down; and the solid earth over them
-function tnRoof(D, p) {
-  const W = (u, v) => [p.cx + p.ax * u - p.az * v, p.cz + p.az * u + p.ax * v], n = Math.max(1, Math.ceil(p.hl * 2 / 0.6)), m = p.room ? 4 : 1, ps = [], uv = [], gs = [];
-  const C = (i, j) => { const [x, z] = W(-p.hl + 2 * p.hl * i / n, -p.hw + 2 * p.hw * j / m); return [x, tnCeil(p, x, z), z]; };
-  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) for (const q of [C(i, j), C(i + 1, j), C(i + 1, j + 1), C(i, j), C(i + 1, j + 1), C(i, j + 1)]) { ps.push(...q); uv.push(q[0] / 1.5, q[2] / 1.5); }
-  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); const o = new THREE.Mesh(g, TN_WOOD); o.castShadow = o.receiveShadow = true; D.g.add(o); }
-  const box = (w, h, l, x, y, z) => { const g = new THREE.BoxGeometry(w, h, l); g.rotateY(Math.atan2(-p.az, p.ax)); g.translate(x, y, z); gs.push(g); };   // w along the way
-  const k = Math.max(1, Math.round(p.hl * 2 / 1.3)), post = p.room ? p.hw - 0.08 : p.hw - 0.05;
-  for (let i = 0; i < k; i++) {
-    const u = -p.hl + 2 * p.hl * (i + 0.5) / k, [x, z] = W(u, 0), c = tnCeil(p, x, z), f = groundH(x, z) - pitDepth(p, x, z); box(0.14, 0.12, p.hw * 2, x, c - 0.05, z);
-    if (!p.room || i !== 1) for (const e of [-1, 1]) { const [a, b] = W(u, e * post); box(0.1, c - f, 0.1, a, (c + f) / 2, b); }
+// beams, posts and steps, put up again whenever something is dug beside: a post stands only against earth, and over an
+// opening the ends of the beams lie on a girder between two posts at its corners
+function tnTimber(D) {
+  if (D.tm) { D.g.remove(D.tm); D.tm.geometry.dispose(); } const gs = [];
+  for (const p of D.pits) if (p.cov) {
+    const W = (u, v) => [p.cx + p.ax * u - p.az * v, p.cz + p.az * u + p.ax * v], box = (w, h, l, x, y, z) => { const g = new THREE.BoxGeometry(w, h, l); g.rotateY(Math.atan2(-p.az, p.ax)); g.translate(x, y, z); gs.push(g); };   // w along the way
+    const at = (u, v) => { const [x, z] = W(u, v), c = tnCeil(p, x, z), f = groundH(x, z) - pitDepth(p, x, z); return [x, z, c, f]; }, post = (u, v, w) => { const [x, z, c, f] = at(u, v); box(w, c - f, w, x, (c + f) / 2, z); };
+    const open = (u, v) => { const [x, z] = W(u, v); return PIT.list.some(q => q !== p && !q.pool && pitIn(q, x, z)); }, k = Math.max(1, Math.round(p.hl * 2 / 1.3)), hv = p.hw - (p.room ? 0.08 : 0.05);
+    for (let i = 0; i < k; i++) {
+      const u = -p.hl + 2 * p.hl * (i + 0.5) / k, [x, z, c] = at(u, 0); box(0.14, 0.12, p.hw * 2, x, c - 0.05, z);
+      for (const e of [-1, 1]) if (![-0.12, 0, 0.12].some(d => open(u + d, e * (p.hw + 0.06)))) post(u, e * hv, 0.1);
+    }
+    if (p.room) for (const e of [-1, 1]) {
+      let a = null, b = null; for (let u = -p.hl + 0.05; u < p.hl; u += 0.1) if (open(u, e * (p.hw + 0.06))) { if (a === null) a = u; b = u; } if (a === null) continue;
+      const [x, z, c] = at(0, e * hv); box(p.hl * 2 - 0.04, 0.16, 0.12, x, c - 0.18, z); for (const u of [-p.hl + 0.07, p.hl - 0.07]) post(u, e * hv, 0.12);
+    }
+    if (p.d0 !== p.d1) for (let u = -p.hl + 0.2; u < p.hl; u += 0.4) { const [x, z, , f] = at(u, 0); box(0.06, 0.1, p.hw * 1.9, x, f, z); }
   }
-  if (p.d0 !== p.d1) for (let u = -p.hl + 0.2; u < p.hl; u += 0.4) { const [x, z] = W(u, 0); box(0.06, 0.1, p.hw * 1.9, x, groundH(x, z) - pitDepth(p, x, z), z); }
-  { const o = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(gs), MAT.wood); o.castShadow = o.receiveShadow = true; D.g.add(o); }
+  D.tm = new THREE.Mesh(THREE.BufferGeometryUtils.mergeBufferGeometries(gs), MAT.wood); D.tm.castShadow = D.tm.receiveShadow = true; D.g.add(D.tm);
+}
+// the boards over a covered pit and the solid earth over them
+function tnRoof(D, p) {
+  const W = (u, v) => [p.cx + p.ax * u - p.az * v, p.cz + p.az * u + p.ax * v], n = Math.max(1, Math.ceil(p.hl * 2 / 0.6)), m = p.room ? 4 : 1, ps = [], uv = [];
+  const C = (i, j) => { const [x, z] = W(-p.hl + 2 * p.hl * i / n, -p.hw + 2 * p.hw * j / m); return [x, tnCeil(p, x, z), z]; };
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) for (const q of [C(i, j), C(i + 1, j), C(i + 1, j + 1), C(i, j), C(i + 1, j + 1), C(i, j + 1)]) { ps.push(...q); uv.push((q[0] * p.az - q[2] * p.ax) / 1.4, (q[0] * p.ax + q[2] * p.az) / 1.4); }
+  { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); const o = new THREE.Mesh(g, TN_WOOD); o.castShadow = o.receiveShadow = true; D.g.add(o); }
   const q = p.room ? 2 : n;
   for (let i = 0; i < q; i++) {
     const a = -p.hl + 2 * p.hl * i / q, b = -p.hl + 2 * p.hl * (i + 1) / q, K = [[a, -p.hw], [a, p.hw], [b, -p.hw], [b, p.hw]].map(([u, v]) => { const [x, z] = W(u * 0.9999, v * 0.9999); return [x, z, tnCeil(p, x, z), groundH(x, z)]; });
@@ -88,7 +109,7 @@ const _tnBuild = digBuild;
 digBuild = function (type, x, y, z, yaw, remote) {
   if (type < 11 || type > 16) return _tnBuild(type, x, y, z, yaw, remote);
   if (remote && DIG.list.some(D => D.k6 === type && Math.abs(D.x - x) < 0.1 && Math.abs(D.z - z) < 0.1 && Math.abs(D.yaw - yaw) < 0.1)) return null;
-  x = +x.toFixed(2); z = +z.toFixed(2); yaw = +yaw.toFixed(3); if (!remote && typeof netLive === 'function' && netLive()) NET.ev.push(['dg', type, x, y, z, yaw]);
+  x = +x.toFixed(4); z = +z.toFixed(4); yaw = +yaw.toFixed(4); if (!remote && typeof netLive === 'function' && netLive()) NET.ev.push(['dg', type, x, y, z, yaw]);
   return type > 14 ? tnBath(type, x, y, z, yaw) : tnBuild(type, x, y, z, yaw);
 };
 
@@ -126,7 +147,11 @@ function tnDig(p, what, B, fx, fz) {   // null when it is dug, or why not
     }
     if (what === 'room') {
       if (S.d < 2.45) { const q = p.room ? digNext(p, fx, fz) : { x: S.x + S.fx * 1.6, z: S.z + S.fz * 1.6, yaw: S.yaw }, no = digRoomCheck(q.x, q.z, q.yaw); if (no) return no; digBuild(8, q.x, 0, q.z, q.yaw); return null; }
-      let no = null; for (const e of p.pas ? [0, 0.5, -0.5, 1, -1] : [0]) {   // something is in the way on one side: the room moves over to the other
+      if (p.room) {   // wall to wall with the last one, in one grid
+        const q = digNext(p, fx, fz), h = Math.abs(S.fx * p.ax + S.fz * p.az) > 0.5 ? [p.hl, p.hw] : [p.hw, p.hl], C = { ...S, x: q.x - S.fx * h[0], z: q.z - S.fz * h[0] }, no = tnFree(C, 0.1, h[0] * 2 - 0.1, h[1] - 0.1, true, () => S.d);
+        if (no) return no; digBuild(14, q.x, S.d, q.z, q.yaw); return null;
+      }
+      let no = null; for (const e of [0, 0.5, -0.5, 1, -1]) {   // something is in the way on one side: the room moves over to the other
         const Q = { ...S, x: S.x - S.fz * e, z: S.z + S.fx * e }, n = tnFree(Q, 0.1, 3.3, 1.7, true, () => S.d); no = no || n; if (!n) { digBuild(14, Q.x + S.fx * 1.6, S.d, Q.z + S.fz * 1.6, S.yaw); return null; }
       } return no;
     }

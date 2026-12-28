@@ -318,7 +318,7 @@ function netEvent(e, c) {
   } else if (t === 'nk') { if (!c) nkSay(e[1], e[2], e[3], e[4]);   // nuclear escalation: the host's news
   } else if (t === 'nx') { if (c) cxAim(e[1], +e[2], +e[3]);   // a guest's Kh-102: where it goes
   } else if (t === 'dq' && c) {   // a guest came in: everything dug before him
-    for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(2), D.yy || 0, +D.z.toFixed(2), +D.yaw.toFixed(3)]]);
+    for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(4), D.yy || 0, +D.z.toFixed(4), +D.yaw.toFixed(4)]]);
     for (const C of CH.list) NET.direct.push([c, chEv(C)]);
     for (const t of TRAPS) if (t.bot && t.armed) NET.direct.push([c, tpEv(t)]);
   } else if (t === 'ta' || t === 'tr' || t === 'tb' || t === 'tv') { tpNet(c, e);   // the bots' mines and tripwires
