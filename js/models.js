@@ -584,16 +584,25 @@ function armTo(arm, sx, gun, x, y, z, s) {
   arm.sh.quaternion.setFromRotationMatrix(_aM.multiply(_aN)); arm.el.rotation.set(be, 0, 0);
 }
 // pose a soldier: walk/run cycle, crouch, aiming the weapon along `pitch`, or falling dead
+const _dQ = new THREE.Quaternion(), _dR = new THREE.Quaternion(), _dE = new THREE.Euler(), _dV = V3();
 function animSoldier(m, dt, spd, crouch, pitch, aim, dead, swim) {
   m.sw = lerp(m.sw || 0, swim && !dead ? 1 : 0, Math.min(1, dt * 4));
   if (m.sw > 0.01) { swimSoldier(m, dt, spd); return; }
   if (m.swam) { m.swam = false; m.body.rotation.x = 0; m.body.position.set(0, 0, 0); m.head.rotation.y = 0; m.gun.visible = true; m.arms.forEach(a => a.sh.rotation.z = 0); }
-  if (dead) {
-    m.deadT = (m.deadT || 0) + dt; const k = Math.min(1, m.deadT / 0.6);
-    m.body.rotation.x = lerp(0, m.fallDir || -1.45, k * k); m.body.position.y = lerp(0, -0.05, k); m.hip.position.y = lerp(0.95, 0.2, k);
-    m.arms.forEach((a, i) => { a.sh.rotation.x = lerp(a.sh.rotation.x, i ? -2.2 : -0.4, k); });
-    return;
+  if (dead) {   // he falls full length and lies on the slope, limbs flung out, the weapon beside him
+    if (m.dDone) return; const D = m.dP || (m.dP = { back: (m.fallDir || (Math.random() < 0.5 ? -1 : 1)) > 0, k: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(() => Math.random()), sh: m.arms.map(a => a.sh.quaternion.clone()), el: m.arms.map(a => a.el.quaternion.clone()), th: m.legs.map(l => [l.th.rotation.x, l.kn.rotation.x]), h: m.hip.position.y, tx: m.torso.rotation.x, gp: m.gun.position.clone(), gq: m.gun.quaternion.clone() });
+    m.deadT = (m.deadT || 0) + dt; const t = Math.min(1, m.deadT / 0.75), k = t * t * (3 - 2 * t), r = D.k, dir = D.back ? 1 : -1, P = m.root.position, yaw = m.root.rotation.y;
+    if (!D.sl) {   // the lie of the ground along and across him; flat where he is not on open ground
+      const ux = Math.sin(yaw) * dir, uz = Math.cos(yaw) * dir, g = (a, b) => { const h = groundH(P.x + ux * a - uz * b, P.z + uz * a + ux * b); return Math.abs(h - P.y) < 1.3 ? h : P.y; }; D.sl = [Math.atan2(g(1.7, 0) - g(0, 0), 1.7), Math.atan2(g(0.9, 0.35) - g(0.9, -0.35), 0.7)]; D.dy = Math.max(0, g(0.85, 0) - (g(1.7, 0) + g(0, 0)) / 2);
+    }
+    m.body.rotation.set(dir * (Math.PI / 2 * k) - dir * D.sl[0] * k, -D.sl[1] * k, 0); m.body.position.set(0, (0.135 + D.dy) * k, 0); m.hip.position.y = lerp(D.h, 0.95, k); m.torso.rotation.x = lerp(D.tx, 0, k);
+    m.legs.forEach((l, i) => { const s = i ? 1 : -1, bent = D.back && r[0] < 0.55 && (r[1] < 0.5) === !!i; l.th.rotation.set(lerp(D.th[i][0], bent ? 0.62 : D.back ? -0.03 : 0.03, k), 0, s * (0.08 + r[2 + i] * 0.26) * k); l.kn.rotation.set(lerp(D.th[i][1], bent ? -1.2 : -0.04, k), s * (r[4] - 0.2) * 0.5 * k, 0); });
+    m.arms.forEach((a, i) => { const s = i ? 1 : -1, up = D.back ? 0.45 + r[5 + i] * 1.25 : 0.4 + r[5 + i] * 2.1; _dE.set(-dir * 0.13, 0, s * up); a.sh.quaternion.copy(D.sh[i]).slerp(_dQ.setFromEuler(_dE), k); _dE.set(0.12, 0, s * (r[7 + i] - 0.3) * 1.1); a.el.quaternion.copy(D.el[i]).slerp(_dQ.setFromEuler(_dE), k); });
+    m.head.rotation.set(D.back ? 0.1 * k : 0.12 * k, (r[9] < 0.5 ? -1 : 1) * (D.back ? 0.25 + r[9] * 0.5 : 1.15) * k, 0);
+    { const s = r[8] < 0.5 ? -1 : 1, G = m.gun; _dV.set(s * (0.5 + r[3] * 0.18), 0.12 + r[4] * 0.3, dir * 0.1); G.position.copy(D.gp).lerp(_dV, k); _dQ.setFromEuler(_dE.set(-Math.PI / 2, 0, Math.PI / 2)).premultiply(_dR.setFromAxisAngle(_dV.set(0, 0, 1), s * (r[7] - 0.5) * 0.9)); G.quaternion.copy(D.gq).slerp(_dQ, k); }   // flat on its side
+    if (t >= 1) m.dDone = true; return;
   }
+  if (m.dP) { m.dP = null; m.dDone = false; m.deadT = 0; m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0); m.head.rotation.set(0, 0, 0); for (const l of m.legs) { l.th.rotation.set(0, 0, 0); l.kn.rotation.set(0, 0, 0); } }
   m.ph += dt * (spd > 3.5 ? 11 : 7.5) * (spd > 0.2 ? 1 : 0);
   const a = Math.min(1, spd / 3), sw = Math.sin(m.ph) * 0.7 * a;
   m.cr = lerp(m.cr || 0, crouch ? 1 : 0, Math.min(1, dt * 8));

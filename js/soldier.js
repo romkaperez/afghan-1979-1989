@@ -52,55 +52,87 @@ function sdStrap(par, pts, w, mat, cz = 0) {
 const SD_FX = 0.062, SD_FY = 0.055, SD_FH = 0.17;
 function sdFace(muj, k) {
   const id = (muj ? 'm' : 's') + k; SD.face = SD.face || {}; if (SD.face[id]) return SD.face[id];
-  const W = 256, H = 352, q = W / (2 * SD_FX), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), R = Math.random, X = v => (v + SD_FX) * q, Y = v => (SD_FY - v) * H / SD_FH; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.lineCap = 'round';
-  const soft = (a, b, rx, ry, col) => { x.save(); x.translate(X(a), Y(b)); x.scale(rx * q, ry * q); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col + ')'); g.addColorStop(1, col.replace(/,[^,]*$/, ',0') + ')'); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); };
+  const W = 512, H = 704, q = W / (2 * SD_FX), c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), R = Math.random, X = v => (v + SD_FX) * q, Y = v => (SD_FY - v) * H / SD_FH; x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.lineCap = 'round';
+  const soft = (a, b, rx, ry, col) => { x.save(); x.translate(X(a), Y(b)); x.scale(rx * q, ry * q); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col + ')'); g.addColorStop(0.5, col.replace(/,([^,]*)$/, (m, v) => ',' + v * 0.42) + ')'); g.addColorStop(1, col.replace(/,[^,]*$/, ',0') + ')'); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); };
   const line = (P, w, col) => { x.strokeStyle = col; x.lineWidth = w * q; x.beginPath(); x.moveTo(X(P[0][0]), Y(P[0][1])); x.quadraticCurveTo(X(P[1][0]), Y(P[1][1]), X(P[2][0]), Y(P[2][1])); x.stroke(); };
-  for (let i = 0; i < 2600; i++) { x.fillStyle = R() < 0.6 ? 'rgba(110,60,40,.10)' : 'rgba(255,255,255,.12)'; const a = 12 + R() * (W - 24), b = 12 + R() * (H - 24); x.fillRect(a, b, 1.6, 1.6); }
-  const hair = muj ? '22,15,10' : ['62,42,24', '84,60,36', '36,26,18'][k % 3], br = 0.022 + 0.001 * (k % 3);
+  const blur = (px, f) => { x.filter = `blur(${px}px)`; f(); x.filter = 'none'; };
+  // the skin: large uneven tones, then pores
+  for (let i = 0; i < 90; i++) soft((R() - 0.5) * 0.12, SD_FY - R() * SD_FH, 0.006 + R() * 0.014, 0.006 + R() * 0.014, ['rgba(150,70,50,.09', 'rgba(110,80,50,.08', 'rgba(255,240,220,.1'][i % 3]);
+  for (let i = 0; i < 15000; i++) { x.fillStyle = R() < 0.55 ? 'rgba(100,56,40,.075)' : 'rgba(255,255,255,.1)'; const e = 0.8 + R() * 1.1; x.fillRect(R() * W, R() * H, e, e); }
+  for (let i = 0; i < (muj ? 5 : 14); i++) soft((R() - 0.5) * 0.09, 0.03 - R() * 0.09, 0.0009, 0.0009, 'rgba(90,46,28,.5');
+  const hair = muj ? '20,14,10' : ['58,40,24', '80,58,36', '34,25,18'][k % 3], br = 0.0215 + 0.001 * (k % 3), age = muj ? 0.8 : 0.35 + 0.1 * (k % 3);
+  soft(0, -0.022, 0.012, 0.018, 'rgba(180,80,60,.13');
   for (const s of [-1, 1]) {
-    soft(s * 0.031, 0.004, 0.022, 0.014, 'rgba(96,50,38,.42'); soft(s * 0.031, -0.0085, 0.017, 0.005, 'rgba(90,50,50,.35'); soft(s * 0.043, -0.02, 0.018, 0.014, 'rgba(190,80,60,.2');
-    line([[s * 0.017, 0.0115], [s * 0.031, 0.0165], [s * 0.046, 0.0085]], 0.0011, 'rgba(70,34,24,.6)'); line([[s * 0.02, -0.009], [s * 0.033, -0.0125], [s * 0.044, -0.007]], 0.0012, 'rgba(100,54,40,.26)');
-    for (let i = 0; i < 95; i++) { const t = i / 95, a = 0.0125 + t * 0.036, b = br + 0.0045 * Math.sin(t * 2.4) - t * 0.0045 + (R() - 0.5) * 0.0058 * (1 - t * 0.65); line([[s * a, b], [s * (a + 0.002), b + 0.0012], [s * (a + 0.0052), b + 0.0004 - t * 0.0016]], 0.0009, `rgba(${hair},.8)`); }
-    line([[s * 0.0135, -0.033], [s * 0.026, -0.041], [s * 0.0275, -0.056]], 0.0028, 'rgba(120,66,48,.17)'); soft(s * 0.0065, -0.0405, 0.005, 0.0032, 'rgba(40,14,8,.85'); for (let i = 0; i < 3; i++) line([[s * 0.049, 0.004 - i * 0.004], [s * 0.053, 0.004 - i * 0.005], [s * 0.057, 0.005 - i * 0.0062]], 0.0006, 'rgba(90,46,34,.2)');
+    soft(s * 0.03, 0.006, 0.021, 0.013, 'rgba(104,58,44,.3'); soft(s * 0.0165, 0.001, 0.007, 0.009, 'rgba(92,46,38,.35'); soft(s * 0.031, -0.0105, 0.014, 0.005, 'rgba(96,56,60,.24'); soft(s * 0.04, -0.021, 0.02, 0.015, 'rgba(190,84,62,.15'); soft(s * 0.05, -0.05, 0.016, 0.03, 'rgba(110,66,46,.2');
+    blur(2, () => { line([[s * 0.0175, 0.0088], [s * 0.031, 0.0162], [s * 0.0465, 0.0065]], 0.0013, 'rgba(84,42,30,.5)'); line([[s * 0.0185, -0.0075], [s * 0.031, -0.0135], [s * 0.043, -0.0085]], 0.0014, `rgba(110,62,50,${0.3 * age})`); });
+    blur(5, () => line([[s * 0.0145, -0.036], [s * 0.0235, -0.043], [s * 0.0285, -0.058]], 0.0022, `rgba(104,56,42,${0.42 * age})`));   // the fold beside the mouth, a shadow and not a stroke
+    blur(1.6, () => { for (let i = 0; i < 3; i++) line([[s * 0.0465, 0.004 - i * 0.004], [s * 0.05, 0.0035 - i * 0.005], [s * 0.054, 0.0045 - i * 0.0062]], 0.0006, `rgba(90,46,34,${0.34 * age})`); });
+    for (let i = 0; i < 330; i++) {   // brows: short fine hairs, thinning outwards
+      const t = R() ** 0.85, a = 0.0118 + t * 0.0365, b = br + 0.005 * Math.sin(t * 2.5) - t * 0.0052 + (R() - 0.5) * 0.0064 * (1 - t * 0.62), an = 1.15 - t * 1.25, l = 0.003 + R() * 0.002; line([[s * a, b - 0.0008], [s * (a + Math.cos(an) * l * 0.5), b + Math.sin(an) * l * 0.55], [s * (a + Math.cos(an - 0.3) * l), b + Math.sin(an - 0.3) * l * 0.8]], 0.00034, `rgba(${hair},${0.3 + R() * 0.35})`);
+    }
+    soft(s * 0.0062, -0.0412, 0.0046, 0.0027, 'rgba(46,18,12,.8'); soft(s * 0.0125, -0.0345, 0.0035, 0.0055, 'rgba(110,56,42,.3');
   }
-  for (let i = 0; i < 2 + k % 2; i++) line([[-0.034, 0.038 + i * 0.006], [0, 0.0405 + i * 0.006], [0.034, 0.038 + i * 0.006]], 0.0008, 'rgba(100,52,38,.28)');
-  // the lips
-  x.fillStyle = 'rgba(150,84,70,.34)'; x.beginPath(); x.moveTo(X(-0.0235), Y(-0.0622)); x.quadraticCurveTo(X(-0.012), Y(-0.0555), X(-0.004), Y(-0.0545)); x.lineTo(X(0), Y(-0.0562)); x.lineTo(X(0.004), Y(-0.0545)); x.quadraticCurveTo(X(0.012), Y(-0.0555), X(0.0235), Y(-0.0622)); x.quadraticCurveTo(X(0), Y(-0.0765), X(-0.0235), Y(-0.0622)); x.fill();
-  line([[-0.0235, -0.0622], [0, -0.0612], [0.0235, -0.0622]], 0.0012, 'rgba(60,24,18,.75)'); soft(0, -0.0775, 0.016, 0.004, 'rgba(90,44,32,.42');
-  if (muj) for (let i = 0; i < 5200; i++) { const a = (R() - 0.5) * 0.112, b = -0.036 - R() * 0.074, A = Math.abs(a), mus = A < 0.03 && b > -0.0555 && b < -0.0445 + 0.1 * -A; if (A < 0.023 && b < -0.0545 && b > -0.071 || !mus && b > -0.05 - 0.55 * Math.max(0, 0.046 - A) || A > 0.056) continue; line([[a, b], [a * 1.02, b - 0.003], [a * 1.05 + (R() - 0.5) * 0.002, b - 0.0062]], 0.0008, `rgba(${hair},.42)`); }
-  if (!muj && k % 4) for (let i = 0; i < 2600; i++) { const a = (R() - 0.5) * 0.1, b = -0.045 - R() * 0.064, up = Math.abs(a) < 0.026 && b > -0.056; if (Math.abs(a) < 0.024 && b < -0.0535 && b > -0.0735 || !up && b > -0.052 - 0.3 * Math.max(0, 0.044 - Math.abs(a)) || Math.abs(a) > 0.05) continue; x.fillStyle = `rgba(${hair},${0.1 + 0.1 * (k % 4)})`; x.fillRect(X(a), Y(b), 1.3, 2.2); }
-  x.strokeStyle = '#fff'; x.lineWidth = 8; x.strokeRect(0, 0, W, H); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
-  return SD.face[id] = surf(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.62 }), 'skin');
+  blur(2.4, () => { for (let i = 0; i < 2 + k % 2; i++) line([[-0.03, 0.036 + i * 0.0065], [0, 0.0385 + i * 0.0065], [0.03, 0.036 + i * 0.0065]], 0.001, `rgba(100,54,40,${0.36 * age})`); for (const s of [-1, 1]) line([[s * 0.0042, 0.0225], [s * 0.0052, 0.018], [s * 0.0044, 0.0135]], 0.0009, `rgba(100,54,40,${0.4 * age})`); });
+  // the lips: soft edges, darker above, a fine uneven parting
+  blur(2.2, () => {
+    x.fillStyle = 'rgba(158,82,72,.36)'; x.beginPath(); x.moveTo(X(-0.0228), Y(-0.062)); x.quadraticCurveTo(X(-0.011), Y(-0.0572), X(-0.0038), Y(-0.0558)); x.quadraticCurveTo(X(0), Y(-0.0572), X(0.0038), Y(-0.0558)); x.quadraticCurveTo(X(0.011), Y(-0.0572), X(0.0228), Y(-0.062)); x.quadraticCurveTo(X(0), Y(-0.0632), X(-0.0228), Y(-0.062)); x.fill();
+    x.fillStyle = 'rgba(176,96,84,.3)'; x.beginPath(); x.moveTo(X(-0.0215), Y(-0.0622)); x.quadraticCurveTo(X(0), Y(-0.0778), X(0.0215), Y(-0.0622)); x.quadraticCurveTo(X(0), Y(-0.0632), X(-0.0215), Y(-0.0622)); x.fill();
+  });
+  for (let i = 0; i < 46; i++) { const a = (R() - 0.5) * 0.034; line([[a, -0.0625], [a * 1.02, -0.065], [a * 1.05, -0.0625 - 0.006 * (1 - (a / 0.02) ** 2)]], 0.0003, 'rgba(110,48,42,.16)'); }
+  blur(1.1, () => { line([[-0.0235, -0.0622], [-0.012, -0.0612], [0, -0.0624]], 0.0009, 'rgba(66,26,20,.75)'); line([[0, -0.0624], [0.012, -0.0612], [0.0235, -0.0622]], 0.0009, 'rgba(66,26,20,.75)'); });
+  for (const s of [-1, 1]) soft(s * 0.0245, -0.0625, 0.004, 0.0035, 'rgba(90,42,32,.4'); soft(0, -0.0772, 0.016, 0.0042, 'rgba(96,50,38,.34'); soft(0, -0.0495, 0.0035, 0.006, 'rgba(120,66,50,.22');
+  if (muj) for (let i = 0; i < 9000; i++) { const a = (R() - 0.5) * 0.112, b = -0.036 - R() * 0.074, A = Math.abs(a), mus = A < 0.03 && b > -0.0565 && b < -0.0445 + 0.1 * -A; if (A < 0.023 && b < -0.0545 && b > -0.071 || !mus && b > -0.05 - 0.55 * Math.max(0, 0.046 - A) || A > 0.056) continue; line([[a, b], [a * 1.02, b - 0.003], [a * 1.05 + (R() - 0.5) * 0.002, b - 0.0062]], 0.0004, `rgba(${hair},.4)`); }
+  if (!muj && k % 4) { const n = k % 4; soft(0, -0.092, 0.05, 0.026, `rgba(70,62,56,${0.1 * n}`); soft(0, -0.05, 0.026, 0.008, `rgba(70,62,56,${0.09 * n}`); for (let i = 0; i < 6500; i++) { const a = (R() - 0.5) * 0.108, b = -0.044 - R() * 0.066, A = Math.abs(a), up = A < 0.026 && b > -0.056; if (A < 0.024 && b < -0.055 && b > -0.0735 || !up && b > -0.052 - 0.3 * Math.max(0, 0.044 - A) || R() < (A - 0.036) / 0.018) continue; x.strokeStyle = `rgba(${hair},${0.1 + 0.09 * n})`; x.lineWidth = 0.9; x.beginPath(); x.moveTo(X(a), Y(b)); x.lineTo(X(a) + (R() - 0.5) * 1.5, Y(b) + 2 + R() * 1.4); x.stroke(); } }
+  x.lineCap = 'butt'; x.strokeStyle = '#fff'; blur(6, () => { x.lineWidth = 22; x.strokeRect(0, 0, W, H); }); x.lineWidth = 6; x.strokeRect(0, 0, W, H); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+  return SD.face[id] = surf(new THREE.MeshStandardMaterial({ map: t, vertexColors: true, roughness: 0.6 }), 'skin');
+}
+// four eyes on one picture: brown, blue-grey, hazel, green; laid on from the front
+function sdEyes() {
+  if (SD.eyeM) return SD.eyeM; const N = 128, c = document.createElement('canvas'); c.width = N * 4; c.height = N; const x = c.getContext('2d');
+  [['#3a2212', '#6a4022'], ['#4a6272', '#8aa2ac'], ['#4c3a20', '#86693a'], ['#46543a', '#7e8a5e']].forEach(([a, b], i) => {
+    const X = i * N + N / 2, Y = N / 2; x.save(); x.beginPath(); x.rect(i * N, 0, N, N); x.clip(); let g = x.createRadialGradient(X, Y, 10, X, Y, N / 2); g.addColorStop(0, '#cfc6ba'); g.addColorStop(0.6, '#bfb1a4'); g.addColorStop(1, '#8f6258'); x.fillStyle = g; x.fillRect(i * N, 0, N, N);
+    x.strokeStyle = 'rgba(150,50,40,.22)'; x.lineWidth = 0.8; for (let k = 0; k < 14; k++) { const s = k % 2 ? 1 : -1, y = Y + (Math.random() - 0.5) * 34; x.beginPath(); x.moveTo(X + s * 62, y); x.quadraticCurveTo(X + s * 48, y + (Math.random() - 0.5) * 12, X + s * 36, y + (Math.random() - 0.5) * 9); x.stroke(); }
+    const r = 25; g = x.createRadialGradient(X, Y, 8, X, Y, r); g.addColorStop(0, b); g.addColorStop(0.7, a); g.addColorStop(0.92, '#15110d'); g.addColorStop(1, 'rgba(30,24,20,0)'); x.fillStyle = g; x.beginPath(); x.arc(X, Y, r, 0, 7); x.fill();
+    for (let k = 0; k < 60; k++) { const q = Math.random() * 6.283; x.strokeStyle = k % 2 ? 'rgba(0,0,0,.2)' : 'rgba(255,235,200,.14)'; x.beginPath(); x.moveTo(X + Math.cos(q) * 10, Y + Math.sin(q) * 10); x.lineTo(X + Math.cos(q) * 21, Y + Math.sin(q) * 21); x.stroke(); }
+    x.fillStyle = '#050404'; x.beginPath(); x.arc(X, Y, 10.5, 0, 7); x.fill(); g = x.createLinearGradient(0, Y - 34, 0, Y + 6); g.addColorStop(0, 'rgba(30,14,10,.85)'); g.addColorStop(1, 'rgba(30,14,10,0)'); x.fillStyle = g; x.fillRect(i * N, 0, N, N); x.fillStyle = 'rgba(255,255,255,.8)'; x.beginPath(); x.arc(X - 7, Y - 8, 2.6, 0, 7); x.fill(); x.restore();
+  });
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return SD.eyeM = new THREE.MeshStandardMaterial({ map: t, roughness: 0.16 });
+}
+// an eyelid: a piece of a shell over the eyeball from the almond edge up (or down) to the socket, with a dark lash line
+function sdLid(up, s, cl) {
+  const P = [], U = [], C = [], I = [], n = 12, m = 5, ex = 0.0157, ey = 0.0128, W = 0.0136; for (let i = 0; i <= n; i++) { const t = i / n * 2 - 1, x = t * W, e = (up ? 0.0041 * (1 - Math.abs(t + s * 0.12) ** 2.2) : -0.0041 * (1 - Math.abs(t - s * 0.1) ** 2)) + s * t * 0.0007, far = (up ? 1 : -1) * ey * Math.sqrt(Math.max(0.02, 1 - (x / ex) ** 2)) * 0.98;
+    for (let j = 0; j <= m; j++) { const v = Math.max(0, j - 1) / (m - 1), y = lerp(e, far, v), z = -ey * Math.sqrt(Math.max(0, 1 - (x / ex) ** 2 - (y / ey) ** 2)), k = j ? 1 : 0.9; P.push(x * k, y * (j ? 1 : 0.985), z * k); U.push(0, 1); const q = j === 0 ? 0.1 : j === 1 ? up ? 0.3 : 0.62 : up ? 0.86 : 0.9; C.push(cl[0] * q, cl[1] * q, cl[2] * q); } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = i * (m + 1) + j, b = a + 1, d = a + m + 1, e = d + 1; up ? I.push(a, b, d, b, e, d) : I.push(a, d, b, b, d, e); } return sdGeo(P, U, C, I);
 }
 // ---- the head ----
 function sdHead(side, o) {
   const R = Math.random, tan = sdA(0.86, 1.08), muj = side === 'muj', base = sdLin(muj ? sdP([0xb0805c, 0x9c6e4c, 0xb88a66]) : sdP([0xc4946f, 0xb98660, 0xcb9c79])).map(v => v * tan), hair = sdLin(muj ? sdP([0x15100c, 0x1d1510, 0x4a443c]) : sdP([0x3a2a1a, 0x59422a, 0x22190f, 0x7a603c])), nose = sdA(0.85, 1.2), jaw = sdA(0.94, 1.08), wide = sdA(0.96, 1.05), beard = muj ? sdA(0.7, 1.25) : 0, stub = muj ? 0 : sdA(0.12, 0.42);
-  const G = (x, y, a, b, sx, sy) => Math.exp(-(((x - a) / sx) ** 2) - ((y - b) / sy) ** 2), nu = 36, nv = 34, P = [], C = [], U = [], I = [];
+  const G = (x, y, a, b, sx, sy) => Math.exp(-(((x - a) / sx) ** 2) - ((y - b) / sy) ** 2), nu = 52, nv = 54, P = [], C = [], U = [], I = [];
   for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
     const t = i / nu * 2 - 1, az = Math.PI * Math.sign(t) * (0.42 * Math.abs(t) + 0.58 * Math.abs(t) ** 2.4), v = j / nv, ph = Math.PI * (v + 0.055 * Math.sin(v * 6.283)), sp = Math.sin(ph); let x = Math.sin(az) * sp, y = Math.cos(ph), z = -Math.cos(az) * sp;
     const F = smooth(0.05, 0.5, -z); x *= 0.079 * wide; y *= 0.122; z *= 0.098; const low = smooth(-0.015, -0.1, y);
     x *= 1 - 0.24 * low * (2 - jaw); if (z > 0) { z *= 1 - 0.35 * low; } else z -= 0.012 * low * F; if (y > 0.03) x *= 1.02;
     const X = Math.abs(x), yT = y; let d = 0;
-    d += -0.0135 * G(X, y, 0.031, 0.004, 0.0165, 0.0115) + 0.0065 * G(X, y, 0.03, 0.0265, 0.022, 0.0075) - 0.004 * G(x, y, 0, 0.02, 0.009, 0.01);
+    d += -0.0135 * G(X, y, 0.031, 0.004, 0.0165, 0.0115) - 0.0045 * G(X, y, 0.031, 0.003, 0.0125, 0.008) + 0.0065 * G(X, y, 0.03, 0.0265, 0.022, 0.0075) - 0.004 * G(x, y, 0, 0.02, 0.009, 0.01);
     { const k = clamp((0.016 - y) / 0.05, 0, 1), on = smooth(0.026, 0.012, y) * smooth(-0.043, -0.035, y); d += nose * on * lerp(0.006, 0.026, k ** 1.15) * Math.exp(-((x / lerp(0.0075, 0.0105, k)) ** 2)); d += 0.0085 * G(X, y, 0.0125, -0.0315, 0.0062, 0.0065); d -= 0.004 * G(X, y, 0.0065, -0.0405, 0.0035, 0.003); }
     d += 0.0055 * G(X, y, 0.047, -0.017, 0.017, 0.013) - 0.004 * G(X, y, 0.044, -0.05, 0.014, 0.018) + 0.007 * G(x, y, 0, -0.058, 0.026, 0.017);
     d += 0.0045 * G(x, y, 0, -0.0565, 0.019, 0.0042) + 0.0052 * G(x, y, 0, -0.0675, 0.017, 0.0048) - 0.0055 * G(x, y, 0, -0.062, 0.023, 0.0017) - 0.0035 * G(x, y, 0, -0.077, 0.015, 0.0045) + 0.008 * G(x, y, 0, -0.096, 0.017, 0.012);
-    d -= 0.0022 * G(X - 0.24 * (-0.035 - y), y, 0.026, -0.045, 0.0035, 0.014);   // the folds from the nose to the mouth
+    d -= 0.0016 * G(X - 0.3 * (-0.045 - y), y, 0.0235, -0.047, 0.0045, 0.012);   // the folds from the nose to the mouth
     let c = base.slice(); const mix = (k, q) => { c = c.map((e, i) => e + (q[i] - e) * clamp(k, 0, 1)); };
-    const s = 1 + 0.06 * sdN(x * 90, y * 90, z * 90) - 0.32 * G(X, y, 0.031, 0.002, 0.02, 0.013) * F - 0.18 * G(X, y, 0.012, -0.041, 0.012, 0.005) * F; c = [c[0] * s, c[1] * s * (1 - 0.06 * G(X, y, 0.04, -0.018, 0.024, 0.02)), c[2] * s * (1 - 0.1 * G(X, y, 0.04, -0.018, 0.024, 0.02))];
+    const s = 1 + 0.06 * sdN(x * 90, y * 90, z * 90) - 0.2 * G(X, y, 0.031, 0.002, 0.02, 0.013) * F - 0.18 * G(X, y, 0.012, -0.041, 0.012, 0.005) * F; c = [c[0] * s, c[1] * s * (1 - 0.06 * G(X, y, 0.04, -0.018, 0.024, 0.02)), c[2] * s * (1 - 0.1 * G(X, y, 0.04, -0.018, 0.024, 0.02))];
     const hl = z > -0.035 - 0.25 * Math.max(0, y - 0.02) ? smooth(-0.03, -0.01, y + z * 0.35 - (z < 0.01 ? 0.02 : 0)) : smooth(0.066, 0.078, y); mix(hl * 0.94, hair.map(e => e * (0.8 + 0.5 * R())));
     const bz = smooth(-0.036, -0.056, y + 0.35 * Math.max(0, X - 0.05)) * smooth(0.02, -0.01, z) + smooth(0.6, 0.9, G(x, y, 0, -0.049, 0.03, 0.006)) * F, lip = G(x, y, 0, -0.062, 0.021, 0.0075);
-    if (beard) { const k = clamp(bz, 0, 1) * clamp(1 - lip * 2.2, 0, 1) * (Math.abs(x) < 0.025 && yT > -0.074 ? 0.25 : 1); d += k * 0.017 * beard * (0.75 + 0.5 * R()); y -= k * 0.034 * beard * low; mix(k * 0.97, hair.map(e => e * (0.7 + 0.7 * R()))); } else mix(clamp(bz, 0, 1) * (1 - lip) * stub, hair.map(e => e * 0.9 + 0.02));
+    if (beard) { const k = clamp(bz, 0, 1) * clamp(1 - lip * 2.2, 0, 1) * (1 - 0.75 * smooth(0.031, 0.021, Math.abs(x)) * smooth(-0.08, -0.07, yT)); d += k * 0.017 * beard * (1 + 0.16 * sdN(x * 420, y * 60, 2)); y -= k * 0.034 * beard * low; mix(k * 0.97, hair.map(e => e * (0.7 + 0.7 * R()))); } else mix(clamp(bz, 0, 1) * (1 - lip) * stub, hair.map(e => e * 0.9 + 0.02));
     mix(0.2 * (0.5 + 0.5 * sdN(x * 60 + 5, y * 45, z * 60)), sdLin(0xb79a72));   // dust on sweat
     const l = Math.hypot(x, y * 0.4, z) || 1; P.push(x + x / l * d * 0.35, y, z - F * d - (1 - F) * (z / l) * -d * 0.5); C.push(...c); z < 0.005 ? U.push(clamp((x + SD_FX) / (2 * SD_FX), 0, 1), clamp(1 - (SD_FY - yT) / SD_FH, 0, 1)) : U.push(0, 1);
   }
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, d = a + nu + 1, e = d + 1; I.push(a, d, b, b, d, e); }
-  const g = sdGeo(P, U, C, I), N = g.attributes.normal; let sg = 0; for (let i = 0; i < 300; i++) { const q = 500 + i; sg += N.getX(q) * P[q * 3] + N.getY(q) * P[q * 3 + 1] + N.getZ(q) * P[q * 3 + 2]; } if (sg < 0) { I.reverse(); g.setIndex(I); g.computeVertexNormals(); }
+  const g = sdGeo(P, U, C, I), N = g.attributes.normal; let sg = 0; for (let i = 0; i < 300; i++) { const q = 1100 + i; sg += N.getX(q) * P[q * 3] + N.getY(q) * P[q * 3 + 1] + N.getZ(q) * P[q * 3 + 2]; } if (sg < 0) { I.reverse(); g.setIndex(I); g.computeVertexNormals(); }
   const h = o.head; part(h, g, sdFace(muj, Math.floor(R() * 5)));
-  const paint = (q, f) => { const p = q.attributes.position, n = []; for (let i = 0; i < p.count; i++) n.push(...f(p.getX(i), p.getY(i), p.getZ(i))); q.setAttribute('color', new THREE.Float32BufferAttribute(n, 3)); return q; }, iris = sdLin(muj ? 0x3a2412 : sdP([0x4d6a7c, 0x4a3a22, 0x57684a])), dk = base.map(e => e * 0.62);
+  const paint = (q, f) => { const p = q.attributes.position, n = []; for (let i = 0; i < p.count; i++) n.push(...f(p.getX(i), p.getY(i), p.getZ(i))); q.setAttribute('color', new THREE.Float32BufferAttribute(n, 3)); return q; }, eye = muj ? sdP([0, 0, 2]) : sdP([1, 1, 0, 2, 3]), lidC = base.map(e => e * 0.86);
   for (const s of [-1, 1]) {
-    part(h, paint(new THREE.SphereGeometry(0.0118, 12, 9).rotateX(Math.PI / 2), (x, y, z) => { const r = Math.hypot(x, y); return z < 0 && r < 0.0022 ? [0.005, 0.005, 0.005] : z < 0 && r < 0.0054 ? iris : [0.27, 0.235, 0.21]; }), SD.eye, s * 0.031 * wide, 0.003, -0.0692);
-    const lid = (a, l, rx) => part(h, paint(new THREE.SphereGeometry(0.0131, 10, 5, 0, Math.PI * 2, 0, a), () => l), SD.skin, s * 0.031 * wide, 0.003, -0.0689, rx, 0, 0); lid(1.3, dk.map(e => e * 1.25), -0.1); lid(1.2, dk.map(e => e * 1.35), Math.PI + 0.1);
+    { const g = new THREE.SphereGeometry(0.0118, 18, 14); g.scale(1.23, 1, 1); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (eye + 0.5 + clamp(p.getX(i) / 0.0145, -0.97, 0.97) * 0.5) / 4, 0.5 + p.getY(i) / 0.0145 * 0.5); part(h, g, sdEyes(), s * 0.031 * wide, 0.003, -0.0692); }
+    part(h, sdLid(true, s, lidC), SD.skin, s * 0.031 * wide, 0.003, -0.0692); part(h, sdLid(false, s, lidC), SD.skin, s * 0.031 * wide, 0.003, -0.0692);
     const e = new THREE.SphereGeometry(0.03, 9, 8); e.scale(0.32, 1, 0.62); part(h, paint(e, (x, y, z) => base.map(q => q * (0.72 + 0.35 * Math.min(1, Math.hypot(y, z * 1.6) / 0.03)))), SD.skin, s * 0.079 * wide, -0.006, 0.012, 0.15, s * 0.32, 0);
   }
   part(h, sdLoft([[-0.045, 0.05, 0.055, 0, 0.016], [-0.09, 0.053, 0.057, 0, 0.018], [-0.13, 0.062, 0.062, 0, 0.014], [-0.17, 0.078, 0.068, 0, 0.012]], { seg: 12, f: (a, y) => 0.004 * Math.max(0, Math.cos((a - 0.5) * 3)) * (a < 1.2 || a > 5.1 ? 1 : 0), c: (a, y) => base.map(e => e * lerp(0.62, 0.95, smooth(-0.05, -0.12, y))) }), SD.skin);
@@ -131,7 +163,7 @@ function sdHat(o, hat, cl) {
   }
   if (hat === 'pakol') { part(h, sdLoft([[0.118, 0.004, 0.004], [0.117, 0.06, 0.066], [0.108, 0.1, 0.112], [0.09, 0.112, 0.124], [0.083, 0.111, 0.123]], { seg: 22, step: 0.02, f: (a, y) => 0.003 * sdN(a * 3, y * 60, 5) }), cl); for (const [y, r] of [[0.075, 0.108], [0.056, 0.106], [0.04, 0.102]]) { const g = new THREE.TorusGeometry(r, 0.0165, 8, 24); g.rotateX(Math.PI / 2); g.scale(0.95, 0.78, 1.08); part(h, g, cl, 0, y, 0.002, sdA(-0.05, 0.05)); } return; }
   if (hat === 'turban') {
-    part(h, sdLoft([[0.142, 0.004, 0.004], [0.135, 0.06, 0.066], [0.1, 0.098, 0.108], [0.05, 0.1, 0.112]], { seg: 18, step: 0.02 }), cl); for (let i = 0; i < 7; i++) { const g = new THREE.TorusGeometry(0.104 - Math.abs(i - 2) * 0.0035, 0.021, 8, 26), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), a = Math.atan2(y, x); p.setZ(k, p.getZ(k) + 0.006 * Math.sin(a * 5 + i)); } g.computeVertexNormals(); g.rotateX(Math.PI / 2); g.scale(0.96, 0.95, 1.06); part(h, g, cl, 0, 0.044 + i * 0.013, 0.002, (i % 2 ? 0.2 : -0.17) + sdA(-0.04, 0.04), 0, (i % 3 - 1) * 0.13); }
+    part(h, sdLoft([[0.142, 0.004, 0.004], [0.135, 0.06, 0.066], [0.1, 0.098, 0.108], [0.05, 0.1, 0.112]], { seg: 18, step: 0.02 }), cl); for (let i = 0; i < 7; i++) { const g = new THREE.TorusGeometry(0.104 - Math.abs(i - 2) * 0.0035, 0.021, 8, 26), p = g.attributes.position; for (let k = 0; k < p.count; k++) { const x = p.getX(k), y = p.getY(k), a = Math.atan2(y, x); p.setZ(k, p.getZ(k) + 0.006 * Math.sin(a * 5 + i)); } g.computeVertexNormals(); g.rotateX(Math.PI / 2); g.scale(0.96, 0.95, 1.06); part(h, g, cl, 0, 0.044 + i * 0.013, 0.002, (i ? i % 2 ? 0.2 : -0.17 : 0.03) + sdA(-0.04, 0.04), 0, (i % 3 - 1) * 0.13); }
     part(h, sdLoft([[0.06, 0.03, 0.012, 0.05, 0.105], [-0.05, 0.036, 0.012, 0.06, 0.112], [-0.2, 0.042, 0.01, 0.07, 0.135]], { seg: 10, f: (a, y) => 0.004 * Math.sin(a * 4 + y * 20) }), cl);
   }
 }
@@ -142,7 +174,7 @@ function sdMan(o) {
   // off with the plain figure; keep the hat of a crew, the grass of a sniper
   const keep = m => m.userData.gh; for (const g of [torso, ...legs.flatMap(l => [l.th, l.kn]), ...arms.flatMap(a => [a.sh, a.el])]) for (const m of [...g.children]) if (m.isMesh && !keep(m)) g.remove(m);
   const own = ['panama', 'helmet', 'pilot', 'pakol', 'turban', 'ushanka'].includes(hat), skinM = o.skinM; for (const m of [...head.children]) if (m.isMesh && !keep(m) && (own || m.material === skinM || side === 'muj' && m.material.color.getHex() === smat(0x1d1813).color.getHex())) head.remove(m);
-  const S = sdHead(side, o); if (hat === 'vdv') { /* the gaiter and goggles of vdvHead cover the face */ } else { const n = head.children.length; sdHat(o, hat, look.camo && sov ? cl : hat === 'panama' || hat === 'helmet' ? cl : o.hatM); if (own) for (const m of head.children.slice(n)) m.position.y += hat === 'helmet' ? 0.007 : 0.014; }
+  const S = sdHead(side, o); if (hat === 'vdv') { /* the gaiter and goggles of vdvHead cover the face */ } else { const n = head.children.length; sdHat(o, hat, look.camo && sov ? cl : hat === 'panama' || hat === 'helmet' ? cl : o.hatM); if (own) for (const m of head.children.slice(n)) m.position.y += hat === 'helmet' ? 0.021 : 0.014; }
   const ph = sdA(0, 6), fold = (k, y0, y1, amp) => (a, y) => amp * smooth(y0, (y0 + y1) / 2, y) * smooth(y1, (y0 + y1) / 2, y) * Math.sin(y * k + 1.8 * Math.sin(a + ph) + 0.8 * Math.sin(a * 2 + ph * 2)), dust = q => [1 + 0.28 * q, 1 + 0.22 * q, 1 + 0.1 * q];
   // legs
   const bt = sov ? smat(sdP([0x2a241e, 0x352a20]), 0.62) : smat(sdP([0x5a4230, 0x44342a]), 0.7), sole = smat(0x15130f, 0.9), bag = sov ? 0 : 0.016;
