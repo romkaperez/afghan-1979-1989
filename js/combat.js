@@ -449,7 +449,7 @@ function fireBullet(o, dir, cal, shooter, spread = 0) {
 const _bd = V3();
 function updateBullets(dt) {
   if (!dt) return; const L = BUL.list, deep = PIT.deep; let n = 0;
-  try { for (let i = 0; i < L.length; i++) { const b = L[i]; if (!b.dead) { PIT.deep = b.deep; bulStep(b, dt); } } } finally { PIT.deep = deep; }
+  try { for (let i = 0; i < L.length; i++) { const b = L[i]; if (!b.dead) { PIT.deep = b.deep; try { bulStep(b, dt); } catch (e) { b.dead = true; guardErr('bullet', e); } } } } finally { PIT.deep = deep; }
   for (const b of L) if (!b.dead) L[n++] = b; L.length = n;
 }
 function bulStep(b, dt) {
@@ -686,9 +686,9 @@ function flareChance(p, tg) {
 function updateProjectiles(dt) {
   updateBullets(dt); updateFibers(dt);
   for (let i = PROJ.length - 1; i >= 0; i--) {
-    const p = PROJ[i], S = p.S; p.t += dt;
+    const p = PROJ[i]; if (!p) continue; const S = p.S; PROJ.cur = p; p.t += dt;
     if (p.down) {   // shot down: it bursts in the air where it was hit, a burning trail of smoke falls after it
-      onProjDown(p); projBurst(p); PROJ.splice(i, 1);
+      PROJ.splice(i, 1); onProjDown(p); projBurst(p);   // out of the list first: a burst that fails must not come again
       if (p.downBy && (p.downBy.isPlayer || p.downBy.player)) HUD.msg(tr('projDown'));
       continue;
     }
@@ -742,11 +742,12 @@ function updateProjectiles(dt) {
     if (S.bounce) {
       if (hit && hit.type !== 'unit') { p.pos.addScaledVector(_v1, Math.max(0, hit.t - 0.1)); const n = hit.type === 'ground' ? normalAt(p.pos.x, p.pos.z, V3()) : _v1.clone().negate(); p.vel.reflect(n).multiplyScalar(0.35); hit = null; }
       else p.pos.addScaledVector(p.vel, dt);
-      if (p.t > S.life) { explode(p, p.pos); PROJ.splice(i, 1); continue; }
+      if (p.t > S.life) { PROJ.splice(i, 1); explode(p, p.pos); continue; }
     } else if (hit || p.t > S.life) {
       if (hit) p.pos.addScaledVector(_v1, hit.t);
+      PROJ.splice(i, 1);
       if (hit && hit.type === 'unit' && hit.u) damage(hit.u, S.dmg * (S.kind === 'ap' ? 1 : 0.6), S.kind, p.owner, 'body', _v1.clone());
-      explode(p, p.pos, hit); PROJ.splice(i, 1); continue;
+      explode(p, p.pos, hit); continue;
     } else p.pos.addScaledVector(p.vel, dt);
     p.mesh.position.copy(p.pos); if (p.vel.lengthSq() > 1) p.mesh.lookAt(_v2.copy(p.pos).sub(p.vel));
     if (S.trail && p.t > 0.02) {

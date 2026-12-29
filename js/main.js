@@ -458,27 +458,30 @@ function autoRes(dt) {
   const k = fps < 40 ? Math.max(0.55, RES.k - 0.1) : fps > 57 ? Math.min(1, RES.k + 0.05) : RES.k;
   if (k !== RES.k) { RES.k = k; renderer.setPixelRatio(RES.base * k); renderer.setSize(innerWidth, innerHeight); }
 }
+// the battle itself: one part that fails does not stop the others (guard.js)
+function battleStep(dt) {
+  guard('units', () => updateUnits(dt)); try { updateProjectiles(dt); } catch (e) { guardProj(e); } guard('fx', () => updateFx(dt)); guard('sound', () => updateSonic(dt));
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const dt0 = Math.max(0, (now - last) / 1000); let dt = Math.min(0.05, dt0); last = now;
-  fpsN++; fpsT += dt0; if (fpsT > 0.5) { $('fps').textContent = (fpsN / fpsT).toFixed(0) + ' FPS'; fpsN = fpsT = 0; }
+  fpsN++; fpsT += dt0; if (fpsT > 0.5) { $('fps').textContent = (fpsN / fpsT).toFixed(0) + ' FPS' + (GRD.n ? ' · ' + GRD.n + ' err · ' + GRD.last : ''); fpsN = fpsT = 0; }
   if (CHEAT.slow && GAME.state === 'play') dt *= 0.35;
   const netRun = MP.on && GAME.state === 'pause';
   if (GAME.state === 'play' || GAME.state === 'end' || netRun) {
     GAME.t += dt;
-    try { updatePlayer(dt); } catch (e) { console.error(e); }   // one bad frame of the player must not stop the battle
-    updateUnits(dt); updateProjectiles(dt); updateFx(dt); updateSonic(dt);
-    if (GAME.state === 'play' || netRun) updateMission(dt);
-    if (GAME.state === 'play') HUD.update(dt);
+    guard('player', () => updatePlayer(dt)); battleStep(dt);
+    if (GAME.state === 'play' || netRun) guard('mission', () => updateMission(dt));
+    if (GAME.state === 'play') guard('hud', () => HUD.update(dt));
   } else if (GAME.state === 'respawn') {
     // the battle goes on while the player chooses the next loadout
-    GAME.t += dt; updateUnits(dt); updateProjectiles(dt); updateFx(dt); updateSonic(dt); updateMission(dt); specCam(dt); followSun(camera.position);
-    followSun(PL.veh ? PL.veh.pos : PL.body ? PL.body.pos : camera.position);
+    GAME.t += dt; battleStep(dt); guard('mission', () => updateMission(dt)); guard('camera', () => { specCam(dt); followSun(camera.position); followSun(PL.veh ? PL.veh.pos : PL.body ? PL.body.pos : camera.position); });
   } else if (GAME.state === 'menu') {
-    updateUnits(dt); updateProjectiles(dt); updateFx(dt); updateSonic(dt); demoCam(dt); followSun(camera.position);
+    battleStep(dt); guard('camera', () => { demoCam(dt); followSun(camera.position); });
   }
-  if (MP.on && typeof netTick === 'function') netTick(dt);
-  RADIO.update(dt); updateGrass(dt, camera.position); updateAtmo(dt); warFrame(dt); updateLamps(dt); evacUpdate(dt); artyUpdate(dt); supUpdate(dt); lightsUpdate(dt); autoRes(dt); renderFrame(dt);
+  if (MP.on && typeof netTick === 'function') guard('net', () => netTick(dt));
+  guard('radio', () => RADIO.update(dt)); guard('grass', () => updateGrass(dt, camera.position)); guard('sky', () => updateAtmo(dt)); guard('war', () => warFrame(dt)); guard('lamps', () => updateLamps(dt)); guard('evac', () => evacUpdate(dt));
+  guard('arty', () => artyUpdate(dt)); guard('supply', () => supUpdate(dt)); guard('lights', () => lightsUpdate(dt)); guard('res', () => autoRes(dt)); guardDraw(dt);
 }
 function boot() {
   buildMap('pass');

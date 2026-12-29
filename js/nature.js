@@ -216,10 +216,19 @@ function natSnowInit() {
 // grains of snow that flash as you move, close by and only in the light
 function NAT_GLINT(p, k) { return `#include <emissivemap_fragment>
   { float gd = length(vViewPosition), gk = (${k}) * (1.0 - smoothstep(5.0, 16.0, gd)); if (gk > 0.01) { vec2 gc = floor(${p} * 70.0); float a = fract(sin(dot(mod(gc, 512.0), vec2(12.9898, 78.233))) * 43758.5453), b = fract(a * 91.7 + dot(normalize(vViewPosition), vec3(7.0, 11.0, 5.0)) * 2.0); totalEmissiveRadiance += vec3(0.55, 0.6, 0.7) * step(0.985, a) * step(0.86, b) * gk * NAT_L; } }`.replace('NAT_L', '0.8 * min(1.0, directionalLights[0].color.r * 0.5)'); }
+// a new or a filled-in dugout: only the snow round it is laid again, and one far away changes nothing (the bots dig all the time)
+function natPits(p, N, c) {
+  const L = PIT.list; if (NS.pl === L && NS.pn === L.length) return; NS.pl = L; NS.pn = L.length;
+  const was = NS.ps || new Set(), now = NS.ps = new Set(L), ch = L.filter(q => !was.has(q)); for (const q of was) if (!now.has(q)) ch.push(q);
+  for (const q of ch) {
+    const r = Math.hypot(q.hl, q.hw) + 6; if (Math.max(Math.abs(q.cx - p.x), Math.abs(q.cz - p.z)) > N * c / 2 + r + 4) continue; NS.k = null;
+    for (let b = Math.floor((q.cz - r) / c); b <= (q.cz + r) / c; b++) for (let a = Math.floor((q.cx - r) / c); a <= (q.cx + r) / c; a++) NS.id[(((b % N) + N) % N) * N + ((a % N) + N) % N] = 1e15;
+  }
+}
 function natSnow(p) {
   const s = NAT.sh; if (!s) return; const gy = groundH(p.x, p.z); s.visible = p.y - gy < 70 && p.y > gy - 1; if (!s.visible) return;
-  NS.cam.value.set(p.x, p.z); const N = NS.N, c = NS.c, i0 = Math.round(p.x / c / 8) * 8 - N / 2, j0 = Math.round(p.z / c / 8) * 8 - N / 2, key = i0 + '|' + j0 + '|' + PIT.list.length; if (key === NS.k) return;
-  if (NS.pits !== PIT.list.length) { NS.pits = PIT.list.length; NS.id.fill(1e15); } NS.k = key;
+  NS.cam.value.set(p.x, p.z); const N = NS.N, c = NS.c, i0 = Math.round(p.x / c / 8) * 8 - N / 2, j0 = Math.round(p.z / c / 8) * 8 - N / 2, key = i0 + '|' + j0; natPits(p, N, c); if (key === NS.k) return;
+  NS.k = key;
   const { H, D, G, id } = NS, P = s.geometry.attributes.position.array, Q = s.geometry.attributes.normal.array, S = s.geometry.attributes.sD.array; let v = 0;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++, v++) {
     const a = i0 + i, b = j0 + j, t = (((b % N) + N) % N) * N + ((a % N) + N) % N, k = a * 1e6 + b, x = a * c, z = b * c;

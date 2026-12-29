@@ -641,8 +641,10 @@ function updateUnits(dt) {
     if (u.gone) { removeUnit(u); continue; }
     if (u.isPlayer) continue;
     if (u.voice && !u.alive && !u.falling) { killVoice(u.voice); u.voice = null; }   // no engine left running in a wreck
+    try {
     if (u.mirror || u.remote) { netPose(u, dt); continue; }   // another player's unit, or the host's unit on a guest's screen
     if (u.kind === 'man') { updateMan(u, dt); if (u.m.body) u.m.body.visible = (PL && PL.zoom) || camera.position.distanceToSquared(u.pos) < (650 * Math.min(1.5, drawK())) ** 2; } else updateVeh(u, dt);
+    } catch (e) { guardUnit(u, e); continue; }
     // dead soldiers fade out after a while so the battlefield does not fill up
     if (u.kind === 'man' && !u.alive && u.deadT > 90) removeUnit(u);
     if (u.kind === 'veh' && !u.alive && !u.falling && u !== PL.veh) { u.wreckT = (u.wreckT || 0) + dt; if (u.wreckT > 150) removeUnit(u); }

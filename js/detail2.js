@@ -247,11 +247,14 @@ function manBake(body) {
 }
 
 // Men are built once per look and then copied: the copies share the geometry, so a spawned squad costs next to nothing.
-let D2_T = 0; const D2_MEN = new Map(), _buildSoldier = buildSoldier;
+const D2_MEN = new Map(), D2_AI = new WeakSet(), _buildSoldier = buildSoldier;
 buildSoldier = function (side, weapon, look = {}) {
-  const key = side + weapon + JSON.stringify(look); let A = D2_MEN.get(key); if (!A) D2_MEN.set(key, A = []);
-  const now = performance.now(), calm = GAME.state !== 'play' || now - D2_T > 2500;   // in battle a new variant at most every 2.5 s: building one takes a moment
-  let P; if (!A.length || calm && A.length < (side === 'muj' ? 6 : 3)) { P = _buildSoldier(side, weapon, look); P.lod = LODS.pop(); A.push(P); D2_T = performance.now(); } else P = pick(A);
+  const key = side + weapon + JSON.stringify(look); let A = D2_MEN.get(key); if (!A) D2_MEN.set(key, A = []); A.map = MAP;
+  const calm = GAME.state !== 'play' && GAME.state !== 'respawn';   // more variants of a look are made only while loading: building one stops the picture for a moment
+  if (!A.length && !calm && D2_AI.has(look)) {   // in battle a bot of a look not seen yet comes in one that is ready, with the same weapon
+    const L = []; for (const [k, v] of D2_MEN) if (v.length && v.map === MAP && k.startsWith(side + weapon + '{')) L.push(v); if (L.length) A = pick(L);
+  }
+  let P; if (!A.length || calm && A.length < (side === 'muj' ? 6 : 3)) { P = _buildSoldier(side, weapon, look); P.lod = LODS.pop(); A.push(P); } else P = pick(A);
   const root = P.root.clone(true), map = new Map(), walk = (a, b) => { map.set(a, b); for (let i = 0; i < a.children.length; i++) walk(a.children[i], b.children[i]); }; walk(P.root, root); const f = o => map.get(o), l = P.lod;
   LODS.push({ root: f(l.root), N: l.N.map(f), F: l.F.map(f), d2: l.d2, far: false, miss: 0 });
   return { root, body: f(P.body), hip: f(P.hip), torso: f(P.torso), head: f(P.head), legs: P.legs.map(q => ({ th: f(q.th), kn: f(q.kn) })), arms: P.arms.map(q => ({ sh: f(q.sh), el: f(q.el) })), gun: f(P.gun), ph: Math.random() * 6 };

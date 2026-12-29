@@ -29,7 +29,23 @@ function spdWarm() {
     if (P.length) { for (const m of mats) m.dispose(); renderer.compile(scene, camera); }
   } catch (e) { console.error(e); } finally { delete scene.traverse; renderer.setRenderTarget(rt); }
 }
-const _spdStart = startMission; startMission = function (...a) { const r = _spdStart(...a); lightsUpdate(0); spdWarm(); return r; };
+// the men of both sides are built behind the loading screen too, several faces for every weapon; in battle they are only copied (detail2.js)
+{ const mark = l => { if (l && typeof l === 'object') D2_AI.add(l); return l; }, ai = aiLook, br = brLook; aiLook = (...a) => mark(ai(...a)); brLook = (...a) => mark(br(...a)); }
+function spdMen(war) {
+  const t = performance.now(), W = ['ak', 'ak', 'rpg', 'ak', 'pkm', 'svd', 'ak', 'stinger', 'bur'], R = war ? ['storm', 'hold', 'push', 'scout'] : [undefined]; let k = 0;
+  for (let i = 0; i < 54 && performance.now() - t < 2500; i++) for (const s of ['sov', 'muj']) {
+    const w = W[i % W.length]; if (w === 'bur' && s === 'sov') continue; const r = R[(i / 2 | 0) % R.length], n = LODS.length; buildSoldier(s, w, r ? brLook(s, w, r) : aiLook(s, w)); LODS.length = n; k++;
+  }
+  return k;
+}
+// the first machine of a kind takes a moment too (its small parts are made and kept): one of each is made here and thrown away
+function spdVeh(def) {
+  const t = performance.now(), L = new Set(); for (const s of ['sov', 'muj']) { const F = def.force[s]; for (const k of ['veh', 'air', 'aa']) for (const q of F[k] || []) L.add(q); }
+  for (const q of ['tu22', 'b52', 'zil', 'fuel', 'il76', 'c130']) L.add(q); let n = 0;
+  for (const q of L) if (VSPEC[q] && !DET.cache[q] && performance.now() - t < 2500) guard('veh ' + q, () => { const k = LODS.length; VSPEC[q].build(); LODS.length = k; n++; });
+  return n;
+}
+const _spdStart = startMission; startMission = function (...a) { const r = _spdStart(...a); lightsUpdate(0); guard('men', () => { spdMen(a[0] && a[0].war); spdVeh(a[0]); }); spdWarm(); return r; };
 // how fast the game really runs: gfx.js and effects.js spare a slow computer the shadows and the mirror of every other frame
 const _spdFrame = renderFrame; renderFrame = function (dt) {
   const n = performance.now(); if (SPD.t) SPD.fps += (1000 / Math.max(1, n - SPD.t) - SPD.fps) * 0.03; SPD.t = n; _spdFrame(dt);
