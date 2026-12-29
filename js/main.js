@@ -243,7 +243,7 @@ function show(id) { for (const e of document.querySelectorAll('.screen')) e.styl
 function i18n() { for (const e of document.querySelectorAll('[data-t]')) e.textContent = tr(e.dataset.t); }
 function mainMenu() {
   GAME.state = 'menu'; if (document.pointerLockElement) document.exitPointerLock();
-  i18n(); show('mMain'); demoScene();
+  i18n(); show('mMain'); demoScene(); if (VIEW.root) VIEW.root.visible = false;
 }
 function missionMenu(side) {
   GAME.side = side; const box = $('mList'); box.innerHTML = '';

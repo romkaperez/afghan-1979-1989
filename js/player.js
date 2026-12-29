@@ -42,7 +42,7 @@ function wName(slot) {
 const VIEW = { pri: null, rpg: null, stinger: null, mine: null, root: new THREE.Group() };
 camera.add(VIEW.root);
 function setupViewModels(side) {
-  VIEW.root.clear();
+  VIEW.root.clear(); VIEW.root.visible = true;
   VIEW.pri = buildViewGun(side, priSpec().view, PL.camo ? camoMat(PL.camo) : null); VIEW.rpg = side === 'muj' ? buildViewCG() : buildViewRPG(); VIEW.stinger = buildViewStinger();
   VIEW.mine = new THREE.Group(); const mn = buildMine(side === 'muj' ? 'm15' : 'tm62'); mn.scale.setScalar(1.4); mn.rotation.x = 0.5; VIEW.mine.add(mn);
   VIEW.wire = new THREE.Group(); { const st = part(VIEW.wire, CYL(0.015, 0.02, 0.45, 5), smat(0x6b4a2c), 0, 0, 0); const g = new THREE.SphereGeometry(0.05, 8, 6); g.scale(1, 1.3, 1); part(VIEW.wire, g, smat(0x3f4a2e), 0, 0.25, 0); }

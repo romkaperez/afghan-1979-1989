@@ -51,7 +51,7 @@ function tchSlots() {
   const foot = TCH.mode === 'foot', list = STRIKE.open || SUP.open;
   for (const b of TCH.btn) {
     if (!/^Digit/.test(b.dataset.w)) continue; const n = +b.dataset.w.slice(5), s = WSLOT[n - 1], own = foot && n > 0 && s && PL.weapons && PL.weapons[s];
-    const tk = !foot && !list && n > 0 && n < 5 && tkIs(PL.veh), nm = tk ? Lx(TK_S[n - 1]) + ' ' + tkOf(PL.veh).n[n - 1] : !foot || list ? '' : own ? wName(s) : n === 8 ? tr('bnName') : n === 9 ? tr('ration') + ' ' + (PL.food || 0) : n === 0 && GAME.mission && GAME.mission.nuke ? Lx({ ru: 'Маска', uk: 'Маска', en: 'Mask' }) : '', show = list || !foot && n > 0 && n < 7 || !!nm, k = n + nm;
+    const tk = !foot && !list && n > 0 && tkIs(PL.veh) && n <= tkL(PL.veh).length, nm = tk ? Lx(TK_S[tkL(PL.veh)[n - 1]]) + ' ' + tkOf(PL.veh).n[n - 1] : !foot || list ? '' : own ? wName(s) : n === 8 ? tr('bnName') : n === 9 ? tr('ration') + ' ' + (PL.food || 0) : n === 0 && GAME.mission && GAME.mission.nuke ? Lx({ ru: 'Маска', uk: 'Маска', en: 'Mask' }) : '', show = list || !foot && n > 0 && n < 7 || !!nm, k = n + nm;
     b.style.display = show ? '' : 'none'; if (b.dataset.k !== k) { b.dataset.k = k; b.innerHTML = `<span>${n}</span>` + (nm ? `<i>${nm}</i>` : ''); } b.classList.toggle('cur', tk ? tkOf(PL.veh).k === n - 1 : !!own && PL.w === s);
   }
 }
