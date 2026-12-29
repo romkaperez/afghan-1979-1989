@@ -1,7 +1,7 @@
 'use strict';
 // ======================= CHEAT CODES =======================
 // The key left of 1 (~, Ё) opens a line to type a code in: day or night. In the big war the clock jumps and runs on; on
-// the other maps the hour stands still. In a network game only the host's codes work, and his guests see the same sky.
+// the other maps the hour stands still. Whether codes work at all, alone and in a network game: cheatnet.js.
 const CHEAT = { hold: null, snow: 1, god: false, ammo: false, speed: false, jump: false, slow: false, call: false, v: null };
 const CHEAT_WORDS = {};
 const cheatAdd = (id, words) => { for (const w of words.split(' ')) CHEAT_WORDS[w] = id; };
@@ -50,11 +50,10 @@ addEventListener('keydown', e => {
 }, true);
 function cheatRun(w) {
   const k = cheatWord(w); if (!k) { HUD.msg(tr('chNo')); return; }
-  const net = MP.on && netLive();
-  if (net && MP.client) { HUD.msg(tr('chHost')); return; }
-  if (net && k !== 'day' && k !== 'night') { HUD.msg(tr('chSolo')); return; }   // no advantage over other players
+
+
   SND.click();
-  if (k === 'day' || k === 'night') { setDayTime(k); if (net) NET.ev.push(['td', k === 'night' ? 1 : 0]); HUD.msg(tr(k === 'night' ? 'chNight' : 'chDay')); return; }
+  if (k === 'day' || k === 'night') { setDayTime(k); HUD.msg(tr(k === 'night' ? 'chNight' : 'chDay')); return; }
   if (k === 'rain' || k === 'clear' || k === 'fog') { cheatWeather(k); HUD.msg(tr('chOk')); return; }
   if (k === 'help') { cheatList(); return; }
   if (k in CHEAT) { CHEAT[k] = !CHEAT[k]; CHEAT.v = null; HUD.msg(tr('ch_' + k) + ': ' + tr(CHEAT[k] ? 'chOn' : 'chOff')); return; }
@@ -75,7 +74,7 @@ function cheatVeh(type) {
   const q = air ? { x: B.pos.x, z: B.pos.z } : freeSpot(B.pos.x + fx * 13, B.pos.z + fz * 13, 6);
   const u = addVeh(type, PL.side, q.x, q.z, PL.yaw, air ? { alt: S.high ? 1000 : S.cls === 'plane' ? 400 : 40 } : {});
   if (S.cls === 'plane') { u.speed = S.maxV * 0.6; u.thr = 0.7; }
-  const arm = applyArm(u, null); u.armId = arm && arm.id; u.flares0 = 8; u.crew = false;
+  const arm = applyArm(u, null); u.armId = arm && arm.id; u.flares0 = 8; u.crew = false; if (MP.client) u.own = true;
   if (air) { enterVeh(u); PL.camPitch = -0.1; } else HUD.msg(tr('chVeh'));
 }
 function cheatWeather(k) {
@@ -144,10 +143,10 @@ const _chStop = cycleStop;
 cycleStop = function () { CHEAT.hold = null; _chStop(); };
 
 const CHEAT_STR = {
-  ru: { chNuke: 'Код работает только в «Ядерной эскалации»', chNo: 'Нет такого кода', chHost: 'Коды вводит только хозяин игры', chDay: 'Код принят: день', chNight: 'Код принят: ночь', chSolo: 'В сетевой игре работают только день и ночь', chOk: 'Код принят', chOn: 'вкл', chOff: 'выкл', chFoot: 'Сначала выйди: код для пешего на суше', chVeh: 'Машина рядом: подойди и нажми E', chKill: 'Уничтожено рядом: %', ch_god: 'Бессмертие', ch_ammo: 'Бесконечные патроны', ch_speed: 'Быстрый бег', ch_jump: 'Высокий прыжок', ch_slow: 'Замедление', ch_call: 'Вызовы без ожидания',
+  ru: { chNuke: 'Код работает только в «Ядерной эскалации»', chNo: 'Нет такого кода', chSect: 'Чит-коды', chSectN: 'Чит-коды по сети (решает хозяин игры)', chB1: 'Включены', chB0: 'Выключены', chOffSolo: 'Чит-коды выключены в настройках', chOffNet: 'Чит-коды по сети выключены: включи в настройках', chOffHost: 'Хозяин игры выключил чит-коды', chNetOn: 'Чит-коды по сети включены: работают у всех', chNetOff: 'Чит-коды по сети выключены', chDay: 'Код принят: день', chNight: 'Код принят: ночь', chOk: 'Код принят', chOn: 'вкл', chOff: 'выкл', chFoot: 'Сначала выйди: код для пешего на суше', chVeh: 'Машина рядом: подойди и нажми E', chKill: 'Уничтожено рядом: %', ch_god: 'Бессмертие', ch_ammo: 'Бесконечные патроны', ch_speed: 'Быстрый бег', ch_jump: 'Высокий прыжок', ch_slow: 'Замедление', ch_call: 'Вызовы без ожидания',
     chList: 'день, ночь = время суток|ясно, дождь, туман = погода|бог = бессмертие|патроны = бесконечный боезапас|лечи = здоровье и ремонт|скорость, прыжок = быстрый бег, высокий прыжок|медленно = замедление времени|вызов = авиация и подмога без ожидания|танк, бмп, машина, град = техника рядом|вертолет, самолет, ту160 = сразу в небе|убить = все враги в 400 м|победа = выиграть бой|эскалация1 … эскалация5 = ступень эскалации (1 — на грани)|заряд = три ядерных заряда|налёт = вражеский ядерный бомбардировщик|апокалипсис = последний отсчёт|мир = шкала на ноль' },
-  uk: { chNuke: 'Код працює лише в «Ядерній ескалації»', chNo: 'Немає такого коду', chHost: 'Коди вводить лише господар гри', chDay: 'Код прийнято: день', chNight: 'Код прийнято: ніч', chSolo: 'У мережевій грі працюють лише день і ніч', chOk: 'Код прийнято', chOn: 'увімк', chOff: 'вимк', chFoot: 'Спершу вийди: код для пішого на суші', chVeh: 'Машина поруч: підійди й натисни E', chKill: 'Знищено поруч: %', ch_god: 'Безсмертя', ch_ammo: 'Нескінченні набої', ch_speed: 'Швидкий біг', ch_jump: 'Високий стрибок', ch_slow: 'Сповільнення', ch_call: 'Виклики без очікування',
+  uk: { chNuke: 'Код працює лише в «Ядерній ескалації»', chNo: 'Немає такого коду', chSect: 'Чит-коди', chSectN: 'Чит-коди в мережі (вирішує господар гри)', chB1: 'Увімкнені', chB0: 'Вимкнені', chOffSolo: 'Чит-коди вимкнені в налаштуваннях', chOffNet: 'Чит-коди в мережі вимкнені: увімкни в налаштуваннях', chOffHost: 'Господар гри вимкнув чит-коди', chNetOn: 'Чит-коди в мережі увімкнені: працюють у всіх', chNetOff: 'Чит-коди в мережі вимкнені', chDay: 'Код прийнято: день', chNight: 'Код прийнято: ніч', chOk: 'Код прийнято', chOn: 'увімк', chOff: 'вимк', chFoot: 'Спершу вийди: код для пішого на суші', chVeh: 'Машина поруч: підійди й натисни E', chKill: 'Знищено поруч: %', ch_god: 'Безсмертя', ch_ammo: 'Нескінченні набої', ch_speed: 'Швидкий біг', ch_jump: 'Високий стрибок', ch_slow: 'Сповільнення', ch_call: 'Виклики без очікування',
     chList: 'день, ніч = час доби|ясно, дощ, туман = погода|бог = безсмертя|патрони = нескінченний боєзапас|лікуй = здоров’я й ремонт|швидкість, стрибок = швидкий біг, високий стрибок|повільно = сповільнення часу|виклик = авіація й підмога без очікування|танк, бмп, машина, град = техніка поруч|вертоліт, літак, ту160 = одразу в небі|вбити = усі вороги в 400 м|перемога = виграти бій|ескалація1 … ескалація5 = ступінь ескалації (1 — на межі)|заряд = три ядерні заряди|наліт = ворожий ядерний бомбардувальник|апокаліпсис = останній відлік|мир = шкала на нуль' },
-  en: { chNuke: 'This code works only in Nuclear escalation', chNo: 'No such code', chHost: 'Only the host can enter codes', chDay: 'Code accepted: day', chNight: 'Code accepted: night', chSolo: 'Only day and night work in a network game', chOk: 'Code accepted', chOn: 'on', chOff: 'off', chFoot: 'Get out first: this works on foot, on land', chVeh: 'The vehicle is beside you: walk up and press E', chKill: 'Destroyed nearby: %', ch_god: 'Invulnerable', ch_ammo: 'Endless ammo', ch_speed: 'Fast run', ch_jump: 'High jump', ch_slow: 'Slow motion', ch_call: 'Support without waiting',
+  en: { chNuke: 'This code works only in Nuclear escalation', chNo: 'No such code', chSect: 'Cheat codes', chSectN: 'Cheat codes in network games (the host decides)', chB1: 'On', chB0: 'Off', chOffSolo: 'Cheat codes are off in the settings', chOffNet: 'Cheat codes are off for network games: turn them on in the settings', chOffHost: 'The host has turned cheat codes off', chNetOn: 'Cheat codes are on for everyone in this game', chNetOff: 'Cheat codes are off in this game', chDay: 'Code accepted: day', chNight: 'Code accepted: night', chOk: 'Code accepted', chOn: 'on', chOff: 'off', chFoot: 'Get out first: this works on foot, on land', chVeh: 'The vehicle is beside you: walk up and press E', chKill: 'Destroyed nearby: %', ch_god: 'Invulnerable', ch_ammo: 'Endless ammo', ch_speed: 'Fast run', ch_jump: 'High jump', ch_slow: 'Slow motion', ch_call: 'Support without waiting',
     chList: 'day, night = time of day|clear, rain, fog = weather|god = invulnerable|ammo = endless ammo|heal = health and repair|speed, jump = fast run, high jump|slow = slow motion|call = air support and reinforcements without waiting|tank, bmp, car, grad = a vehicle beside you|heli, jet, tu160 = straight into the air|kill = every enemy within 400 m|win = win the battle|esc1 … esc5 = escalation step (1 is the brink)|nuke = three warheads|raid = an enemy nuclear bomber|doomsday = the last countdown|peace = the scale to zero' },
 };
