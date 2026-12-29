@@ -23,6 +23,7 @@ const TK_TX = {
   none: { ru: 'этих снарядов больше нет', uk: 'цих снарядів більше немає', en: 'none left' }, empty: { ru: 'Снаряды кончились: к машине с патронами (F) или на базу', uk: 'Снаряди скінчилися: до машини з набоями (F) або на базу', en: 'Out of shells: go to an ammunition truck (F) or to your base' },
   front: { ru: 'Лобовая броня держит: бей в борт', uk: 'Лобова броня тримає: бий у борт', en: 'The front armour holds: hit the side' }, hint: { ru: 'снаряд: ', uk: 'снаряд: ', en: 'shell: ' }, load: { ru: 'заряжаем', uk: 'заряджаємо', en: 'loading' },
 };
+const TK_S = [{ ru: 'Подкал.', uk: 'Підкал.', en: 'Sabot' }, { ru: 'Кумул.', uk: 'Кумул.', en: 'HEAT' }, { ru: 'Фугас', uk: 'Фугас', en: 'HE' }, { ru: 'Шрапн.', uk: 'Шрапн.', en: 'Shrap.' }];   // for the buttons of a phone
 const tkIs = u => !!(u && u.S && u.S.gun === 'shell115');
 const tkOf = u => u.tk || (u.tk = { k: 0, n: (TK_N[u.type] || TK_N.t62).slice() });
 const tkName = i => Lx(TK_TX[TK_K[i]][0]);
