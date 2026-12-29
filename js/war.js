@@ -411,7 +411,7 @@ function warDrawMap(x, P, scale, R, big) {
 // ---- the network: the host sends the spots, the guest draws them ----
 function warPack() {
   const a = [];
-  for (const q of WAR.sq) if (q.n > 0) a.push(q.id, q.side === 'sov' ? 0 : 1, Math.round(q.x), Math.round(q.z), q.n, q.real ? 1 : 0, q.sp, q.mv ? 1 : 0, q.fight > 0 ? 1 : 0, Math.round(q.yaw * 100), q.truck ? 1 : 0, BR_ROLES.indexOf(q.role));
+  for (const q of WAR.sq) if (q.n > 0) a.push(q.id, q.side === 'sov' ? 0 : 1, Math.round(q.x), Math.round(q.z), q.n, q.real ? 1 : 0, q.sp, q.mv ? 1 : 0, q.fight > 0 ? 1 : 0, Math.round(q.yaw * 100), q.truck ? 1 : q.ex ? 2 : 0, BR_ROLES.indexOf(q.role));
   return a;
 }
 function warUnpack(a) {
@@ -420,7 +420,7 @@ function warUnpack(a) {
   for (let i = 0; i + 11 < a.length; i += 12) {
     let q = old.get(a[i]);
     if (!q) q = { id: a[i], rx: a[i + 2], rz: a[i + 3], men: [], w: [] };
-    q.side = a[i + 1] ? 'muj' : 'sov'; q.x = a[i + 2]; q.z = a[i + 3]; q.n = a[i + 4]; q.real = !!a[i + 5]; q.sp = a[i + 6]; q.mv = a[i + 7]; q.fight = a[i + 8]; q.yaw = a[i + 9] / 100; q.truck = !!a[i + 10]; q.role = BR_ROLES[a[i + 11]];
+    q.side = a[i + 1] ? 'muj' : 'sov'; q.x = a[i + 2]; q.z = a[i + 3]; q.n = a[i + 4]; q.real = !!a[i + 5]; q.sp = a[i + 6]; q.mv = a[i + 7]; q.fight = a[i + 8]; q.yaw = a[i + 9] / 100; q.truck = a[i + 10] === 1; q.ex = a[i + 10] === 2; q.role = BR_ROLES[a[i + 11]];
     list.push(q);
   }
   WAR.sq = list;

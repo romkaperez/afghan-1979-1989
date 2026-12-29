@@ -64,7 +64,7 @@ function coldTake(u) {   // F at the truck: a padded jacket under the uniform an
 const _clU = V3(0, 1, 0), _clP = V3();
 function coldSource(B) {
   const v = PL.veh || PL.ride;
-  if (v && !PL.armor && v.cls !== 'static' && v.type !== 'tech' && v.type !== 'jeep' && !v.S.open) return [2.5, 'warmCab'];
+  if (v && !PL.armor && v.cls !== 'static' && v.type !== 'tech' && v.type !== 'jeep' && !v.S.open) return [v.off ? 0 : 2.5, 'warmCab'];
   for (const u of UNITS) if (u.S && u.S.sup === 'warm' && u.alive && Math.hypot(u.pos.x - B.pos.x, u.pos.z - B.pos.z) < COLD_R) return [6, 'warmStove'];
   for (const f of FIRES) { _clP.copy(f.off); if (f.obj) f.obj.localToWorld(_clP); if (_clP.distanceToSquared(B.pos) < 64 + f.size * f.size * 9) return [3, 'warmFire']; }
   if (PIT.roofs.length && PIT.roofs.some(R => B.pos.x > R.x0 && B.pos.x < R.x1 && B.pos.z > R.z0 && B.pos.z < R.z1 && B.pos.y < R.y0 + 0.1)) return [1.2, 'warmDug'];

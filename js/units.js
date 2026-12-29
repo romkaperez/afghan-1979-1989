@@ -8,7 +8,7 @@ function findTarget(u, range, filter) {
   for (const t of UNITS) {
     if (!t.alive || !enemyOf(u, t) || t.inVeh || (t.kind === 'veh' && !t.crew && !t.player)) continue;
     if (filter && !filter(t)) continue;
-    const R = t.isPlayer || t.player ? range * (PL.vis ?? 1) : t.remote && t.rvis != null ? range * t.rvis : range;   // camouflage, cover and stance hide the player
+    const R0 = t.isPlayer || t.player ? range * (PL.vis ?? 1) : t.remote && t.rvis != null ? range * t.rvis : range, R = R0 * moQuiet(t);   // camouflage, cover and stance hide the player
     const d2 = eye.distanceToSquared(t.pos);
     if (t.isPlayer) {   // noticing the player takes time: the closer and plainer he is, the sooner
       if (d2 > R * R || !losClear(eye, unitCenter(t, _v3))) { u.seeP = (u.seeP || 0) * 0.6; continue; }
@@ -164,7 +164,7 @@ function driveVeh(u, thr, steer, dt) {
   for (const o of UNITS) {
     if (o === u || !o.root.visible || isAir(o) || o.inVeh) continue;
     const dx = o.pos.x - u.pos.x, dz = o.pos.z - u.pos.z, d2 = dx * dx + dz * dz;
-    if (o.kind === 'man') { if (o.alive && d2 < (u.m.half.x + 0.3) ** 2 + 1 && Math.abs(u.speed) > 2.5) damage(o, 200, 'blast', u); continue; }   // run over
+    if (o.kind === 'man') { if (o.alive && !(u.afEx && o.squad === u.afEx) && d2 < (u.m.half.x + 0.3) ** 2 + 1 && Math.abs(u.speed) > 2.5) damage(o, 200, 'blast', u); continue; }   // run over
     const rr = (u.m.half.x + o.m.half.x) * 0.9 + 0.5;
     if (d2 < rr * rr * 1.6) { const d = Math.sqrt(d2) || 1, push = (rr * 1.26 - d); if (push > 0) { u.pos.x -= dx / d * push * 0.5; u.pos.z -= dz / d * push * 0.5; u.speed *= 0.9; } }
   }
@@ -265,7 +265,7 @@ function updateVeh(u, dt) {
   if (u.S.arty) { artyAI(u, dt); if (u.cls !== 'static') { driveVeh(u, 0, 0, dt); engineSound(u, 0.1); } return; }
   if (u.cls !== 'static') {
     const A = u.ai;
-    if (A.path && A.go) {
+    if (A.path && A.go && u.crew) {   // nobody at the wheel: it stays where it was left
       let tgt = A.path[A.pi]; if (!tgt) { driveVeh(u, 0, 0, dt); }
       else {
         let lx = tgt.x + (A.off || 0) * Math.cos(u.yaw), lz = tgt.z - (A.off || 0) * Math.sin(u.yaw);

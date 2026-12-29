@@ -336,6 +336,7 @@ function trHints() {
       if (n) add('X', low ? 'высадить десант' : 'десант с парашютами (выше 60 м)', low ? 'висадити десант' : 'десант із парашутами (вище 60 м)', low ? 'let the soldiers out' : 'soldiers jump with parachutes (over 60 m)');
     }
     if (!isAir(V)) {
+      if (moCan(V)) add('R', V.off ? 'завести мотор' : 'заглушить мотор', V.off ? 'завести мотор' : 'заглушити мотор', V.off ? 'start the engine' : 'stop the engine');
       if (trDigs(V)) { if (TRP.dig) add('Z', 'бросить окоп', 'покинути окоп', 'stop digging'); else if (!trPitAt(V.pos)) add('Z', 'окопаться: корпус уйдёт под землю', 'окопатися: корпус сховається під землю', 'dig in: the hull goes below the ground'); else add('S', 'выехать из окопа назад по спуску', 'виїхати з окопу назад спуском', 'back out of the pit up the ramp'); }
       if (V.S.fiber) add('G', `ракета по проводу (${V.ammoF})`, `ракета по дроту (${V.ammoF})`, `wire-guided missile (${V.ammoF})`);
       if (V.S.arty) add('M', 'карта: куда бить залпом', 'карта: куди бити залпом', 'map: where to fire the salvo');
