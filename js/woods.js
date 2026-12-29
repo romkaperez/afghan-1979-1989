@@ -1,11 +1,12 @@
 'use strict';
 // ======================= THE PINE FOREST OF SHIRIN-DARA =======================
-// One thick old forest in the middle of the valley, across the river: thousands of tall straight pines, moss and needles under them,
+// One old forest on the side of the valley, away from the points: tall straight pines with room between them, green moss under them,
 // fallen logs, young firs. Nobody sees far in it, bullets stay in the trunks, cars do not get through, a tank pushes its way.
-const WF = { map: null, x: 0, z: 170, rx: 165, rz: 255, gap: 3.5, H: 22, n: 0 };
+const WF = { map: null, x: 0, z: 0, rx: 130, rz: 240, gap: 5.6, H: 22, n: 0 };
+const WF_BIG = [-906, -7000, 230, 380];   // the place on the 25 km map
 WOOD_SH.pine = { r: 0.25, h0: 13.2, h1: 22.5, R: 2.1 };
 function wfAt(x, z) { const def = MAP;   // 0 outside, 1 in the forest, a ragged edge between
-  if (!def || (def.base || def.id) !== 'valley') return 0; if (WF.map !== def) { WF.map = def; WF.x = riverX(WF.z) - 150; }
+  if (!def || (def.base || def.id) !== 'valley') return 0; if (WF.map !== def) { WF.map = def; [WF.x, WF.z, WF.rx, WF.rz] = def.big ? WF_BIG : [500, 260, 130, 240]; }
   const a = (x - WF.x) / WF.rx, b = (z - WF.z) / WF.rz, q = a * a + b * b; if (q > 1.5) return 0;
   return smooth(0, 0.16, 1 - q + 0.34 * noise2(x * 0.014 + 5, z * 0.014));
 }
@@ -37,7 +38,7 @@ natTrees = function (def, pops, fruit, oaks) {
   _wfTrees(def, out(pops), out(fruit), out(oaks)); wfAt(WF.x, WF.z);
   const L = [], young = [], logs = [], r = natR(41), g = WF.gap;
   for (let x = WF.x - WF.rx * 1.25; x < WF.x + WF.rx * 1.25; x += g) for (let z = WF.z - WF.rz * 1.25; z < WF.z + WF.rz * 1.25; z += g) {
-    const px = x + (r() - 0.5) * g * 0.75, pz = z + (r() - 0.5) * g * 0.75, a = r(), b = r(), m = wfAt(px, pz); if (m < 0.05 || a > m * 0.95 || !wfFree(px, pz)) { if (m > 0.05 && m < 0.9 && a < 0.6 && b < 0.12 && wfFree(px, pz)) young.push([px, pz]); continue; }
+    const px = x + (r() - 0.5) * g * 0.75, pz = z + (r() - 0.5) * g * 0.75, a = r(), b = r(), m = wfAt(px, pz); if (m < 0.05 || a > m * clamp(0.75 + 0.7 * noise2(px * 0.035 + 9, pz * 0.035), 0.25, 0.95) || !wfFree(px, pz)) { if (m > 0.05 && m < 0.9 && a < 0.6 && b < 0.12 && wfFree(px, pz)) young.push([px, pz]); continue; }
     if (b < 0.012) logs.push([px, pz, a * 60]); else if (b < 0.03) young.push([px, pz]); else L.push([px, pz]);
   }
   WF.n = L.length; if (!L.length) return; L.forEach(t => vegAdd(t[0], t[1], 1.1, 0.35));
@@ -48,24 +49,24 @@ natTrees = function (def, pops, fruit, oaks) {
     logs.forEach(([x, z, a], i) => { const c = Math.cos(a), s = Math.sin(a), h0 = heightAt(x - c * 4, z + s * 4), h1 = heightAt(x + c * 4, z - s * 4); d.rotation.set(0, a, Math.atan2(h1 - h0, 8), 'YXZ'); d.position.set(x, (h0 + h1) / 2 + 0.13, z); d.updateMatrix(); m.setMatrixAt(i, d.matrix); }); WORLD.group.add(m);
   }
 };
-// ---- the ground: moss and brown needles, hardly any grass ----
+// ---- the ground: green moss, and grass lower than outside ----
 const _wfAttr = groundAttr;
 groundAttr = function (x, z, h, def, sp, ti, k) {
   _wfAttr(x, z, h, def, sp, ti, k); const m = wfAt(x, z) * (1 - 0.7 * sp[k * 3 + 1]); if (m <= 0) return;
-  const w = clamp(0.5 + 0.9 * noise2(x * 0.09, z * 0.09), 0, 1), j = k * 4; ti[j] = lerp(ti[j], lerp(0.4, 0.27, w), m); ti[j + 1] = lerp(ti[j + 1], lerp(0.37, 0.46, w), m); ti[j + 2] = lerp(ti[j + 2], lerp(0.25, 0.16, w), m);
+  const w = clamp(0.5 + 0.9 * noise2(x * 0.09, z * 0.09), 0, 1), j = k * 4; ti[j] = lerp(ti[j], lerp(0.33, 0.25, w), m); ti[j + 1] = lerp(ti[j + 1], lerp(0.52, 0.47, w), m); ti[j + 2] = lerp(ti[j + 2], lerp(0.17, 0.15, w), m);
 };
 const _wfCell = grCell;
 grCell = function (L, ix, iz) {
   const c = _wfCell(L, ix, iz); if (!c) return c;
-  if (c.wf === undefined) { c.wf = wfAt(c.x, c.z); if (c.wf > 0.2) { c.no = ghash(ix + 31, iz * 7) < 0.72 * c.wf; const k = 1 - 0.5 * c.wf; c.s *= k; c.w *= k; c.r *= 0.7; c.g *= 0.72; c.b *= 0.7; } } return c.no ? null : c;
+  if (c.wf === undefined) { c.wf = wfAt(c.x, c.z); if (c.wf > 0.2) { c.no = ghash(ix + 31, iz * 7) < 0.3 * c.wf; const k = 1 - 0.4 * c.wf; c.s *= k; c.w *= k; c.r *= 0.55; c.g *= 0.8; c.b *= 0.6; } } return c.no ? null : c;
 };
 // ---- what it hides and stops ----
 const _wfLos = losClear;
-losClear = function (a, b) {   // some sixty metres of trunks, or half as much of crowns, and nothing is seen
+losClear = function (a, b) {   // some hundred metres of trunks, or half as much of crowns, and nothing is seen
   if (WF.n) {
     const dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y, L = Math.hypot(dx, dy, dz);
     if (L > 40 && Math.min(a.x, b.x) < WF.x + WF.rx * 1.25 && Math.max(a.x, b.x) > WF.x - WF.rx * 1.25 && Math.min(a.z, b.z) < WF.z + WF.rz * 1.25 && Math.max(a.z, b.z) > WF.z - WF.rz * 1.25) {
-      let s = 0; const st = 9; for (let t = st / 2; t < L; t += st) { const k = t / L, x = a.x + dx * k, z = a.z + dz * k, m = wfAt(x, z); if (m < 0.3) continue; const h = a.y + dy * k - heightAt(x, z); if (h < 23) s += st * m * (h > 12.5 ? 2 : 1); if (s > 62) return false; }
+      let s = 0; const st = 9; for (let t = st / 2; t < L; t += st) { const k = t / L, x = a.x + dx * k, z = a.z + dz * k, m = wfAt(x, z); if (m < 0.3) continue; const h = a.y + dy * k - heightAt(x, z); if (h < 23) s += st * m * (h > 12.5 ? 2 : 1); if (s > 100) return false; }
     }
   }
   return _wfLos(a, b);

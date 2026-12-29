@@ -733,6 +733,7 @@ function updateProjectiles(dt) {
     p.vel.y -= S.g * dt;
     const step = p.vel.length() * dt; _v1.copy(p.vel).normalize();
     let hit = step > 0 ? castRay(p.pos, _v1, step, p.t < 0.3 || S.bombish || (p.armT && p.t < p.armT) ? p.owner && (p.owner.inVeh || p.owner) : null) : null;
+    if (step > 0 && p.t > 0.02 && p.pos.y - heightAt(p.pos.x, p.pos.z) < 35) { const w = woodRay(p.pos, _v1, hit ? hit.t : step); if (w >= 0) hit = { t: w, type: 'tree' }; }   // a trunk in the way (js/trees.js)
     // a proximity fuse for the Stinger
     if (!hit && S.bombish && p.pos.y + p.vel.y * dt <= heightAt(p.pos.x, p.pos.z)) hit = { t: Math.max(0, (p.pos.y - heightAt(p.pos.x, p.pos.z)) / Math.max(1, -p.vel.y)) * p.vel.length(), type: 'ground' };
     if ((S.guided === 'heat' || S.guided === 'radar') && p.target && p.target.alive) {   // the nearest point of this step to the target, not only its ends: a fast missile covers ten metres a frame

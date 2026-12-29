@@ -116,12 +116,12 @@ function natPlant(G, list, kind, f, sh, o = {}) {   // o: its own bark, how many
   if (MAP.sea) list = list.filter(t => heightAt(t[0], t[1]) > MAP.sea.y + 1.2); if (!list.length) return;
   const TS = MAP.big ? 1000 : 400, d = new THREE.Object3D(), M = new Float32Array(list.length * 16), cells = new Map(), tiles = new Map(), add = (m, k, i) => { const a = m.get(k); if (a) a.push(i); else m.set(k, [i]); };
   list.forEach((t, i) => { d.rotation.set(0, 0, 0); d.position.set(t[0], heightAt(t[0], t[1]) + f(t, d), t[1]); d.updateMatrix(); d.matrix.toArray(M, i * 16); add(cells, Math.floor(t[0] / NR) * 10007 + Math.floor(t[1] / NR), i); add(tiles, Math.floor(t[0] / TS) * 1000 + Math.floor(t[1] / TS), i); });
-  if (sh) woodAdd(M, list.length, WOOD_SH[sh]);   // js/trees.js
-  const put = (geo, mat, ids, s) => { const g = new THREE.BufferGeometry(); g.index = geo.index; for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.boundingSphere = s; const m = new THREE.InstancedMesh(g, mat, ids.length); ids.forEach((i, k) => m.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), k * 16)); m.castShadow = false; m.receiveShadow = false; WORLD.group.add(m); VEGM.push({ hi: m, lo: null, s, drop: false }); };
+  const W = { M, cells, ms: null, n: 0, far: [], ti: new Uint16Array(list.length), tk: new Uint16Array(list.length) }; if (sh) woodAdd(M, list.length, WOOD_SH[sh], W);   // js/trees.js
+  const put = (geo, mat, ids, s) => { const g = new THREE.BufferGeometry(); g.index = geo.index; for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.boundingSphere = s; const m = new THREE.InstancedMesh(g, mat, ids.length); ids.forEach((i, k) => m.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), k * 16)); m.castShadow = false; m.receiveShadow = false; WORLD.group.add(m); VEGM.push({ hi: m, lo: null, s, drop: false }); return m; };
   const bx = new THREE.Box3(), c = V3();
-  for (const ids of tiles.values()) { bx.makeEmpty(); for (const i of ids) bx.expandByPoint(c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])); const s = new THREE.Sphere(bx.getCenter(V3()), bx.getSize(V3()).length() / 2 + 22); put(G.lo, natFol(kind, true), ids, s); put(G.wlo, (o.bark || natBark)(true), ids, s); }
+  for (const ids of tiles.values()) { bx.makeEmpty(); for (const i of ids) bx.expandByPoint(c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])); const s = new THREE.Sphere(bx.getCenter(V3()), bx.getSize(V3()).length() / 2 + 22); ids.forEach((i, k) => { W.ti[i] = W.far.length; W.tk[i] = k; }); W.far.push([put(G.lo, natFol(kind, true), ids, s), put(G.wlo, (o.bark || natBark)(true), ids, s)]); }
   const n = Math.min(list.length, o.n || 1400), ms = [[G.hi, natFol(kind)], [G.wood, (o.bark || natBark)()]].map(([g, m]) => { if (!m.userData.kn) knHook(m, [0, 0], 'v'); const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (m.userData.fol) o.customDepthMaterial = natDep(m); WORLD.group.add(o); return o; });
-  ms[1].instanceMatrix = ms[0].instanceMatrix; NAT.near.push({ M, cells, ms, n });
+  ms[1].instanceMatrix = ms[0].instanceMatrix; W.ms = ms; W.n = n; NAT.near.push(W);
 }
 const natR0 = () => ({ high: 120, low: 45 }[CFG.gfx] ?? 75);
 function natNear(p) {

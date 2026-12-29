@@ -149,7 +149,7 @@ function playerKey(code) {
   if (i >= 0 && PL.weapons[WSLOT[i]] && PL.w !== WSLOT[i]) { PL.w = WSLOT[i]; PL.reloadT = 0; PL.switchT = 0.5; SND.click(); }
   if (code === 'KeyR') reload();
   if (code === 'KeyG') throwGrenade();
-  if (code === 'KeyH') { if (PL.bandage > 0 && PL.body.hp < (PL.body.maxHp || 100) && PL.bandT <= 0) { PL.bandT = 3; HUD.msg(tr('bandaging')); } }
+  if (code === 'KeyH') wdHeal();   // wounds.js
   if (code === 'KeyB') callAir();
   if (code === 'KeyN') callBomb();
   if (code === 'KeyC') { PL.crouchT = !PL.crouchT; PL.proneT = false; }
@@ -521,7 +521,7 @@ function updateOnFoot(dt, seat = null) {
   PL.stepAcc = (PL.stepAcc || 0) + moving * dt; if (PL.stepAcc > (sprint ? 1.6 : 1.2) && PL.onGround && AU.ctx) { PL.stepAcc = 0; burst(AU.master, anow(), 'lowpass', 700, 0.8, 0.09, crouch ? 0.05 : 0.15); }
   // weapons
   PL.fireT -= dt; PL.reloadT > 0 && (PL.reloadT -= dt) <= 0 && finishReload(); PL.switchT = Math.max(0, (PL.switchT || 0) - dt); PL.throwT = Math.max(0, (PL.throwT || 0) - dt);
-  if (PL.bandT > 0) { PL.bandT -= dt; if (PL.bandT <= 0) { PL.bandage--; B.hp = B.maxHp || 100; HUD.msg(tr('bandaged')); } }
+  if (PL.bandT > 0) { PL.bandT -= dt; if (PL.bandT <= 0) wdHealDone(); }
   PL.zoom = MOUSE.r && PL.reloadT <= 0 && !sprint && !swimming && PL.bandT <= 0 && (PL.w === 'pri' || PL.w === 'rpg' || PL.w === 'stinger');
   const W = PL.weapons[PL.w], busy = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint || swimming || PL.useT > 0;
   const SP = priSpec(), isPri = PL.w === 'pri', SG = SIGHTS[PL.sight] || SIGHTS.iron, scopeOn = SG.scope || PL.sight === 'iron' && SP.scope;

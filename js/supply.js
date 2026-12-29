@@ -149,7 +149,7 @@ function supFill() {   // everything you carry, back to a full load; false if th
   const W = PL.weapons, C = PL.char || {}; let n = 0; const up = (o, k, v) => { if (o && (o[k] || 0) < v) { o[k] = v; n++; } };
   if (W.pri) { const S = priSpec(); up(W.pri, 'mag', S.mag); up(W.pri, 'res', S.res); }
   const at = C.id === 'at' ? 5 : 3; for (const [k, r] of [['rpg', at], ['atgm', at], ['stinger', 2]]) if (W[k]) { up(W[k], 'mag', 1); up(W[k], 'res', r); }
-  for (const k of ['tm62', 'wire']) up(W[k], 'mag', 3); up(PL, 'grenades', C.gren ?? 4); up(PL, 'bandage', 4); return n > 0;
+  for (const k of ['tm62', 'wire']) up(W[k], 'mag', 3); up(PL, 'grenades', C.gren ?? 4); for (const [k, v] of Object.entries(PL.kit0 || WD_KIT)) up(PL, k, v); return n > 0;
 }
 function supTake() {
   const u = supNear(); if (!u) { if (!supNear(true)) return false; HUD.msg(tr('supRoll')); return true; }

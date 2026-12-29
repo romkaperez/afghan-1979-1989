@@ -356,9 +356,9 @@ function trHints() {
   if (n && n.kind === 'veh') { add('E', 'сесть: ' + tr('veh_' + n.u.type), 'сісти: ' + tr('veh_' + n.u.type), 'get in: ' + tr('veh_' + n.u.type)); if (n.u.S.seats) add('O', 'за рулём: позвать бойцов в десант', 'за кермом: покликати бійців у десант', 'at the wheel: call soldiers aboard'); if (TRH[n.u.type]) add('H', 'в воздухе: зацепить груз на трос', 'у повітрі: зачепити вантаж на трос', 'in the air: hook a load on the sling'); }
   if (PL.w === 'shovel') {
     const r = digRoomOf(B.pos); add(Lx({ ru: 'ЛКМ', uk: 'ЛКМ', en: 'LMB' }), 'держи и копай: ' + tr('dm_' + (r ? DIG.sub : DIG.mode)), 'тримай і копай: ' + tr('dm_' + (r ? DIG.sub : DIG.mode)), 'hold to dig: ' + tr('dm_' + (r ? DIG.sub : DIG.mode)));
-    add('R', 'что копать: ' + (r ? 'комната, коридор, спуск, выход' : 'окоп, блиндаж, бруствер, бассейн, окоп и блиндаж для техники'), 'що копати: ' + (r ? 'кімната, коридор, спуск, вихід' : 'окоп, бліндаж, бруствер, басейн, окоп і бліндаж для техніки'), 'what to dig: ' + (r ? 'room, corridor, way down, way out' : 'trench, dugout, parapet, pool, pit and shelter for a vehicle')); return L;
+    add('R', 'что копать: ' + (r ? 'комната, коридор, спуск, выход' : 'окоп, блиндаж, бруствер, бассейн, окоп и блиндаж для техники' + (PL.beds > 0 ? ', медкровать' : '')), 'що копати: ' + (r ? 'кімната, коридор, спуск, вихід' : 'окоп, бліндаж, бруствер, басейн, окоп і бліндаж для техніки'), 'what to dig: ' + (r ? 'room, corridor, way down, way out' : 'trench, dugout, parapet, pool, pit and shelter for a vehicle')); return L;
   }
-  if (B.hp < (B.maxHp || 100) * 0.7 && PL.bandage > 0) add('H', `перевязаться (${PL.bandage})`, `перев’язатися (${PL.bandage})`, `bandage yourself (${PL.bandage})`);
+  { const q = wdHint(); if (q) add('H', q, q, q); }
   if (PL.food > 0 && PL.hunger < 60) add('9', 'съесть сухпай', 'з’їсти сухпай', 'eat a ration');
   const W = PL.weapons[PL.w]; if (W && PL.w === 'pri' && W.mag < 8 && W.res > 0) add('R', 'перезарядить', 'перезарядити', 'reload');
   if (MISSION && !(n && n.kind === 'veh')) {
