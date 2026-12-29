@@ -47,12 +47,15 @@ class PSys {
   }
   update(dt) {
     const d = this.d, P = this.pos.array, C = this.col.array, S = this.siz.array;
+    const F1 = this.F1 || (this.F1 = [d.life, d.max, d.s0, d.s1, d.a0, d.a1, d.drag, d.grav]), F3 = this.F3 || (this.F3 = [d.p, d.v, d.c0, d.c1]);
     let w = 0;
     for (let i = 0; i < this.n; i++) {
       const l = d.life[i] + dt; if (l >= d.max[i]) continue;
       // keep the living particles packed at the front
-      if (w !== i) for (const k of ['life', 'max', 's0', 's1', 'a0', 'a1', 'drag', 'grav']) d[k][w] = d[k][i];
-      if (w !== i) for (const k of ['p', 'v', 'c0', 'c1']) { d[k][w * 3] = d[k][i * 3]; d[k][w * 3 + 1] = d[k][i * 3 + 1]; d[k][w * 3 + 2] = d[k][i * 3 + 2]; }
+      if (w !== i) {
+        for (let q = 0; q < 8; q++) { const A = F1[q]; A[w] = A[i]; }
+        for (let q = 0; q < 4; q++) { const A = F3[q], a = w * 3, b = i * 3; A[a] = A[b]; A[a + 1] = A[b + 1]; A[a + 2] = A[b + 2]; }
+      }
       d.life[w] = l;
       const dr = Math.max(0, 1 - d.drag[w] * dt);
       d.v[w * 3] *= dr; d.v[w * 3 + 1] = d.v[w * 3 + 1] * dr - d.grav[w] * dt; d.v[w * 3 + 2] *= dr;
@@ -66,6 +69,8 @@ class PSys {
     }
     this.n = w;
     this.pts.geometry.setDrawRange(0, w);
+    if (!w) return;   // nothing to send to the card, and otherwise only the living ones
+    this.pos.updateRange.count = w * 3; this.col.updateRange.count = w * 4; this.siz.updateRange.count = w;
     this.pos.needsUpdate = this.col.needsUpdate = this.siz.needsUpdate = true;
   }
 }
@@ -123,25 +128,27 @@ function scorch(p, r) {
 // ======================= EFFECTS =======================
 const CAM = { shake: 0 };
 // an explosion: size 1 grenade, 2 RPG or shell, 4 vehicle or bomb, 7 ammo dump
+// a slow computer gets fewer, a little larger puffs: many big clouds one over another are what costs the most
+const fxCut = () => { const f = typeof SPD === 'undefined' ? 60 : SPD.fps, n = SMOKE.n / SMOKE.max; return (f > 55 ? 1 : f > 40 ? 0.75 : f > 25 ? 0.5 : 0.35) * (n > 0.5 ? 0.6 : 1); };
 function explosionFx(p, size, air = false) {
-  const s = Math.sqrt(size);
+  const s = Math.sqrt(size), Q = fxCut(), B = Q < 0.6 ? 1.2 : 1;
   flashLight(p, 40 * size, 25 + 20 * s, 0.15 + 0.05 * s);
-  for (let i = 0; i < 18 * size; i++) {   // fireball
+  for (let i = 0; i < 18 * size * Math.max(0.5, Q); i++) {   // fireball
     const a = rand(0, 6.28), u = rand(-0.2, 1), sp = rand(2, 9) * s;
     FIRE.add(p.x, p.y + 0.5, p.z, Math.cos(a) * sp * (1 - u * u) ** 0.5, u * sp + 2, Math.sin(a) * sp * (1 - u * u) ** 0.5, rand(0.25, 0.7) * (0.7 + s * 0.2), 1.5 * s, 4.5 * s, 0xfff2b0, 0xc2400c, 1, 0, 3.5, -1.5);
   }
-  for (let i = 0; i < 26 * size; i++) {   // sparks and burning bits
+  for (let i = 0; i < 26 * size * Q; i++) {   // sparks and burning bits
     const v = _v1.set(rand(-1, 1), rand(0.2, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(8, 30) * s);
     FIRE.add(p.x, p.y + 0.3, p.z, v.x, v.y, v.z, rand(0.4, 1.4), 0.25, 0.1, 0xffd27a, 0xff6a10, 1, 0.2, 0.6, 9.8);
   }
-  for (let i = 0; i < 22 * size; i++) {   // the column of dark smoke and dust
+  for (let i = 0; i < 22 * size * Q; i++) {   // the column of dark smoke and dust
     const a = rand(0, 6.28), r = rand(0, 1.5) * s;
-    SMOKE.add(p.x + Math.cos(a) * r, p.y + rand(0, 2) * s, p.z + Math.sin(a) * r, rand(-1.5, 1.5), rand(1, 5) * s, rand(-1.5, 1.5), rand(3, 9) * (0.6 + s * 0.25), 2 * s, rand(7, 12) * s, air ? 0x2a2622 : 0x3a3129, 0x8a7d6a, 0.85, 0, 0.9, -0.15);
+    SMOKE.add(p.x + Math.cos(a) * r, p.y + rand(0, 2) * s, p.z + Math.sin(a) * r, rand(-1.5, 1.5), rand(1, 5) * s, rand(-1.5, 1.5), rand(3, 9) * (0.6 + s * 0.25), 2 * s * B, rand(7, 12) * s, air ? 0x2a2622 : 0x3a3129, 0x8a7d6a, 0.85, 0, 0.9, -0.15);
   }
   if (!air) {
-    for (let i = 0; i < 16 * size; i++) {   // the ring of dust pushed out along the ground
+    for (let i = 0; i < 16 * size * Q; i++) {   // the ring of dust pushed out along the ground
       const a = rand(0, 6.28), sp = rand(6, 16) * s;
-      SMOKE.add(p.x, p.y + 0.4, p.z, Math.cos(a) * sp, rand(0, 1.5), Math.sin(a) * sp, rand(2, 5), 1.5 * s, 6 * s, 0xb09a7a, 0xc8b89c, 0.7, 0, 1.6, 0);
+      SMOKE.add(p.x, p.y + 0.4, p.z, Math.cos(a) * sp, rand(0, 1.5), Math.sin(a) * sp, rand(2, 5), 1.5 * s * B, 6 * s * B, 0xb09a7a, 0xc8b89c, 0.7, 0, 1.6, 0);
     }
     debris(p, Math.round(8 * size), 9 * s, Math.min(2, 0.6 + s * 0.3));
     scorch(p, 1.2 * s);

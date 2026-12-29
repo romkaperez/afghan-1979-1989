@@ -160,6 +160,7 @@ const shockMat = () => new THREE.ShaderMaterial({
 });
 const coreMat = () => new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
 const SPH = new THREE.SphereGeometry(1, 24, 14);
+for (const m of [shockMat(), coreMat()]) { const o = new THREE.Mesh(SPH, m); o.visible = false; scene.add(o); }   // never seen: their shaders are made while loading and stay, not at the first explosion
 function shockFx(p, size, air) {
   if (size < 1.2) return;
   let s = SHOCKS.find(q => !q.on);

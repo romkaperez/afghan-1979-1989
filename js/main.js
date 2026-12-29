@@ -455,7 +455,9 @@ function autoRes(dt) {
   if (CFG.autoRes === false || GAME.state !== 'play') return;
   RES.t += dt; RES.n++; if (RES.t < 2) return;
   const fps = RES.n / RES.t; RES.t = RES.n = 0;
-  const k = fps < 40 ? Math.max(0.55, RES.k - 0.1) : fps > 57 ? Math.min(1, RES.k + 0.05) : RES.k;
+  // down at the second slow measurement (one explosion is no reason: changing the size stops the picture for a moment), up only after a calm time
+  RES.lo = fps < 40 ? (RES.lo || 0) + 1 : 0; RES.hi = fps > 57 ? (RES.hi || 0) + 1 : 0;
+  const k = RES.lo >= 2 ? Math.max(0.5, RES.k - (fps < 25 ? 0.2 : 0.1)) : RES.hi >= 4 ? Math.min(1, RES.k + 0.1) : RES.k; if (RES.lo >= 2) RES.lo = 0; if (RES.hi >= 4) RES.hi = 0;
   if (k !== RES.k) { RES.k = k; renderer.setPixelRatio(RES.base * k); renderer.setSize(innerWidth, innerHeight); }
 }
 // the battle itself: one part that fails does not stop the others (guard.js)
@@ -465,7 +467,7 @@ function battleStep(dt) {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt0 = Math.max(0, (now - last) / 1000); let dt = Math.min(0.05, dt0); last = now;
-  fpsN++; fpsT += dt0; if (fpsT > 0.5) { $('fps').textContent = (fpsN / fpsT).toFixed(0) + ' FPS' + (GRD.n ? ' · ' + GRD.n + ' err · ' + GRD.last : ''); fpsN = fpsT = 0; }
+  fpsN++; fpsT += dt0; if (fpsT > 0.5) { $('fps').textContent = (fpsN / fpsT).toFixed(0) + ' FPS' + (typeof GPU !== 'undefined' ? ' · ' + GPU.name : '') + (GRD.n ? ' · ' + GRD.n + ' err · ' + GRD.last : ''); fpsN = fpsT = 0; }
   if (CHEAT.slow && GAME.state === 'play') dt *= 0.35;
   const netRun = MP.on && GAME.state === 'pause';
   if (GAME.state === 'play' || GAME.state === 'end' || netRun) {
