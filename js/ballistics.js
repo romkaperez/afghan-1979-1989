@@ -31,7 +31,7 @@ function blFix(o, dir, cal, sh) {   // the direction the barrel really takes
     return blUp(d, blDrop(cal, R, add) / R);
   }
   if (cal === 'pkm' && sh.S && sh.S.mg) {   // the machine gun beside a tank's gun: the barrel lies for the shell or the heavy gun, not for it
-    const T = sh.ai && sh.ai.target, R = clamp(sh.player ? PL.gunR || 300 : T && T.alive ? T.pos.distanceTo(o) : 300, 20, 1200), m = blCal(sh); return blUp(d, (blDrop(cal, R) - (m ? blDrop(m, R) : 0)) / R);
+    const T = sh.ai && sh.ai.target, R = clamp(sh.player ? PL.gunR || 300 : T && T.alive ? T.pos.distanceTo(o) : 300, 20, 1200), m = blCal(sh); return blUp(d, (blDrop(cal, R) - (m ? blDrop(m, R) : tkIs(sh) ? tkDrop(sh, R) : 0)) / R);
   }
   return d;   // guns on a mount: the mount was laid for it
 }

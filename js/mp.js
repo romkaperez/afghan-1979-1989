@@ -285,7 +285,7 @@ function netEvent(e, c) {
     const S = p.S;
     if (S.guided === 'los' || S.guided === 'fpv' || S.guided === 'heat' && !tg) p.S = Object.assign({}, S, { guided: null });
     if (type === 'fiber') fiberStart(p, p.pos);
-    if (type === 'shell115' || type === 'he73') { muzzleFx(p.pos, p.vel.clone().normalize(), true); SND.shot(p.pos, 'big'); }
+    if (S.tk || type === 'shell115' || type === 'he73') { muzzleFx(p.pos, p.vel.clone().normalize(), true); SND.shot(p.pos, 'big'); }
     NET.rp.set((c ? c.peer : 'h') + ':' + e[10], p);
     if (c) { p.nid = ++NET.nid; NET.rel.push([c, ['p', sh ? sh.id : 0, e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], p.nid]]); }
   } else if (t === 'g') {

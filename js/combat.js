@@ -552,7 +552,7 @@ function launch(type, o, v, owner, target = null) {
   const S = PSPEC[type], mesh = (S.mesh || projMeshDefault)(); mesh.position.copy(o); scene.add(mesh);
   const p = { type, S, pos: o.clone(), vel: v.clone(), owner, side: owner ? owner.side : 'none', t: 0, mesh, target, armT: type === 'rpg' ? 0.05 : 0, hp: PHP[type] || 0 };
   PROJ.push(p);
-  if (S.trail || type === 'shell115' || type === 'he73') SND.whoosh(o);
+  if (S.trail || S.tk || type === 'shell115' || type === 'he73') SND.whoosh(o);
   return p;
 }
 // the optical fibre unreeling behind a guided missile: it lies down on the ground slowly and fades after the hit
@@ -733,7 +733,8 @@ function updateProjectiles(dt) {
     p.vel.y -= S.g * dt;
     const step = p.vel.length() * dt; _v1.copy(p.vel).normalize();
     let hit = step > 0 ? castRay(p.pos, _v1, step, p.t < 0.3 || S.bombish || (p.armT && p.t < p.armT) ? p.owner && (p.owner.inVeh || p.owner) : null) : null;
-    if (step > 0 && p.t > 0.02 && p.pos.y - heightAt(p.pos.x, p.pos.z) < 35) { const w = woodRay(p.pos, _v1, hit ? hit.t : step); if (w >= 0) hit = { t: w, type: 'tree' }; }   // a trunk in the way (js/trees.js)
+    if (S.shr && step > 0 && tkSoon(p, _v1, step)) { PROJ.splice(i, 1); explode(p, p.pos); continue; }   // shells.js
+    if (step > 0 && !S.thru && p.t > 0.02 && p.pos.y - heightAt(p.pos.x, p.pos.z) < 35) { const w = woodRay(p.pos, _v1, hit ? hit.t : step); if (w >= 0) hit = { t: w, type: 'tree' }; }   // a trunk in the way (js/trees.js)
     // a proximity fuse for the Stinger
     if (!hit && S.bombish && p.pos.y + p.vel.y * dt <= heightAt(p.pos.x, p.pos.z)) hit = { t: Math.max(0, (p.pos.y - heightAt(p.pos.x, p.pos.z)) / Math.max(1, -p.vel.y)) * p.vel.length(), type: 'ground' };
     if ((S.guided === 'heat' || S.guided === 'radar') && p.target && p.target.alive) {   // the nearest point of this step to the target, not only its ends: a fast missile covers ten metres a frame
@@ -746,7 +747,7 @@ function updateProjectiles(dt) {
     } else if (hit || p.t > S.life) {
       if (hit) p.pos.addScaledVector(_v1, hit.t);
       PROJ.splice(i, 1);
-      if (hit && hit.type === 'unit' && hit.u) damage(hit.u, S.dmg * (S.kind === 'ap' ? 1 : 0.6), S.kind, p.owner, 'body', _v1.clone());
+      if (hit && hit.type === 'unit' && hit.u) damage(hit.u, tkHit(p, hit.u, _v1), S.kind, p.owner, 'body', _v1.clone());
       explode(p, p.pos, hit); continue;
     } else p.pos.addScaledVector(p.vel, dt);
     p.mesh.position.copy(p.pos); if (p.vel.lengthSq() > 1) p.mesh.lookAt(_v2.copy(p.pos).sub(p.vel));
@@ -754,7 +755,7 @@ function updateProjectiles(dt) {
       SMOKE.add(p.pos.x, p.pos.y, p.pos.z, rand(-0.3, 0.3), rand(0, 0.5), rand(-0.3, 0.3), rand(1.5, 3), 0.4, 2.2, 0xc9c2b5, 0xdcd6cc, 0.7, 0, 0.5, -0.1);
       FIRE.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.06, 0.5, 0.2, 0xfff0b0, 0xff8030, 1, 0);
     }
-    if (S.bombish || p.type === 'shell115' || p.type === 'he73') FIRE.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.03, S.bombish ? 0 : 0.3, 0.1, 0xffe0a0, 0xff9a40, 0.8, 0);
+    if (S.bombish || S.tk || p.type === 'shell115' || p.type === 'he73') FIRE.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.03, S.bombish ? 0 : 0.3, 0.1, 0xffe0a0, 0xff9a40, 0.8, 0);
   }
 }
 // a munition shot down in the air: it goes off where it is, without its cluster or fire, plus smoke and burning bits
@@ -769,7 +770,7 @@ function explode(p, at, hit) {
   scene.remove(p.mesh);
   const S = p.S;
   if (hit && hit.type === 'unit' && hit.u && hit.u.kind === 'veh') impactFx(at, 'metal', V3(0, 1, 0));
-  blast(at, S.size, S.r, S.dmg * (hit && hit.type === 'unit' ? 0.4 : 1), p.owner, S.kind === 'ap' || S.kind === 'heat' ? 'blast' : S.kind);
+  blast(at, S.size, S.r, S.bl !== undefined ? S.bl : S.dmg * (hit && hit.type === 'unit' ? 0.4 : 1), p.owner, S.kind === 'ap' || S.kind === 'heat' ? 'blast' : S.kind);
   if (S.mega) {   // FAB-9000: a ring of secondary blasts, a mushroom of smoke and dust, the whole valley shakes
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.28 + rand(-0.2, 0.2), d = rand(25, 75), q = V3(at.x + Math.cos(a) * d, 0, at.z + Math.sin(a) * d); q.y = heightAt(q.x, q.z); setTimeout(() => explosionFx(q, 4), rand(120, 900)); }
     if (typeof megaCloud === 'function') megaCloud(at);
