@@ -2,7 +2,7 @@
 // ======================= SUPPLIES: RATIONS, SUPPLY TRUCKS, VEHICLES UNDER A HELICOPTER =======================
 // Y on foot: a menu, then the place on the map. A ZIL with provisions (rations; it feeds the soldiers round it), a ZIL with
 // ammunition (F beside it fills everything you carry, from a vehicle its missiles), or a helicopter that brings a car or a
-// gun on a sling, sets it down and flies home. 9 eats a ration: health comes back, and you run faster for two minutes.
+// gun on a sling, sets it down and flies home. 9 eats a ration: you are no longer hungry and run faster for two minutes.
 const SUP = { open: false, t: 0, pick: 0, list: [], slings: [], ropes: [], cd: { zilf: 0, zila: 0, lift: 0 }, healT: 0, hintT: 0 };
 const SUP_CD = { zilf: 120, zila: 120, lift: 150 }, SUP_WAIT = 240, SUP_STOCK = 12, RATION_MAX = 3, SUP_ROPE = 9;
 const SUP_LIFT = { sov: ['uaz', 'zu23', 'd30'], muj: ['jeep', 'dshk', 'm101'] };
@@ -136,7 +136,7 @@ function supTrucks(dt) {
   if ((SUP.healT -= dt) > 0) return; SUP.healT = 1;
   for (const v of UNITS) if (v.S && v.S.sup && v.alive && Math.abs(v.speed) < 1.5) for (const m of UNITS) {
     if (m.kind !== 'man' || !m.alive || m.isPlayer || m.mirror || m.remote || m.inVeh || m.side !== v.side || m.pos.distanceToSquared(v.pos) > 625) continue;
-    if (v.S.sup === 'food') m.hp = Math.min(m.maxHp || 100, m.hp + 5); else if (v.S.sup === 'ammo' && m.role === 'storm' && m.ai) m.ai.nade = Math.max(m.ai.nade || 0, 2);
+    if (v.S.sup === 'ammo' && m.role === 'storm' && m.ai) m.ai.nade = Math.max(m.ai.nade || 0, 2);
   }
 }
 function supNear(moving = false) {
@@ -204,18 +204,18 @@ function supEat(dt) {
     else {
       const b0 = Math.floor(PL.eatT); PL.eatT -= dt; PL.switchT = Math.max(PL.switchT || 0, 0.2);
       if (Math.floor(PL.eatT) !== b0 && AU.ctx) burst(AU.master, anow(), 'bandpass', 900, 1.5, 0.06, 0.14);
-      if (PL.eatT <= 0) { PL.food--; PL.healQ = 60; PL.fedT = 120; PL.fedOn = true; PL.hunger = Math.min(100, PL.hunger + 60); HUD.msg(tr('foodDone')); }
+      if (PL.eatT <= 0) { PL.food--; PL.fedT = 120; PL.fedOn = true; PL.hunger = Math.min(100, PL.hunger + 60); HUD.msg(tr('foodDone')); }
     }
     if (!g || g.parent !== VIEW.root) { g = VIEW.ration = rationModel(); VIEW.root.add(g); }
     const k = 4 - PL.eatT, up = Math.min(1, k * 3, Math.max(0, PL.eatT) * 3), bite = Math.max(0, Math.sin(k * 5)); g.position.set(0, -0.36 + 0.21 * up, -0.42); g.userData.spoon.position.set(0.09 - bite * 0.05, 0.03 + bite * 0.12, 0.02 + bite * 0.12); g.userData.spoon.rotation.x = -0.5 + bite * 0.4;
   }
   if (g) g.visible = PL.eatT > 0;
-  if (PL.healQ > 0 && B.alive) { const q = Math.min(PL.healQ, 6 * dt), M_ = B.maxHp || 100; PL.healQ -= q; B.hp = Math.min(M_, B.hp + q); }
+
   if (PL.fedOn && (PL.fedT -= dt) <= 0) PL.fedOn = false;
   supHunger(dt, B);
 }
 const _supSpawn = spawnPlayer;
-spawnPlayer = function (...a) { const r = _supSpawn(...a); PL.food = 2; PL.eatT = PL.healQ = PL.fedT = 0; PL.fedOn = false; PL.hunger = 100; PL.hunK = 1; PL.hunS = 0; return r; };
+spawnPlayer = function (...a) { const r = _supSpawn(...a); PL.food = 2; PL.eatT = PL.fedT = 0; PL.fedOn = false; PL.hunger = 100; PL.hunK = 1; PL.hunS = 0; return r; };
 const _supPlayer = updatePlayer;
 updatePlayer = function (dt) { _supPlayer(dt); supEat(dt); };
 
@@ -330,12 +330,12 @@ function supClear() { supShow(false); SUP.list.length = SUP.slings.length = 0; f
 Object.assign(NUKE_STR.ru, { digRoomHint: 'Смотри на стену и держи ЛКМ — прокопать ещё одну комнату', digRoom: 'Копаешь комнату…', digRoomOk: 'Комната готова — блиндаж стал больше', digMany: 'Больше комнат здесь не выкопать', digMeets: 'Не хватает места: рядом другой ход. Выбери другую стену или прокопай сначала коридор', hunger: 'Сытость', hunLow: 'Ты голоден: бегаешь медленнее. Съешь сухпай — 9', hunZero: 'Ты совсем без сил от голода: здоровье уходит. Сухпай — 9, провизия — Y', supTitle: 'СНАБЖЕНИЕ', sup_zilf: 'грузовик с провизией', sup_zila: 'грузовик с патронами', supMi: 'Ми-8 привезёт', supUh: 'UH-1 привезёт', supHint: 'Цифра — вызвать, место на карте · Y — закрыть', supCd: 'Будет готово через % с',
   emap_sup: 'СНАБЖЕНИЕ: мышь — куда · ЛКМ — туда · ПКМ — ко мне · Y — отмена', veh_zilf: 'ЗИЛ-131 с провизией', veh_zila: 'ЗИЛ-131 с патронами', supGo_zilf: 'Грузовик с провизией выехал', supGo_zila: 'Грузовик с патронами выехал — береги его от огня', supHere_zilf: 'Провизия на месте. Подойди и жми F — сухпай', supHere_zila: 'Патроны на месте. Подойди и жми F',
   supBye: 'Грузовик уезжает', supLost: 'Грузовик снабжения уничтожен', supLostL: 'Груз на подвеске потерян', supLift: 'Вертолёт взял груз на подвеску: %. Садит у дыма', supDown: 'Груз на земле: %. Подойди и жми E', supEmpty: 'Кузов пуст', supFood: 'взять сухпай', supAmmo: 'пополнить боезапас', supVeh: 'загрузить ракеты', drive: 'за руль', supRoll: 'Грузовик ещё едет — дождись остановки', supStop: 'Остановись у грузовика',
-  foodFull: 'Больше трёх сухпайков не унести', foodGot: 'Взял сухпай: % из 3. Съесть — 9', foodNone: 'Сухпайков нет — вызови грузовик с провизией (Y)', foodEat: 'Ешь сухпай…', foodDone: 'Подкрепился: здоровье растёт, две минуты бегаешь быстрее', ammoGot: 'Боезапас полон: патроны, гранаты, бинты', ammoGotV: 'Ракеты загружены', ammoFull: 'Всё и так полное', ration: 'сухпай', supKey: 'снабжение' });
+  foodFull: 'Больше трёх сухпайков не унести', foodGot: 'Взял сухпай: % из 3. Съесть — 9', foodNone: 'Сухпайков нет — вызови грузовик с провизией (Y)', foodEat: 'Ешь сухпай…', foodDone: 'Подкрепился: две минуты бегаешь быстрее', ammoGot: 'Боезапас полон: патроны, гранаты, бинты', ammoGotV: 'Ракеты загружены', ammoFull: 'Всё и так полное', ration: 'сухпай', supKey: 'снабжение' });
 Object.assign(NUKE_STR.uk, { digRoomHint: 'Дивись на стіну й тримай ЛКМ — прокопати ще одну кімнату', digRoom: 'Копаєш кімнату…', digRoomOk: 'Кімната готова — бліндаж став більшим', digMany: 'Більше кімнат тут не викопати', digMeets: 'Бракує місця: поруч інший хід. Обери іншу стіну або прокопай спершу коридор', hunger: 'Ситість', hunLow: 'Ти голодний: бігаєш повільніше. З’їж сухпай — 9', hunZero: 'Ти зовсім без сил від голоду: здоров’я тане. Сухпай — 9, провізія — Y', supTitle: 'ПОСТАЧАННЯ', sup_zilf: 'вантажівка з провізією', sup_zila: 'вантажівка з набоями', supMi: 'Мі-8 привезе', supUh: 'UH-1 привезе', supHint: 'Цифра — викликати, місце на мапі · Y — закрити', supCd: 'Буде готово через % с',
   emap_sup: 'ПОСТАЧАННЯ: миша — куди · ЛКМ — туди · ПКМ — до мене · Y — скасувати', veh_zilf: 'ЗІЛ-131 з провізією', veh_zila: 'ЗІЛ-131 з набоями', supGo_zilf: 'Вантажівка з провізією виїхала', supGo_zila: 'Вантажівка з набоями виїхала — бережи її від вогню', supHere_zilf: 'Провізія на місці. Підійди й тисни F — сухпай', supHere_zila: 'Набої на місці. Підійди й тисни F',
   supBye: 'Вантажівка їде', supLost: 'Вантажівку постачання знищено', supLostL: 'Вантаж на підвісі втрачено', supLift: 'Вертоліт узяв вантаж на підвіс: %. Ставить біля диму', supDown: 'Вантаж на землі: %. Підійди й тисни E', supEmpty: 'Кузов порожній', supFood: 'взяти сухпай', supAmmo: 'поповнити боєзапас', supVeh: 'завантажити ракети', drive: 'за кермо', supRoll: 'Вантажівка ще їде — дочекайся зупинки', supStop: 'Зупинись біля вантажівки',
-  foodFull: 'Більше трьох сухпайків не понести', foodGot: 'Взяв сухпай: % із 3. З’їсти — 9', foodNone: 'Сухпайків немає — виклич вантажівку з провізією (Y)', foodEat: 'Їси сухпай…', foodDone: 'Підкріпився: здоров’я зростає, дві хвилини бігаєш швидше', ammoGot: 'Боєзапас повний: набої, гранати, бинти', ammoGotV: 'Ракети завантажено', ammoFull: 'Усе й так повне', ration: 'сухпай', supKey: 'постачання' });
+  foodFull: 'Більше трьох сухпайків не понести', foodGot: 'Взяв сухпай: % із 3. З’їсти — 9', foodNone: 'Сухпайків немає — виклич вантажівку з провізією (Y)', foodEat: 'Їси сухпай…', foodDone: 'Підкріпився: дві хвилини бігаєш швидше', ammoGot: 'Боєзапас повний: набої, гранати, бинти', ammoGotV: 'Ракети завантажено', ammoFull: 'Усе й так повне', ration: 'сухпай', supKey: 'постачання' });
 Object.assign(NUKE_STR.en, { digRoomHint: 'Face a wall and hold LMB — dig one more room', digRoom: 'Digging a room…', digRoomOk: 'The room is ready — the dugout is bigger', digMany: 'No more rooms can be dug here', digMeets: 'No room: another passage is close. Choose another wall or dig a corridor first', hunger: 'Food', hunLow: 'You are hungry: you run slower. Eat a ration — 9', hunZero: 'You are starving: health is draining. Ration — 9, provisions — Y', supTitle: 'SUPPLIES', sup_zilf: 'truck with provisions', sup_zila: 'truck with ammunition', supMi: 'Mi-8 brings', supUh: 'UH-1 brings', supHint: 'Number — call, then the place on the map · Y — close', supCd: 'Ready in % s',
   emap_sup: 'SUPPLIES: mouse — where to · LMB — there · RMB — to me · Y — cancel', veh_zilf: 'ZIL-131 with provisions', veh_zila: 'ZIL-131 with ammunition', supGo_zilf: 'The provisions truck is on its way', supGo_zila: 'The ammunition truck is on its way — keep it out of the fire', supHere_zilf: 'Provisions are here. Walk up and press F for a ration', supHere_zila: 'Ammunition is here. Walk up and press F',
   supBye: 'The truck is leaving', supLost: 'The supply truck is destroyed', supLostL: 'The slung load is lost', supLift: 'The helicopter has the load on its sling: %. It sets it down by the smoke', supDown: 'The load is down: %. Walk up and press E', supEmpty: 'The truck is empty', supFood: 'take a ration', supAmmo: 'refill ammunition', supVeh: 'load missiles', drive: 'drive', supRoll: 'The truck is still moving — wait for it to stop', supStop: 'Stop by the truck',
-  foodFull: 'You cannot carry more than three rations', foodGot: 'Ration taken: % of 3. Eat with 9', foodNone: 'No rations left — call the provisions truck (Y)', foodEat: 'Eating a ration…', foodDone: 'Fed: health is coming back, you run faster for two minutes', ammoGot: 'Fully loaded: ammunition, grenades, bandages', ammoGotV: 'Missiles loaded', ammoFull: 'Everything is full already', ration: 'ration', supKey: 'supplies' });
+  foodFull: 'You cannot carry more than three rations', foodGot: 'Ration taken: % of 3. Eat with 9', foodNone: 'No rations left — call the provisions truck (Y)', foodEat: 'Eating a ration…', foodDone: 'Fed: you run faster for two minutes', ammoGot: 'Fully loaded: ammunition, grenades, bandages', ammoGotV: 'Missiles loaded', ammoFull: 'Everything is full already', ration: 'ration', supKey: 'supplies' });

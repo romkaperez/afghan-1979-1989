@@ -349,7 +349,8 @@ function digUpdate(dt, B, busy, fx, fz, moving) {
       if ((DIG.msgT -= dt) <= 0) { DIG.msgT = 0.2; HUD.msg(tr(T[want]) + ' ' + Math.min(99, Math.floor(DIG.t / need * 100)) + '%'); }
       if (DIG.t >= need) {
         DIG.t = 0; DIG.kind = null; DIG.lock = true;
-        if (here) { const no = tnDig(here, want, B.pos, fx, fz); HUD.msg(tr(no || T[want] + 'Ok')); if (!no) SND.clank(B.pos); return; }
+        const shel = want === 'med' && !here && vdAt(B.pos), room = here || shel && shel.D.pits[0];
+        if (room) { const no = want === 'med' ? wdBedDig(room, B.pos, fx, fz) : tnDig(here, want, B.pos, fx, fz); HUD.msg(tr(no || T[want] + 'Ok')); if (!no) SND.clank(B.pos); return; }
         const step = want === 'dug' || want === 'vdug' ? Math.PI / 2 : Math.PI / 4, yaw = Math.round(PL.yaw / step) * step;
         const why = digCheck(want, x, z, yaw) || (want === 'punji' && groundH(x, z) - heightAt(x, z) > 0.1 ? 'digMeets' : null);
         if (why) HUD.msg(tr(why));

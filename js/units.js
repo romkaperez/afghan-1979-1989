@@ -69,8 +69,8 @@ function updateMan(u, dt) {
   if (u.chute) { paraMan(u, dt); return; }
   if (u.med === undefined) u.med = 3;
   u.hitT = (u.hitT ?? 99) + dt;
-  if (u.healT > 0) { if ((u.healT -= dt) <= 0) { if (u.hitT > 3) { u.med--; u.hp = u.maxHp || 100; wdDress(u); } } }
-  else if (u.med > 0 && u.hitT > 4 && (u.hp < (u.maxHp || 100) * 0.55 || wdOpen(u))) u.healT = 3;
+  if (u.healT > 0) { if ((u.healT -= dt) <= 0) { if (u.hitT > 3) { u.med--; wdDress(u); } } }
+  else if (u.med > 0 && u.hitT > 4 && wdOpen(u)) u.healT = 3;
   const A = u.ai; A.t -= dt; A.cool -= dt; A.alert = Math.max(0, (A.alert || 0) - dt); A.react -= dt; A.rpgT -= dt;
   // look for an enemy a few times a second
   if (A.t <= 0) {
