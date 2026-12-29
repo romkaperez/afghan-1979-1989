@@ -401,7 +401,7 @@ updateMan = function (u, dt) {
 function wdMedics() {
   const need = []; for (const u of UNITS) if (wdMan(u) && !u.mirror && !u.remote && !u.wdBy && !u.inVeh && (u.side === 'sov' || u.side === 'muj')) { if (!u.alive ? wdNeed(u) === 'adr' && WD.t - u.wdDead < 11 && heightAt(u.pos.x, u.pos.z) > waterAt(u.pos.x, u.pos.z) - 0.4 : u.isPlayer && !PL.veh && (wdOpen(u) || PL.rad >= 2 && wdNeed(u) === 'rad') || u.hp < 45 && wdOpen(u)) need.push(u); } if (!need.length) return;
   for (const m of UNITS) {
-    if (!m.medic || m.mjob || !wdBot(m) || m.kb || m.swim || m.hp < 30) continue; let b = null, bd = 38; for (const p of need) { if (p === m || p.side !== m.side || p.wdBy || !p.alive && !(m.adr > 0)) continue; const d = m.pos.distanceTo(p.pos) * (p.isPlayer ? 0.4 : 1); if (d < bd && (m.ai.target && !p.isPlayer ? d < 12 : true)) { b = p; bd = d; } }
+    if (!m.medic || m.mjob || !wdBot(m) || m.kb || m.swim || m.hp < 30) continue; let b = null, bd = 38; for (const p of need) { if (p === m || p.side !== m.side || p.wdBy || m.ai.sh && Math.abs(m.pos.y - p.pos.y) > 1.2 || !p.alive && !(m.adr > 0)) continue; const d = m.pos.distanceTo(p.pos) * (p.isPlayer ? 0.4 : 1); if (d < bd && (m.ai.target && !p.isPlayer ? d < 12 : true)) { b = p; bd = d; } }
     if (b) { b.wdBy = m; m.mjob = { u: b, adr: !b.alive, t: 0, T: 0 }; if (b.isPlayer && WD.t > WD.say) { WD.say = WD.t + 25; HUD.radio(Lx({ ru: 'Медик: держись, бегу к тебе!', uk: 'Медик: тримайся, біжу до тебе!', en: 'Medic: hold on, I am coming!' })); } }
   }
 }

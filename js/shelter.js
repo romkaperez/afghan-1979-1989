@@ -33,7 +33,7 @@ function shMap() {
     for (const p of row) {
       C.pits.push(p); if (p.D.sd) C.sd = C.sd || p.D.sd; if (!p.D.bot) C.bot = false;
       if (!p.cov && p.d0 !== p.d1) { const s = p.d0 < p.d1 ? -1 : 1; C.ways.push({ p, x: p.cx + p.ax * s * (p.hl + 0.8), z: p.cz + p.az * s * (p.hl + 0.8) }); }
-      if (p.room) C.rooms.push({ p, n: 0, lv: tnDeep(true, () => foLevel({ x: p.cx, y: heightAt(p.cx, p.cz), z: p.cz })) });
+      if (p.room) C.rooms.push({ p, n: 0, lf: tnDeep(true, () => foLevel({ x: p.cx, y: heightAt(p.cx, p.cz), z: p.cz })), fl: Math.round(p.d0 / PIT_DEPTH.dug), get lv() { return afFin() ? this.fl : this.lf; } });
       for (const l of shLinks(p)) if (!seen.has(l.q)) { seen.add(l.q); row.push(l.q); }
     }
     const o = old.find(q => q.D === C.D); if (o) { C.work = o.work; C.dead = o.dead; } if (C.rooms.length) SH.comps.push(C);
@@ -66,18 +66,18 @@ function shFree(u) {
   A.mode = s.mode; A.goal = s.goal; A.stand = s.stand; A.home = s.home || u.pos.clone(); A.t = 0;
 }
 function shThink() {
-  const K = foK(), men = UNITS.filter(shFit), any = K && K.dust && K.dust.length; if (!any && !men.some(u => u.ai.sh)) { SH.jobs.length = 0; return; }
+  const K = foK(), men = UNITS.filter(shFit), any = K && (K.dust && K.dust.length || afOn() || afFin()); if (!any && !men.some(u => u.ai.sh)) { SH.jobs.length = 0; return; }
   const L = shMap(); for (const C of L) for (const R of C.rooms) R.n = 0;
   const at = new Map(); for (const C of L) for (const R of C.rooms) at.set(R.p, { C, R });
   for (const j of SH.jobs) j.men = 0;
   for (const u of men) { const s = u.ai.sh; if (!s) continue; if (s.R && s.st !== 'out') { const h = at.get(s.R); if (h) h.R.n++; else if (!s.job) shFree(u); } if (s.job) s.job.men++; }
   SH.jobs = SH.jobs.filter(j => !j.done && GAME.t - j.t0 < 90);
   for (const u of men) {
-    const s = u.ai.sh, k = shRisk(u.pos.x, u.pos.z);
+    const s = u.ai.sh, k = afRisk(u) ?? shRisk(u.pos.x, u.pos.z);
     if (s && s.job && !SH.jobs.includes(s.job)) { s.job = null; s.st = ''; }
     if (s && k < SH.outK) { if (s.st === 'go' || s.st === 'dig' || !s.st) shFree(u); else if (s.st !== 'out') shLeave(u); continue; }
     if (s && (s.st === 'in' || s.st === 'out')) { if (s.st === 'out' && k > SH.inK) { const h = shIn(u) && shBetter(u, at, 0); if (!h) shFree(u); } continue; }
-    if (s && s.st === 'sit') { const h = at.get(s.R); if (h && h.R.lv < 3) shBetter(u, at, h.R.lv); continue; }
+    if (s && s.st === 'sit') { const h = at.get(s.R); if (h && h.R.lv < afDeep()) shBetter(u, at, h.R.lv); continue; }
     if (s && s.st === 'go') { if (GAME.t - s.t0 > 60) shFree(u); continue; }
     if (k < SH.inK && !s) continue; if (s && s.st === 'dig') { const b = shPick(u); if (b && Math.hypot(b.w.x - u.pos.x, b.w.z - u.pos.z) < 60) shJoin(u, b); continue; }
     const b = shPick(u); if (b && shJoin(u, b)) { shSay(u); continue; }
@@ -107,9 +107,9 @@ function shJob(u) {
   u.shNo = GAME.t + 5; return null;
 }
 function shDeeper(C, men) {
-  if (C.dead || !C.bot || DIG.list.length > SH.max + 30) return; const top = Math.max(...C.rooms.map(r => r.lv)); if (top >= 3) return;
+  if (C.dead || !C.bot || DIG.list.length > SH.max + 30) return; const top = Math.max(...C.rooms.map(r => r.lv)); if (top >= afDeep()) return;
   const w = men.filter(u => u.ai.sh && u.ai.sh.st === 'sit' && C.rooms.some(r => r.p === u.ai.sh.R)); if (!w.length) return;
-  const m = w[0]; if (AU.ctx && camera.position.distanceToSquared(m.pos) < 30 * 30) burst(AU.master, anow(), 'lowpass', 520, 1, 0.08, 0.2); if ((C.work += Math.min(2, w.length)) < 9) return; C.work = 0;
+  const m = w[0]; if (AU.ctx && camera.position.distanceToSquared(m.pos) < 30 * 30) burst(AU.master, anow(), 'lowpass', 520, 1, 0.08, 0.2); if ((C.work += Math.min(2, w.length) * (afFin() ? 2 : 1)) < 9) return; C.work = 0;
   const go = (p, what, dx, dz) => { SH.side = w[0].side; try { return !tnDig(p, what, V3(p.cx, 0, p.cz), dx, dz); } finally { SH.side = null; } };
   for (const p of C.pits) if (p.pas && p.d1 > p.d0 && shLinks(p).length < 2 && go(p, 'room', p.ax, p.az)) return;   // stairs that lead nowhere yet
   for (const r of C.rooms.slice().sort((a, b) => b.p.d0 - a.p.d0)) for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) if (go(r.p, 'down', dx, dz)) return;

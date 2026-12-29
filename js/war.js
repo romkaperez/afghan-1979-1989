@@ -114,7 +114,7 @@ function warMove(q, dt) {
   if (!q.goal || q.fight > 0) return;
   const dx = q.goal.x - q.x, dz = q.goal.z - q.z, d = Math.hypot(dx, dz);
   if (d < 15) { q.goal = null; q.hold = rand(60, 220); return; }
-  const far = d > 1500, v = far ? 9 : 1.5;   // far from the fight the squad rides a truck; the last stretch on foot
+  const far = d > 1500 && !afOn(), v = far ? 9 : afOn() ? 3 : 1.5;   // far from the fight the squad rides a truck; the last stretch on foot
   let tx = q.goal.x, tz = q.goal.z;
   if (Math.abs(dz) > 900 && Math.abs(q.x - roadX(q.z)) < 700 && Math.abs(q.goal.x - roadX(q.goal.z)) < 700) { const z2 = q.z + Math.sign(dz) * 400; tx = roadX(z2) + q.lane; tz = z2; }   // up or down the valley by the road; elsewhere straight across country
   const ex = tx - q.x, ez = tz - q.z, e = Math.hypot(ex, ez) || 1, s = Math.min(e, v * dt);

@@ -222,14 +222,14 @@ function rainLayer() {
   for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 60, y = Math.random() * 40, z = (Math.random() - 0.5) * 60; p.set([x, y, z, x, y, z], i * 6); e[i * 2 + 1] = 1; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('e', new THREE.BufferAttribute(e, 1));
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, cam: { value: V3() }, op: { value: 0 } },
+    transparent: true, depthWrite: false, uniforms: { t: { value: 0 }, cam: { value: V3() }, op: { value: 0 }, rc: { value: new THREE.Color(0.72, 0.76, 0.82) } },
     vertexShader: `attribute float e; uniform float t; uniform vec3 cam; varying float vA;
       void main(){ vec3 q = position; float k = fract(position.x * 7.13 + position.z * 3.7);
         q.y -= t * (17.0 + k * 5.0); q.x += t * 1.4;
         vec3 B = vec3(60.0, 40.0, 60.0), rel = mod(q - cam + B * 0.5, B) - B * 0.5;
         vec3 w = cam + rel; w.y += e * 0.75; w.x -= e * 0.06;
         gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); vA = 1.0 - smoothstep(16.0, 28.0, length(rel)); }`,
-    fragmentShader: `uniform float op; varying float vA; void main(){ gl_FragColor = vec4(0.72, 0.76, 0.82, 0.33 * op * vA); }`,
+    fragmentShader: `uniform float op; uniform vec3 rc; varying float vA; void main(){ gl_FragColor = vec4(rc, 0.33 * op * vA); }`,
   });
   const r = new THREE.LineSegments(g, m); r.frustumCulled = false; r.visible = false; scene.add(r); return r;
 }

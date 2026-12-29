@@ -362,7 +362,7 @@ function trHints() {
   if (PL.food > 0 && PL.hunger < 60) add('9', 'съесть сухпай', 'з’їсти сухпай', 'eat a ration');
   const W = PL.weapons[PL.w]; if (W && PL.w === 'pri' && W.mag < 8 && W.res > 0) add('R', 'перезарядить', 'перезарядити', 'reload');
   if (MISSION && !(n && n.kind === 'veh')) {
-    add('Y', 'снабжение: еда, патроны, пушка вертолётом', 'постачання: їжа, набої, гармата вертольотом', 'supplies: food, ammunition, a gun by helicopter'); add('U / I', 'вызвать машину / вертолёт', 'викликати машину / вертоліт', 'call a car / a helicopter'); add('O', 'вызвать отряд', 'викликати загін', 'call a squad'); add('B / N', 'авиация / бомбы по цели', 'авіація / бомби по цілі', 'air strike / bombs on the target');
+    if (afOn()) add('0', PL.mask ? 'снять противогаз' : 'надеть противогаз', PL.mask ? 'зняти протигаз' : 'вдягнути протигаз', PL.mask ? 'take the gas mask off' : 'put the gas mask on'); else { add('Y', 'снабжение: еда, патроны, пушка вертолётом', 'постачання: їжа, набої, гармата вертольотом', 'supplies: food, ammunition, a gun by helicopter'); add('U / I', 'вызвать машину / вертолёт', 'викликати машину / вертоліт', 'call a car / a helicopter'); add('O', 'вызвать отряд', 'викликати загін', 'call a squad'); add('B / N', 'авиация / бомбы по цели', 'авіація / бомби по цілі', 'air strike / bombs on the target'); }
     const i = WSLOT.indexOf('shovel'); if (i >= 0) add(String(i + 1), 'лопата: окопы, блиндаж, яма для машины', 'лопата: окопи, бліндаж, яма для машини', 'shovel: trenches, a dugout, a pit for a vehicle');
   }
   return L;

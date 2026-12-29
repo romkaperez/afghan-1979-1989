@@ -43,7 +43,7 @@ function doomHit(B) {
   bwShake(5, 4); bwSound({ p: B.at, W: 5e10 }, B.D, 60);
   B.M.win = B.win; B.M.fail = B.fail; if (B.side === PL.side) B.M.win(); else B.M.fail(tr('nkEnd'));
   if (MP.client) return;
-  const L = UNITS.filter(u => u.alive && !u.isPlayer && !u.player && !u.inVeh && !u.mirror && !u.remote && !u.rplayer).map(u => [u, u.pos.distanceTo(B.real)]).filter(q => q[1] < 3500).sort((a, b) => a[1] - b[1]).slice(0, 40);
+  const L = UNITS.filter(u => u.alive && !u.isPlayer && !u.player && !u.inVeh && !u.mirror && !u.remote && !u.rplayer && afFloor(u.pos) < AF.need).map(u => [u, u.pos.distanceTo(B.real)]).filter(q => q[1] < 3500).sort((a, b) => a[1] - b[1]).slice(0, 40);
   for (const [u] of L) damage(u, 1e5, 'blast', null, 'body', V3().copy(u.pos).sub(B.at).normalize());
 }
 function doomTick(dt) {

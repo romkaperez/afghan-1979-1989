@@ -6,6 +6,8 @@
 // dust out, a roof most of it. The host moves the clouds and sends them round with the rest of the crisis.
 const FO = { wait: 30, v: 6, r: 1500, top: 260, max: 10, k: 0, lv: 0, sh: 1, tick: 0, ai: 0, puff: 0, br: 0, ash: null, on: false, st: 0 };
 const foK = () => MISSION && MISSION.nk || null;
+const afOn = () => !!(MISSION && MISSION.nk && MISSION.nk.aft);
+const afFin = () => { const K = MISSION && MISSION.nk; return !!(K && K.fin && !K.aft); };   // the race for the last bomb, till the bomb has gone off
 const foLife = () => CYC.len || 1200;   // a day and a night
 const foR = q => FO.r, foS = q => smooth(0, 15, q.a) * (1 - clamp(q.a / foLife(), 0, 1)) ** 1.5;
 const foH = q => Math.max(1, Math.ceil(24 * (1 - Math.max(0, q.a) / foLife())));   // hours of the game it will still lie
@@ -85,7 +87,7 @@ updateMission = function (dt) {
 const _foSpawn = spawnPlayer;
 spawnPlayer = function (...a) { const r = _foSpawn(...a); PL.dust = 0; PL.mask = false; FO.st = FO.was = 0; return r; };
 SEC_CHOICE.splice(SEC_CHOICE.indexOf('none'), 0, 'mask');
-const foHas = () => PL.hasMask && !PL.weapons.kit;   // whoever picks a folded gun up leaves the mask
+const foHas = () => PL.hasMask && (!PL.weapons.kit || afOn());   // whoever picks a folded gun up leaves the mask
 const _foLoad = giveLoadout;
 giveLoadout = function (L) { _foLoad(L); PL.hasMask = L.sec === 'mask'; };
 const _foKey = playerKey;
@@ -118,7 +120,7 @@ foHaze.style.cssText = 'position:absolute;inset:0;display:none;pointer-events:no
 const _foAtmo = updateAtmo;
 updateAtmo = function (dt) {
   _foAtmo(dt); if (GAME.state === 'pause') return; const K = foK(), D = K && K.dust || []; FO.sh += ((K && PL.body && PL.body.alive ? FO_IN[FO.lv] : 1) - FO.sh) * Math.min(1, dt * 2);   // under the logs the air clears
-  const k = D.length ? foDose(camera.position) * FO.sh : 0;
+  const k = D.length || afOn() ? foDose(camera.position) * FO.sh : 0;
   if (k > 0.01 && !FO.ash) FO.ash = foAsh();
   if (FO.ash) { FO.ash.visible = k > 0.01; const U = FO.ash.material.uniforms; U.t.value = AT.t; U.op.value = Math.min(1, k * 1.6); U.cam.value.copy(camera.position); U.lit.value = 0.15 + 0.85 * CYC.tw; if (D[0]) U.w.value.set(Math.cos(D[0].w), Math.sin(D[0].w)); }
   if (k > 0.01 && CYC.on) { scene.fog.density *= 1 + 30 * k; WVIS *= 1 - 0.5 * k; FOGD.value = scene.fog.density; scene.fog.color.lerp(_cc2.setRGB(0.36, 0.29, 0.15).multiplyScalar(0.1 + 0.9 * CYC.tw), 0.85 * Math.min(1, k * 1.3)); }
