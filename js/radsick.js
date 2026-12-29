@@ -12,11 +12,11 @@ const _rsNeed = wdNeed; wdNeed = function (u) { const n = _rsNeed(u); if (n || !
 const _rsApply = wdApply; wdApply = function (u, what) { if (what === 'rad') { u.rsCure = (u.rsCure || 0) + 2; if (u.isPlayer) { RS.next = Math.max(RS.next, 60); WD.rev++; } return; } return _rsApply(u, what); };
 const _rsSpawn = spawnPlayer; spawnPlayer = function (...a) { const r = _rsSpawn(...a); PL.rad = PL.sick = PL.foul = 0; PL.radK = 1; RS.st = RS.vom = RS.fog = 0; RS.next = 20; if (PL.body) PL.body.rsCure = 0; return r; };
 const _rsDress = wdDress; wdDress = function (u) { _rsDress(u); if (wdNeed(u) === 'rad') wdApply(u, 'rad'); };   // a medic gives the tablets too
-const RS_TX = [null, { ru: 'Подташнивает, слабость: начинается лучевая болезнь', uk: 'Нудить, слабкість: починається променева хвороба', en: 'Nausea and weakness: radiation sickness begins' }, { ru: 'Лучевая болезнь: рвота, руки трясутся. Прими АИ-2 (H)', uk: 'Променева хвороба: блювання, руки тремтять. Прийми АІ-2 (H)', en: 'Radiation sickness: vomiting, shaking hands. Take the AI-2 kit (H)' }, { ru: 'Тяжёлая лучевая болезнь: кровь из носа, темнеет в глазах', uk: 'Тяжка променева хвороба: кров з носа, темніє в очах', en: 'Severe radiation sickness: your nose bleeds, your sight fails' }, { ru: 'Смертельная доза! Только АИ-2 или медкровать', uk: 'Смертельна доза! Лише АІ-2 або медліжко', en: 'A lethal dose! Only the AI-2 kit or a field bed can help' }];
+const RS_TX = [null, { ru: 'Подташнивает, слабость: начинается лучевая болезнь', uk: 'Нудить, слабкість: починається променева хвороба', en: 'Nausea and weakness: radiation sickness begins' }, { ru: 'Лучевая болезнь: рвота, руки трясутся. Прими АИ-2 (H) или антирадин (J)', uk: 'Променева хвороба: блювання, руки тремтять. Прийми АІ-2 (H) або антирадин (J)', en: 'Radiation sickness: vomiting, shaking hands. Take the AI-2 kit (H) or anti-rad (J)' }, { ru: 'Тяжёлая лучевая болезнь: кровь из носа, темнеет в глазах', uk: 'Тяжка променева хвороба: кров з носа, темніє в очах', en: 'Severe radiation sickness: your nose bleeds, your sight fails' }, { ru: 'Смертельная доза! Только антирадин, АИ-2 или медкровать', uk: 'Смертельна доза! Лише антирадин, АІ-2 або медліжко', en: 'A lethal dose! Only anti-rad, the AI-2 kit or a field bed can help' }];
 function rsLines() {   // for the list by the figure (wounds.js)
-  const v = PL.rad || 0; if (v < 0.3) return []; const s = RS.st; return [`<${s > 1 ? 'b' : 'i'}>☢ ${s ? Lx({ ru: 'лучевая болезнь', uk: 'променева хвороба', en: 'radiation sickness' }) + ' ' + ['', 'I', 'II', 'III', 'IV'][s] : Lx({ ru: 'доза', uk: 'доза', en: 'dose' })} · ${v.toFixed(1)} ${Lx({ ru: 'Гр', uk: 'Гр', en: 'Gy' })}</${s > 1 ? 'b' : 'i'}>`];
+  const v = PL.rad || 0, m = PL.body && PL.body.arT || 0, q = m > 0 ? [`<i>${arT('name')} · ${Math.ceil(m / 60)} ${arT('min')}</i>`] : []; if (v < 0.3) return q; const s = RS.st; return [...q, `<${s > 1 ? 'b' : 'i'}>☢ ${s ? Lx({ ru: 'лучевая болезнь', uk: 'променева хвороба', en: 'radiation sickness' }) + ' ' + ['', 'I', 'II', 'III', 'IV'][s] : Lx({ ru: 'доза', uk: 'доза', en: 'dose' })} · ${v.toFixed(1)} ${Lx({ ru: 'Гр', uk: 'Гр', en: 'Gy' })}</${s > 1 ? 'b' : 'i'}>`];
 }
-const rsKey = () => Math.round((PL.rad || 0) * 10) + '.' + RS.st;
+const rsKey = () => Math.round((PL.rad || 0) * 10) + '.' + RS.st + '.' + Math.ceil((PL.body && PL.body.arT || 0) / 60);
 const _rsDraw = wdDraw;   // burns of the skin on the figure
 wdDraw = function (B) {
   _rsDraw(B); if (RS.st < 2) return; const x = wdEl.getContext('2d'), P = [[47, 27, 4], [58, 20, 3.5], [22, 98, 4], [82, 104, 4.5], [40, 60, 6], [63, 78, 7], [28, 70, 4], [77, 74, 4], [42, 140, 5], [64, 165, 5], [50, 95, 6], [39, 178, 4]];
@@ -29,10 +29,10 @@ function rsDose(T) {
   const safe = MISSION.t - (K.spawnT ?? 0) < 10 || CHEAT.god, V = PL.veh || PL.ride, p = V ? V.pos : B.pos; let z = 0;
   if (!(V && isAir(V) && V.pos.y - heightAt(V.pos.x, V.pos.z) > 150)) for (const q of K.zones || []) z = Math.max(z, (1 - Math.hypot(q.x - p.x, q.z - p.z) / NK.radR) * Math.min(1, q.t / 40));
   const lv = V ? 0 : FO.lv || 0, inn = safe ? 0 : FO.k * 0.12 * (PL.mask ? 0.35 : 1) + Math.max(0, PL.dust - 0.1) * 0.022 + z * 0.17 * (V ? 0.2 : FO_IN[lv]);
-  PL.rad = Math.min(9, (PL.rad || 0) + inn * T); const c = Math.min(B.rsCure || 0, 0.08 * T); if (c) { B.rsCure -= c; PL.rad -= c; }
+  const ar = arOn(B); arTick(B, T); PL.rad = Math.min(9, (PL.rad || 0) + inn * (ar ? AR.half : 1) * T); const c = Math.min(B.rsCure || 0, (ar ? AR.fast : 0.08) * T); if (c) { B.rsCure -= c; PL.rad -= c; }
   if (inn < 0.002) PL.rad -= 0.0035 * T; PL.rad = Math.max(0, PL.rad);
-  PL.sick = PL.sick || 0; PL.sick += clamp(PL.rad - PL.sick, -0.08 * T, 0.055 * T);   // it shows up later than the dose
-  const s = rsStage(PL.sick); if (s !== RS.st) { if (s > RS.st) { HUD.msg(Lx(RS_TX[s])); RS.next = Math.min(RS.next, s > 1 ? 4 : 20); } RS.st = s; WD.rev++; }
+  PL.sick = PL.sick || 0; PL.sick += clamp(PL.rad - PL.sick, -(ar ? 0.16 : 0.08) * T, 0.055 * T);   // it shows up later than the dose
+  const s = rsStage(PL.sick); if (s !== RS.st) { if (s > RS.st) { if (!ar) HUD.msg(Lx(RS_TX[s])); RS.next = Math.min(RS.next, s > 1 ? 4 : 20); } RS.st = s; WD.rev++; }
   if (s >= 4) { B.hp -= 0.9 * T; if (B.hp <= 0) kill(B, null, 'blast'); } else if (s === 3 && B.hp > 35) B.hp = Math.max(35, B.hp - 0.45 * T);
 }
 function rsRetch(pos, dir, n) { for (let i = 0; i < n; i++) SMOKE.add(pos.x + rand(-0.03, 0.03), pos.y, pos.z + rand(-0.03, 0.03), dir.x * rand(1, 2.2) + rand(-0.25, 0.25), rand(-0.4, 0.5), dir.z * rand(1, 2.2) + rand(-0.25, 0.25), rand(0.4, 0.75), 0.035, 0.09, 0x8f8a3c, 0x6d6a2a, 0.85, 0, 0.3, 9.8); }
@@ -70,8 +70,8 @@ playerKey = function (code) { const m = PL.mask; _rsKeyFn(code); if (m && !PL.ma
 function rsBots(T) {
   const K = foK(); if (!K || MP.client) return; const D = K.dust && K.dust.length;
   for (const u of UNITS) {
-    if (!wdBot(u)) continue; if (D) { let k = foDose(u.pos); if (k > 0.05) k *= FO_IN[foLevel(u.pos)]; if (k > 0.05) u.rad = Math.min(9, (u.rad || 0) + k * 0.03 * T); } if (!u.rad) continue;
-    if (u.rsCure > 0) { const c = Math.min(u.rsCure, 0.08 * T); u.rsCure -= c; u.rad = Math.max(0, u.rad - c); }
+    if (!wdBot(u)) continue; if (D) { let k = foDose(u.pos); if (k > 0.05) k *= FO_IN[foLevel(u.pos)]; if (k > 0.05) u.rad = Math.min(9, (u.rad || 0) + k * 0.03 * (arOn(u) ? AR.half : 1) * T); } if (!u.rad) continue;
+    if (u.rsCure > 0) { const c = Math.min(u.rsCure, (arOn(u) ? AR.fast : 0.08) * T); u.rsCure -= c; u.rad = Math.max(0, u.rad - c); }
     if (u.rad >= 6) { u.hp -= 0.6 * T; if (u.hp <= 0) { kill(u, null, 'blast'); continue; } }
     if (u.rad >= 2 && !(u.vom > 0) && !(u.ai.target && u.hitT < 3) && Math.random() < 0.02 * u.rad * T) u.vom = 2.6;
   }

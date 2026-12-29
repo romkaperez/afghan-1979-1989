@@ -147,7 +147,7 @@ EX.deck = 1.3;
 // ---- illness and treatment ----
 function exHealth() {
   for (const u of UNITS) {
-    if (!wdBot(u)) continue; if (exOut(u) && !afDry(u)) { u.rad = Math.min(5, (u.rad || 0) + foDose(u.pos) * (u.afLeak ? 0.011 : 0.0012)); continue; }
+    if (!wdBot(u)) continue; if (exOut(u) && !afDry(u)) { u.rad = Math.min(5, (u.rad || 0) + foDose(u.pos) * (u.afLeak ? 0.011 : 0.0012) * (arOn(u) ? AR.half : 1)); continue; }
     if (!u.ai.sh || u.ai.sh.st !== 'sit') continue; if (u.hp < 100) u.hp = Math.min(100, u.hp + 0.5);
     if (wdNeed(u) === 'rad') { if ((u.afIll = (u.afIll || 0) + 1) > 25 && !u.wdBy) { u.afIll = 0; wdApply(u, 'rad'); } } else u.afIll = 0;   // the medic of the floor comes first; without one he takes the tablets himself
   }
