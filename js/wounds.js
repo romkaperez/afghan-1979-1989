@@ -82,15 +82,15 @@ let wdId = 0;
 function wdAdd(u, q, k) {
   const L = u.wd || (u.wd = []); if (L.length >= 9) { const i = L.findIndex(w => w.st !== 'open'); if (i < 0) return null; wdOff(L[i]); L.splice(i, 1); }
   const w = Object.assign({ id: ++wdId, st: 'open', frag: !!k.frag, big: !!k.big, t: WD.t }, q); w.bleed = (w.part === 'chest' ? 1.1 : w.part === 'head' || w.part === 'belly' ? 0.9 : 0.6) * (w.frag ? 0.6 : 1) * (w.big ? 1.6 : 1);
-  if (wdLimb(w.part) && Math.random() < (w.big ? 0.9 : w.frag ? 0.13 : 0.33)) wdBreak(u, w.part, w.low, w.S); L.push(w); wdShow(u, w); if (u.isPlayer) WD.rev++; return w;
+  if (wdLimb(w.part) && Math.random() < (w.big ? 0.9 : w.frag ? 0.13 : 0.33)) wdBreak(u, w.part, w.low, w.S); else if (w.part === 'head' && Math.random() < (w.big ? 0.95 : w.frag ? 0.18 : 0.55)) wdBreak(u, 'head', 0, w.S); L.push(w); wdShow(u, w); if (u.isPlayer) WD.rev++; return w;
 }
 const wdOff = w => { if (w.o && w.o.parent) w.o.parent.remove(w.o); w.o = null; };
-function wdBreak(u, part, low, S) { const B = u.wdB || (u.wdB = {}); if (B[part] && B[part].st === 'open') return; if (B[part]) wdOff(B[part]); B[part] = { st: 'open', low, S }; if (u.isPlayer) { WD.rev++; SND.crack(camera.position); } }
+function wdBreak(u, part, low, S) { const B = u.wdB || (u.wdB = {}); if (B[part] && B[part].st === 'open') return; if (B[part]) wdOff(B[part]); B[part] = { st: 'open', low, S }; if (!u.wd) u.wd = []; if (part === 'head') skHit(u, B.head); if (u.isPlayer) { WD.rev++; SND.crack(camera.position); } }
 function wdClear(u) { for (const w of u.wd || []) wdOff(w); for (const k in u.wdB || {}) wdOff(u.wdB[k]); u.wd = []; u.wdB = {}; u.kon = 0; if (u.isPlayer) WD.rev++; }
 // what the wounds do: legs 0…1 limp, 2 crawl; arms 0.5 dressed, 1 hit, 2 broken
 function wdFx(u) {
   const F = { leg: 0, armL: 0, armR: 0, head: 0, bleed: 0, open: 0 }; for (const w of u.wd || []) { const v = w.st === 'open' ? 1 : 0.4; if (w.part[0] === 'l') F.leg = Math.max(F.leg, v); else if (w.part[0] === 'a') F[w.part] = Math.max(F[w.part], v); else if (w.part === 'head') F.head = Math.max(F.head, v); if (w.st === 'open') { F.bleed += w.bleed; F.open++; } }
-  for (const p in u.wdB || {}) { const v = u.wdB[p].st === 'open' ? 2 : wdSoft(u.wdB[p]), k = p[0] === 'l' ? 'leg' : p; F[k] = Math.max(F[k], v); } F.bleed = Math.min(3, F.bleed); return F;
+  for (const p in u.wdB || {}) { const v = u.wdB[p].st === 'open' ? 2 : wdSoft(u.wdB[p]), k = p[0] === 'l' ? 'leg' : p; F[k] = Math.max(F[k], v); if (p === 'head' && v === 2) F.bleed += 0.3; } F.bleed = Math.min(3, F.bleed); return F;
 }
 
 // ---- who is hit, by what, where ----
@@ -107,8 +107,8 @@ damage = function (u, amount, kind, from, part = 'body', dir = null) {
   if (q) wdAdd(u, q, h);
   else if (boom && amount > 9) for (let i = Math.min(4, 1 + Math.floor(amount / 28)); i > 0; i--) { const p = wdFind(u, wdAim(u, dir), dir); if (p) wdAdd(u, p, { frag: 1 }); }
   if (!ghost && u.alive && kind === 'blast') {
-    if (!dir && !from && u.isPlayer && PL.vy < -11) for (const p of amount > 45 ? ['legL', 'legR'] : [pick(['legL', 'legR'])]) wdBreak(u, p, 1);   // a bad fall
-    else if (boom && amount > 24) { u.kon = Math.min(1, Math.max(u.kon || 0, 0.35 + amount / 110)); u.kon0 = u.kon; u.konT = WD.t; if (u.isPlayer) { WD.rev++; HUD.msg(Lx({ ru: 'Контузия', uk: 'Контузія', en: 'Concussion' })); } }
+    if (!dir && !from && u.isPlayer && PL.vy < -11) for (const p of amount > 45 ? ['legL', 'legR'] : [pick(['legL', 'legR']), ...(Math.random() < 0.2 ? ['head'] : [])]) wdBreak(u, p, 1);   // a bad fall
+    else if (boom && amount > 24) { if (Math.random() < Math.min(0.45, (amount - 34) / 130)) wdBreak(u, 'head', 0, u.m && u.m.arms && wdSegs(u.m)[0]); u.kon = Math.min(1, Math.max(u.kon || 0, 0.35 + amount / 110)); u.kon0 = u.kon; u.konT = WD.t; if (u.isPlayer) { WD.rev++; HUD.msg(Lx({ ru: 'Контузия', uk: 'Контузія', en: 'Concussion' })); } }
   }
   return r;
 };
@@ -141,7 +141,7 @@ const wdShard = u => { let b = null; for (const w of u.wd || []) if (w.st === 'o
 function wdApply(u, what) {
   if (what === 'adr') return wdRaise(u); if (!u.alive) return;
   if (what === 'band' || what === 'bandM') { let b = null; for (const w of u.wd || []) if (w.st === 'open' && (!b || w.bleed > b.bleed)) b = w; if (b) { b.st = 'dressed'; wdShow(u, b); } if (what === 'bandM') u.hp = Math.min(u.maxHp || 100, u.hp + 20); }
-  else if (what === 'splint' || what === 'splintM') { for (const p in u.wdB || {}) { const B = u.wdB[p]; if (B.st !== 'open') continue; B.st = 'splint'; B.med = what === 'splintM'; B.k = 0; if (B.S && !u.isPlayer) { const y = B.S[5][0] === 'l' ? -0.2 : B.low ? -0.12 : -0.15; B.o = wdSplintAdd(B.S[0], B.S[3], y, B.S[5][0] === 'l' ? 0.36 : 0.24, B.med); } break; } }
+  else if (what === 'splint' || what === 'splintM') { for (const p in u.wdB || {}) { const B = u.wdB[p]; if (B.st !== 'open') continue; B.st = 'splint'; B.med = what === 'splintM'; B.k = 0; if (p === 'head') skCap(u, B); else if (B.S && !u.isPlayer) { const y = B.S[5][0] === 'l' ? -0.2 : B.low ? -0.12 : -0.15; B.o = wdSplintAdd(B.S[0], B.S[3], y, B.S[5][0] === 'l' ? 0.36 : 0.24, B.med); } break; } }
   else if (what === 'frag') { const b = wdShard(u); if (b) { b.out = true; b.bleed *= 1.15; } } else if (what === 'kon') u.kon = u.kon0 = 0; if (u.isPlayer) WD.rev++;
 }
 function wdDress(u) { for (const w of u.wd || []) if (w.st === 'open') { w.st = 'dressed'; wdShow(u, w); } if (u.wdB) for (const p in u.wdB) wdApply(u, 'splintM'); }
@@ -149,8 +149,8 @@ function wdDress(u) { for (const w of u.wd || []) if (w.st === 'open') { w.st = 
 const WD_KNIT = [240, 90], wdSoft = q => q.k > 0.6 ? 0.4 : 0.7;
 function wdKnit(u, T) {
   for (const p in u.wdB || {}) {
-    const q = u.wdB[p]; if (q.st !== 'splint') continue; q.k = (q.k || 0) + T / WD_KNIT[q.med ? 1 : 0] * (WD.t - (u.bedAt ?? -9) < 1.2 ? 4 : 1); if (q.k < 1) continue;
-    wdOff(q); delete u.wdB[p]; if (u.isPlayer) { WD.rev++; HUD.msg(Lx(WD_PART[p]) + ': ' + Lx({ ru: 'кость срослась, шина снята', uk: 'кістка зрослася, шину знято', en: 'the bone has knit, the splint is off' })); }
+    const q = u.wdB[p]; if (q.st !== 'splint') continue; q.k = (q.k || 0) + T / WD_KNIT[q.med ? 1 : 0] / (p === 'head' ? 1.6 : 1) * (WD.t - (u.bedAt ?? -9) < 1.2 ? 4 : 1); if (q.k < 1) continue;
+    wdOff(q); delete u.wdB[p]; if (p === 'head') { u.wdLeg = 0; if (u.isPlayer) { WD.rev++; HUD.msg(Lx({ ru: 'Череп сросся, повязка снята', uk: 'Череп зрісся, пов’язку знято', en: 'The skull has knit, the bandage is off' })); } } else if (u.isPlayer) { WD.rev++; HUD.msg(Lx(WD_PART[p]) + ': ' + Lx({ ru: 'кость срослась, шина снята', uk: 'кістка зрослася, шину знято', en: 'the bone has knit, the splint is off' })); }
   }
 }
 const WD_KON = 1200;   // seconds: a day of the game
@@ -182,13 +182,13 @@ function wdPatient() {   // a comrade right in front of you who needs help
   for (const u of UNITS) { if (!wdFriend(u)) continue; const x = u.pos.x - B.pos.x, z = u.pos.z - B.pos.z, d = Math.hypot(x, z); if (d > bd || Math.abs(u.pos.y - B.pos.y) > 1.6 || d > 0.8 && (x * fx + z * fz) / d < 0.6) continue; const n = wdNeed(u); if (n && PL[WD_ITEM[n]] > 0) { b = u; bd = d; } } return b;
 }
 const WD_ASK = { frag: { ru: 'вытащить осколок щипцами', uk: 'витягти осколок щипцями', en: 'pull the splinter out' }, band: { ru: 'перевязать', uk: 'перев’язати', en: 'bandage' }, splint: { ru: 'наложить шину', uk: 'накласти шину', en: 'splint' }, kon: { ru: 'снять контузию', uk: 'зняти контузію', en: 'treat the concussion' }, adr: { ru: 'адреналин: поднять бойца', uk: 'адреналін: підняти бійця', en: 'adrenaline: bring him back' } };
-function wdHint() { if (WD.pat) return null; const n = PL.body && wdNeed(PL.body); return n && PL[WD_ITEM[n]] > 0 ? Lx(WD_ASK[n]) + ' (' + PL[WD_ITEM[n]] + ')' : null; }
+function wdHint() { if (WD.pat) return null; const n = PL.body && wdNeed(PL.body); return n && PL[WD_ITEM[n]] > 0 ? Lx(n === 'splint' && wdBrk(PL.body) === 'head' ? SK_ASK : WD_ASK[n]) + ' (' + PL[WD_ITEM[n]] + ')' : null; }
 function wdHeal() {   // H
   if (PL.bandT > 0) return; if (PL.swim) return HUD.msg(Lx({ ru: 'В воде не перевяжешься', uk: 'У воді не перев’яжешся', en: 'Not in the water' })); const u = wdPatient() || PL.body, n = wdNeed(u);
   if (!n) return HUD.msg(PL.body.hp < (PL.body.maxHp || 100) ? Lx({ ru: 'Раны перевязаны. Здоровье вернут медик или медкровать', uk: 'Рани перев’язані. Здоров’я повернуть медик або медліжко', en: 'The wounds are dressed. A medic or a field bed will bring your health back' }) : Lx({ ru: 'Ты цел', uk: 'Ти цілий', en: 'You are not hurt' }));
   if (!(PL[WD_ITEM[n]] > 0)) return HUD.msg(n === 'rad' ? Lx({ ru: 'Аптечки АИ-2 нет: нужен медик, медкровать или машина с патронами', uk: 'Аптечки АІ-2 немає: потрібен медик, медліжко або машина з набоями', en: 'No AI-2 kit: find a medic, a field bed or an ammunition truck' }) : n === 'kon' ? Lx({ ru: 'Набор от контузии есть у медика. Сама пройдёт за сутки, на медкровати вдвое быстрее', uk: 'Набір від контузії є в медика. Сама мине за добу, на медліжку вдвічі швидше', en: 'Only the medic has a concussion kit. It passes in a day, twice as fast on a field bed' }) : n === 'splint' ? Lx({ ru: 'Шин нет: нужен медик, медкровать или машина с патронами', uk: 'Шин немає: потрібен медик, медліжко або машина з набоями', en: 'No splints: find a medic, a field bed or an ammunition truck' }) : Lx({ ru: 'Бинтов нет: нужен медик, медкровать или машина с патронами', uk: 'Бинтів немає: потрібен медик, медліжко або машина з набоями', en: 'No bandages: find a medic, a field bed or an ammunition truck' }));
   const T = WD_TIME[n] * (wdFx(PL.body).armL >= 1 ? 1.5 : 1) * (PL.medic ? 0.75 : 1), b = n === 'band' || n === 'frag' ? (u.wd || []).filter(w => w.st === 'open').sort((a, c) => c.bleed - a.bleed)[0] : null; PL.bandT = T; PL.act = { u, n, T, part: b ? b.part : Object.keys(u.wdB || {}).find(p => u.wdB[p].st === 'open') || '', frag: b && b.frag }; PL.reloadT = 0; SND.click();
-  HUD.msg({ frag: Lx({ ru: 'Вытаскиваешь осколок…', uk: 'Витягуєш осколок…', en: 'Pulling the splinter out…' }), rad: Lx({ ru: 'Принимаешь АИ-2…', uk: 'Приймаєш АІ-2…', en: 'Taking the AI-2 kit…' }), band: Lx({ ru: 'Накладываешь бинт…', uk: 'Накладаєш бинт…', en: 'Bandaging…' }), splint: Lx({ ru: 'Накладываешь шину…', uk: 'Накладаєш шину…', en: 'Splinting…' }), kon: Lx({ ru: 'Набор от контузии…', uk: 'Набір від контузії…', en: 'Treating the concussion…' }), adr: Lx({ ru: 'Колешь адреналин…', uk: 'Колеш адреналін…', en: 'Injecting adrenaline…' }) }[n]);
+  HUD.msg({ frag: Lx({ ru: 'Вытаскиваешь осколок…', uk: 'Витягуєш осколок…', en: 'Pulling the splinter out…' }), rad: Lx({ ru: 'Принимаешь АИ-2…', uk: 'Приймаєш АІ-2…', en: 'Taking the AI-2 kit…' }), band: Lx({ ru: 'Накладываешь бинт…', uk: 'Накладаєш бинт…', en: 'Bandaging…' }), splint: PL.act.part === 'head' ? Lx({ ru: 'Фиксируешь голову: шина и бинт…', uk: 'Фіксуєш голову: шина й бинт…', en: 'Fixing the head: a splint and gauze…' }) : Lx({ ru: 'Накладываешь шину…', uk: 'Накладаєш шину…', en: 'Splinting…' }), kon: Lx({ ru: 'Набор от контузии…', uk: 'Набір від контузії…', en: 'Treating the concussion…' }), adr: Lx({ ru: 'Колешь адреналин…', uk: 'Колеш адреналін…', en: 'Injecting adrenaline…' }) }[n]);
 }
 function wdHealDone() { const A = PL.act; PL.act = null; if (!A || !UNITS.includes(A.u) && A.u !== PL.body) return; if (A.n === 'adr' && A.u.alive || !(PL[WD_ITEM[A.n]] > 0)) return; if (A.n !== 'frag') PL[WD_ITEM[A.n]]--; const how = PL.medic && (A.n === 'splint' || A.n === 'band') ? A.n + 'M' : A.n; if (A.u === PL.body) wdApply(A.u, how); else wdGive(A.u, how); SND.click(); HUD.msg(A.n === 'adr' ? Lx({ ru: 'Боец жив!', uk: 'Боєць живий!', en: 'He is alive!' }) : A.n === 'frag' ? Lx({ ru: 'Осколок вышел. Теперь перевяжи (H)', uk: 'Осколок вийшов. Тепер перев’яжи (H)', en: 'The splinter is out. Now bandage it (H)' }) : Lx({ ru: 'Готово', uk: 'Готово', en: 'Done' })); }
 const wdKit = () => { const a = [[PL.bandage, { ru: 'бинты', uk: 'бинти', en: 'bandages' }], [PL.splints, PL.medic ? { ru: 'шины', uk: 'шини', en: 'splints' } : { ru: 'самодельные шины', uk: 'саморобні шини', en: 'home-made splints' }], ['', { ru: 'щипцы', uk: 'щипці', en: 'forceps' }]]; if (PL.medic) a.push([PL.adr, { ru: 'адреналин', uk: 'адреналін', en: 'adrenaline' }], [PL.kon, { ru: 'контузия', uk: 'контузія', en: 'concussion' }], [PL.beds, { ru: 'кровать', uk: 'ліжко', en: 'bed' }]); if (foK()) a.push([PL.ai2, { ru: 'АИ-2', uk: 'АІ-2', en: 'AI-2' }]); return '✚ ' + a.map(([n, t]) => Lx(t) + (n === '' ? '' : ' ' + (n || 0))).join(' · '); };
@@ -255,8 +255,10 @@ const wdEl = document.createElement('canvas'), WD_W = 104, WD_H = 206; wdEl.id =
 const wdEye = document.createElement('div'); wdEye.id = 'wdEye'; $('hud').insertBefore(wdEye, $('hud').firstChild); $('hud').append(wdEl, wdTx);
 // the limbs on the picture: from the joint to its end; you see the man from behind, so left is left
 const WD_L = { armL: [[33, 54, 24, 86, 13], [24, 86, 20, 120, 11]], armR: [[71, 54, 80, 86, 13], [80, 86, 84, 120, 11]], legL: [[43, 112, 40, 152, 17], [40, 152, 39, 194, 13]], legR: [[61, 112, 64, 152, 17], [64, 152, 65, 194, 13]] };
+// the head: a round crown, widest over the ears, the cheeks going down to the jaw and the chin
+function wdHeadPath(x) { x.beginPath(); x.moveTo(52, 4.5); x.bezierCurveTo(60, 4.5, 64.2, 10, 64, 18); x.bezierCurveTo(63.8, 24, 62.4, 28, 59, 32.4); x.bezierCurveTo(56.6, 35.4, 54.6, 36.2, 52, 36.2); x.bezierCurveTo(49.4, 36.2, 47.4, 35.4, 45, 32.4); x.bezierCurveTo(41.6, 28, 40.2, 24, 40, 18); x.bezierCurveTo(39.8, 10, 44, 4.5, 52, 4.5); x.closePath(); }
 function wdShape(x) {
-  x.lineCap = x.lineJoin = 'round'; const E = (a, b, c, d) => { x.beginPath(); x.ellipse(a, b, c, d, 0, 0, 7); x.fill(); }; E(52, 22, 11, 14); x.beginPath(); x.ellipse(52, 18, 14, 13, 0, Math.PI, 0); x.fill(); x.fillRect(38, 17, 28, 4); x.fillRect(47, 32, 10, 12);
+  x.lineCap = x.lineJoin = 'round'; const E = (a, b, c, d) => { x.beginPath(); x.ellipse(a, b, c, d, 0, 0, 7); x.fill(); }; wdHeadPath(x); x.fill(); for (const s of [-1, 1]) E(52 + s * 11.6, 23, 2.2, 4.2); x.beginPath(); x.moveTo(46.5, 30); x.quadraticCurveTo(47.5, 38, 42, 43); x.lineTo(62, 43); x.quadraticCurveTo(56.5, 38, 57.5, 30); x.fill();
   x.beginPath(); x.moveTo(46, 40); x.quadraticCurveTo(31, 43, 29, 53); x.lineTo(34, 82); x.lineTo(34, 112); x.quadraticCurveTo(52, 124, 70, 112); x.lineTo(70, 82); x.lineTo(75, 53); x.quadraticCurveTo(73, 43, 58, 40); x.fill();
   for (const k in WD_L) for (const [a, b, c, d, w] of WD_L[k]) { x.lineWidth = w; x.beginPath(); x.moveTo(a, b); x.lineTo(c, d); x.stroke(); } for (const s of [-1, 1]) { x.lineWidth = 10; x.beginPath(); x.moveTo(52 + s * 13, 196); x.lineTo(52 + s * 18, 200); x.stroke(); E(52 + s * 32.5, 125, 5, 7); }
 }
@@ -269,7 +271,7 @@ function wdDraw(B) {
   const x = wdEl.getContext('2d'), c = wdCut.getContext('2d'), full = (f, col) => { c.setTransform(2, 0, 0, 2, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, WD_W, WD_H); c.fillStyle = c.strokeStyle = '#fff'; wdShape(c); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, WD_W, WD_H); c.globalCompositeOperation = 'source-over'; if (f) f(); };
   x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, wdEl.width, wdEl.height); full(null, 'rgba(10,9,6,.9)'); for (const [a, b] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) x.drawImage(wdCut, a, b);
   const g = c.createLinearGradient(0, 0, WD_W, 0); g.addColorStop(0, '#a59d7f'); g.addColorStop(0.5, '#d6cdae'); g.addColorStop(1, '#978f73');
-  full(() => { c.strokeStyle = 'rgba(40,34,22,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(34, 104); c.quadraticCurveTo(52, 112, 70, 104); c.moveTo(52, 46); c.lineTo(52, 104); c.moveTo(38, 48); c.lineTo(44, 100); c.moveTo(66, 48); c.lineTo(60, 100); c.moveTo(38, 21); c.lineTo(66, 21); c.stroke(); }, g);
+  full(() => { c.strokeStyle = 'rgba(40,34,22,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(34, 104); c.quadraticCurveTo(52, 112, 70, 104); c.moveTo(52, 46); c.lineTo(52, 104); c.moveTo(38, 48); c.lineTo(44, 100); c.moveTo(66, 48); c.lineTo(60, 100); c.moveTo(41.5, 23); c.quadraticCurveTo(52, 31, 62.5, 23); c.moveTo(47, 33.5); c.quadraticCurveTo(52, 37, 57, 33.5); c.stroke(); }, g);
   x.drawImage(wdCut, 0, 0); x.setTransform(2, 0, 0, 2, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round';
   const ln = (col, w, ...p) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.stroke(); };
   if ((B.kon || 0) > 0.02) {   // concussion: a blast at the side of the head
@@ -279,7 +281,7 @@ function wdDraw(B) {
   for (const w of B.wd || []) if (w.st !== 'open') {   // the dressing goes across the limb
     const [a, b] = wdAt(w), L = WD_L[w.part], s = L ? L[w.low || 0] : null, an = s ? Math.atan2(s[3] - s[1], s[2] - s[0]) + 1.571 : 0, r = s ? s[4] * 0.56 : w.part === 'head' ? 12 : 21, cx = s ? lerp(s[0], s[2], clamp(-w.y / 0.45, 0, 1)) : 52; x.save(); x.translate(cx, w.part === 'head' ? 13 : b); x.rotate(an); for (const o of [-3, 0, 3]) ln('#2b271d', 4.4, -r, o + 0.8, r, o - 0.4); for (const o of [-3, 0, 3]) ln(o ? '#e9e3cd' : '#fbf7e6', 2.9, -r, o + 0.8, r, o - 0.4); x.restore(); x.fillStyle = 'rgba(170,30,20,.75)'; x.beginPath(); x.arc(a, w.part === 'head' ? 13 : b, 2.6, 0, 7); x.fill();
   }
-  for (const p in B.wdB || {}) { const q = B.wdB[p], [a, b, e, d, r] = WD_L[p][q.low || 0]; if (q.st === 'open') { const mx = (a + e) / 2, my = (b + d) / 2; for (const [col, w] of [['#7a0f08', 5], ['#fff6e0', 2.2]]) ln(col, w, mx - 8, my - 4, mx - 1, my + 3, mx + 1, my - 3, mx + 8, my + 4); } else { for (const s of [-1, 1]) ln('#5a3a1c', 3, a + s * r * 0.55, b + 5, e + s * r * 0.55, d - 5); for (const k of [0.2, 0.5, 0.8]) ln('#efe8d0', 2.6, lerp(a, e, k) - r * 0.6, lerp(b, d, k), lerp(a, e, k) + r * 0.6, lerp(b, d, k)); } }
+  for (const p in B.wdB || {}) { const q = B.wdB[p]; if (p === 'head') { skDraw(x, ln, q); continue; } const [a, b, e, d, r] = WD_L[p][q.low || 0]; if (q.st === 'open') { const mx = (a + e) / 2, my = (b + d) / 2; for (const [col, w] of [['#7a0f08', 5], ['#fff6e0', 2.2]]) ln(col, w, mx - 8, my - 4, mx - 1, my + 3, mx + 1, my - 3, mx + 8, my + 4); } else { for (const s of [-1, 1]) ln('#5a3a1c', 3, a + s * r * 0.55, b + 5, e + s * r * 0.55, d - 5); for (const k of [0.2, 0.5, 0.8]) ln('#efe8d0', 2.6, lerp(a, e, k) - r * 0.6, lerp(b, d, k), lerp(a, e, k) + r * 0.6, lerp(b, d, k)); } }
   for (const w of B.wd || []) if (w.st === 'open') {   // the hole itself, and the blood running from it
     const [a, b] = wdAt(w), n = 9, R = w.big ? 5.4 : w.frag ? 4.4 : 4, dr = Math.min(20, 5 + (WD.t - w.t) * 0.9); ln('rgba(120,6,4,.95)', 2.2, a, b, a + 0.6, b + dr); ln('rgba(150,10,6,.9)', 1.3, a + 2, b, a + 2.2, b + dr * 0.6); x.save(); x.translate(a, b); x.rotate(w.frag ? wdRnd(w.id) * 3 : 0); x.fillStyle = '#c01c10'; x.beginPath(); for (let i = 0; i < n * 2; i++) { const e = i / n * 3.1416, r = R * (i % 2 ? 0.62 : 0.95 + 0.35 * wdRnd(w.id + i)); x.lineTo(Math.cos(e) * r * (w.frag ? 1.6 : 1), Math.sin(e) * r * (w.frag ? 0.7 : 1)); } x.closePath(); x.fill(); x.fillStyle = '#1d0302'; x.beginPath(); x.ellipse(0, 0, R * (w.frag ? 0.8 : 0.42), R * (w.frag ? 0.28 : 0.42), 0, 0, 7); x.fill(); if (w.frag && !w.out) ln('#cfd4d6', 1.5, -1, -0.5, 2.6, -2.6); x.restore();
   }
@@ -287,7 +289,7 @@ function wdDraw(B) {
 function wdHud(B) {
   const k = B.alive ? 'block' : 'none'; if (wdEl.style.display !== k) wdEl.style.display = wdTx.style.display = k; if (!B.alive) return;
   const key = WD.rev + '|' + (wdOpen(B) ? Math.floor(WD.t) % 40 : 0) + '|' + CFG.lang + Math.ceil((B.kon || 0) / (B.kon0 || 1) * 20) + '|' + rsKey() + '|' + Object.values(B.wdB || {}).map(q => Math.floor((q.k || 0) * 100)); if (key === WD.key) return; WD.key = key; wdDraw(B);
-  const out = [], F = wdFx(B); for (const p in B.wdB || {}) out.push(B.wdB[p].st === 'open' ? `<b>${Lx(WD_PART[p])}: ${Lx({ ru: 'перелом', uk: 'перелом', en: 'broken' })}</b>` : `${Lx(WD_PART[p])}: ${B.wdB[p].med ? Lx({ ru: 'в шине', uk: 'у шині', en: 'splinted' }) : Lx({ ru: 'в самодельной шине', uk: 'у саморобній шині', en: 'home-made splint' })} ${Math.floor((B.wdB[p].k || 0) * 100)}%`);
+  const out = [], F = wdFx(B); for (const p in B.wdB || {}) out.push(p === 'head' ? skLine(B.wdB[p]) : B.wdB[p].st === 'open' ? `<b>${Lx(WD_PART[p])}: ${Lx({ ru: 'перелом', uk: 'перелом', en: 'broken' })}</b>` : `${Lx(WD_PART[p])}: ${B.wdB[p].med ? Lx({ ru: 'в шине', uk: 'у шині', en: 'splinted' }) : Lx({ ru: 'в самодельной шине', uk: 'у саморобній шині', en: 'home-made splint' })} ${Math.floor((B.wdB[p].k || 0) * 100)}%`);
   const by = {}; for (const w of B.wd || []) if (w.st === 'open') { const q = by[w.part] || (by[w.part] = { n: 0, f: 0, o: 0 }); if (w.out) q.o++; q.n++; if (w.frag && !w.out) q.f++; } for (const p in by) out.push(`<b>${Lx(WD_PART[p])}: ${by[p].f ? Lx({ ru: 'осколок', uk: 'осколок', en: 'splinter' }) : by[p].o ? Lx({ ru: 'рана', uk: 'рана', en: 'wound' }) : Lx({ ru: 'пуля', uk: 'куля', en: 'bullet' })}${by[p].n > 1 ? ' ×' + by[p].n : ''}</b>`);
   out.unshift(...rsLines()); if ((B.kon || 0) > 0.02) out.push(`<i>${Lx({ ru: 'контузия', uk: 'контузія', en: 'concussion' })} ${Math.ceil(B.kon / (B.kon0 || B.kon) * 20)} ${Lx({ ru: 'мин', uk: 'хв', en: 'min' })}</i>`); if (F.armR >= 1) out.push(`<i>${Lx({ ru: 'стрелять нельзя', uk: 'стріляти не можна', en: 'cannot shoot' })}</i>`); if (F.leg >= 2) out.push(`<i>${Lx({ ru: 'можно только ползти', uk: 'можна лише повзти', en: 'can only crawl' })}</i>`); if (F.open) out.push(`<i>${Lx({ ru: 'кровь идёт: H', uk: 'кров іде: H', en: 'bleeding: H' })}</i>`); wdTx.innerHTML = out.slice(-8).join('<br>');
 }
@@ -297,13 +299,14 @@ const _wdPlayer = updatePlayer;
 updatePlayer = function (dt) {
   const B = PL.body; if (!B) return _wdPlayer(dt); const F = B.alive ? wdFx(B) : null, foot = F && !PL.veh && !PL.ride && !PL.chute, crawl = foot && F.leg >= 2 && !PL.swim && !PL.armor, l = MOUSE.l, keys = {}; let cut = false;
   if (foot) {
-    if (crawl) PL.proneT = true; if (crawl || F.leg >= 0.7) for (const k of crawl ? ['ShiftLeft', 'ShiftRight', 'Space'] : ['ShiftLeft', 'ShiftRight']) if (KEY[k]) { keys[k] = 1; KEY[k] = false; }
+    if (crawl) PL.proneT = true; if (crawl || F.leg >= 0.7 || F.head >= 2) for (const k of crawl ? ['ShiftLeft', 'ShiftRight', 'Space'] : ['ShiftLeft', 'ShiftRight']) if (KEY[k]) { keys[k] = 1; KEY[k] = false; }
     if (F.armR >= 1 && l && ['pri', 'rpg', 'stinger', 'atgm'].includes(PL.w) && !PL.callMap && !(typeof RC !== 'undefined' && RC.on)) { cut = true; MOUSE.l = false; if (!WD.lh) HUD.msg(F.armR >= 2 ? Lx({ ru: 'Правая рука перебита: нужна шина (H)', uk: 'Права рука перебита: потрібна шина (H)', en: 'Your right arm is broken: splint it (H)' }) : Lx({ ru: 'Правая рука ранена: сначала перевяжи (H)', uk: 'Права рука поранена: спершу перев’яжи (H)', en: 'Your right arm is hit: bandage it first (H)' })); }
-    const f = crawl ? 0.75 : F.leg >= 1 ? 0.55 : F.leg >= 0.7 ? 0.7 : F.leg > 0 ? 0.88 : 1; if (f !== PL.wdK) { PL.spdK = (PL.spdK || 1) * f / (PL.wdK || 1); PL.wdK = f; }
+    const f = crawl ? 0.75 : F.leg >= 1 ? 0.55 : F.leg >= 0.7 || F.head >= 2 ? 0.7 : F.leg > 0 ? 0.88 : 1; if (f !== PL.wdK) { PL.spdK = (PL.spdK || 1) * f / (PL.wdK || 1); PL.wdK = f; }
   }
   WD.lh = l; const bob = PL.bob; _wdPlayer(dt); if (cut) MOUSE.l = l; for (const k in keys) KEY[k] = true; if (!F || !B.alive) { wdHands(); wdHud(B); wdEye.style.opacity = 0; return; }
+  if (F.head >= 2 && (B.kon || 0) < 0.5) { B.kon = B.kon0 = 0.5; WD.rev++; }   // while the skull is open the head swims
   const kon = B.kon || 0, st = GAME.t || 0; if (foot) {
-    if (F.armR > 0) PL.spread += (F.armR >= 0.7 ? 0.02 : 0.009) * Math.min(1, dt * 8); if (F.leg >= 0.7 && !crawl && PL.onGround) camera.position.y -= Math.max(0, Math.sin(PL.bob)) * 0.07 * Math.min(1, B.spd || 0);   // limping
+    if (F.armR > 0) PL.spread += (F.armR >= 0.7 ? 0.02 : 0.009) * Math.min(1, dt * 8); if (F.head >= 2) PL.spread += 0.012 * Math.min(1, dt * 8); if (F.leg >= 0.7 && !crawl && PL.onGround) camera.position.y -= Math.max(0, Math.sin(PL.bob)) * 0.07 * Math.min(1, B.spd || 0);   // limping
     if (kon > 0.01) { const f = 0.4 + 0.6 * kon, h = Math.max(0.25, 1 - (WD.t - (B.konT || 0)) / 60);   // the ground rocks under him; the ears clear up after a minute, but not quite
       PL.yaw += (Math.sin(st * 1.3) * 0.34 + Math.sin(st * 0.47 + 1) * 0.2) * f * dt; PL.pitch += (Math.cos(st * 0.9) * 0.24 + Math.sin(st * 0.53) * 0.12) * f * dt; camera.rotation.z += (Math.sin(st * 1.1) * 0.12 + Math.sin(st * 0.37) * 0.07) * f; camera.position.y += Math.sin(st * 1.6) * 0.03 * f; PL.deaf = Math.max(PL.deaf, kon * 1.3 * h); PL.supp = Math.max(PL.supp, kon * 0.6 * h); }
   }
@@ -325,7 +328,7 @@ playerKey = function (code) {
 };
 const _wdPrompt = supPrompt;
 supPrompt = function (p) {
-  const u = WD.pat = PL.veh || PL.bandT > 0 ? null : wdPatient(); if (!u) return _wdPrompt(p); const n = wdNeed(u); if (!n) return _wdPrompt(p); return 'H — ' + Lx(WD_ASK[n]) + (n === 'adr' ? ' (' + Math.max(0, Math.ceil(WD.back - (WD.t - u.wdDead))) + ' ' + tr('u_s') + ')' : '') + (p ? ' · ' + p : '');
+  const u = WD.pat = PL.veh || PL.bandT > 0 ? null : wdPatient(); if (!u) return _wdPrompt(p); const n = wdNeed(u); if (!n) return _wdPrompt(p); return 'H — ' + Lx(n === 'splint' && skOpen(u) && wdBrk(u) === 'head' ? SK_ASK : WD_ASK[n]) + (n === 'adr' ? ' (' + Math.max(0, Math.ceil(WD.back - (WD.t - u.wdDead))) + ' ' + tr('u_s') + ')' : '') + (p ? ' · ' + p : '');
 };
 
 // ---- the medic: a character for both sides, or the medic's bag as the second weapon ----
@@ -399,7 +402,7 @@ updateMan = function (u, dt) {
   u.root.position.copy(u.pos); u.root.rotation.y = u.yaw; u.root.visible = true; if (camera.position.distanceToSquared(u.pos) < 4e4) { animSoldier(u.m, dt, u.spd, u.crouch, -0.5, false, false); if (J.T > 0 && u.m.arms) { const b = Math.sin(J.T * 9) * 0.25; u.m.arms[0].sh.rotation.set(0.7 + b, 0, 0.2); u.m.arms[1].sh.rotation.set(0.7 - b, 0, -0.2); u.m.arms.forEach(a => a.el.rotation.set(0.7, 0, 0)); } }
 };
 function wdMedics() {
-  const need = []; for (const u of UNITS) if (wdMan(u) && !u.mirror && !u.remote && !u.wdBy && !u.inVeh && (u.side === 'sov' || u.side === 'muj')) { if (!u.alive ? wdNeed(u) === 'adr' && WD.t - u.wdDead < 11 && heightAt(u.pos.x, u.pos.z) > waterAt(u.pos.x, u.pos.z) - 0.4 : u.isPlayer && !PL.veh && (wdOpen(u) || PL.rad >= 2 && wdNeed(u) === 'rad') || u.hp < 45 && wdOpen(u) || afOn() && u.ai && u.ai.sh && wdNeed(u) === 'rad') need.push(u); } if (!need.length) return;
+  const need = []; for (const u of UNITS) if (wdMan(u) && !u.mirror && !u.remote && !u.wdBy && !u.inVeh && (u.side === 'sov' || u.side === 'muj')) { if (!u.alive ? wdNeed(u) === 'adr' && WD.t - u.wdDead < 11 && heightAt(u.pos.x, u.pos.z) > waterAt(u.pos.x, u.pos.z) - 0.4 : u.isPlayer && !PL.veh && (wdOpen(u) || skOpen(u) || PL.rad >= 2 && wdNeed(u) === 'rad') || u.hp < 45 && wdOpen(u) || !u.isPlayer && skOpen(u) || afOn() && u.ai && u.ai.sh && wdNeed(u) === 'rad') need.push(u); } if (!need.length) return;
   for (const m of UNITS) {
     if (!m.medic || m.mjob || !wdBot(m) || m.kb || m.swim || m.hp < 30) continue; let b = null, bd = 38; for (const p of need) { if (p === m || p.side !== m.side || p.wdBy || m.ai.sh && Math.abs(m.pos.y - p.pos.y) > 1.2 || !p.alive && !(m.adr > 0)) continue; const d = m.pos.distanceTo(p.pos) * (p.isPlayer ? 0.4 : 1); if (d < bd && (m.ai.target && !p.isPlayer ? d < 12 : true)) { b = p; bd = d; } }
     if (b) { b.wdBy = m; m.mjob = { u: b, adr: !b.alive, t: 0, T: 0 }; if (b.isPlayer && WD.t > WD.say) { WD.say = WD.t + 25; HUD.radio(Lx({ ru: 'Медик: держись, бегу к тебе!', uk: 'Медик: тримайся, біжу до тебе!', en: 'Medic: hold on, I am coming!' })); } }
@@ -409,7 +412,7 @@ const _wdUnits = updateUnits;
 updateUnits = function (dt) {
   WD.t += dt; _wdUnits(dt);
   if ((WD.tick -= dt) <= 0) { WD.tick = 0.5; if (WD.beds.length) wdBeds(); if (!MP.client) wdMedics(); for (const u of UNITS) if (u.wdB && u.alive && !u.mirror && !u.remote) wdKnit(u, 0.5);
-    for (const u of UNITS) if (u.wd && u.wd.length && !u.isPlayer && u.alive) { if (u.mirror || u.remote) { if (wdOpen(u) && WD.t - u.wd[u.wd.length - 1].t > 12) wdDress(u); continue; } const F = wdFx(u); u.wdLeg = F.leg; if (F.armR >= 1 && u.ai) u.ai.cool = Math.max(u.ai.cool || 0, 0.7); if (F.bleed && u.hp > 12) u.hp = Math.max(12, u.hp - F.bleed * 0.12); } }
+    for (const u of UNITS) if (u.wd && (u.wd.length || u.wdB && u.wdB.head) && !u.isPlayer && u.alive) { if (u.mirror || u.remote) { if (wdOpen(u) && WD.t - u.wd[u.wd.length - 1].t > 12) wdDress(u); continue; } const F = wdFx(u); u.wdLeg = Math.max(F.leg, F.head >= 2 ? 1 : 0); if ((F.armR >= 1 || F.head >= 2) && u.ai) u.ai.cool = Math.max(u.ai.cool || 0, 0.7); if (F.bleed && u.hp > 12) u.hp = Math.max(12, u.hp - F.bleed * 0.12); } }
   if ((WD.cul -= dt) <= 0) { WD.cul = 0.4; const c = camera.position; let n = 0; for (const q of WD.L) if (q.w.o === q.o && UNITS.includes(q.u)) { q.o.visible = c.distanceToSquared(q.u.pos) < 3600; WD.L[n++] = q; } else if (q.w.o !== q.o && q.o.parent) q.o.parent.remove(q.o); WD.L.length = n; }
 };
 // ---- you fell: while help is on the way the choice of a new man waits ----

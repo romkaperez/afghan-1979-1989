@@ -6,7 +6,7 @@ const CY = { L: [], t: 2, max: 2, near: 150, call: 45, say: 0, g: null };
 Object.assign(STR.ru, { cyGo: 'Санитары: лежи, несём носилки!', cyOn: 'Тебя несут к медкровати · Пробел — слезть', cyBed: 'Ты у медкровати: не отходи, пока не вылечишься' }); Object.assign(STR.uk, { cyGo: 'Санітари: лежи, несемо ноші!', cyOn: 'Тебе несуть до медліжка · Пробіл — злізти', cyBed: 'Ти біля медліжка: не відходь, поки не одужаєш' }); Object.assign(STR.en, { cyGo: 'Stretcher bearers: lie still, we are coming!', cyOn: 'They are carrying you to a field bed · Space: get off', cyBed: 'You are at the field bed: stay by it until you are well' });
 const _cyBuild = digBuild; digBuild = function (...a) { const D = _cyBuild(...a); if (D && D.type === 19 && D.sd === undefined) D.sd = a[5] ? null : PL.side; return D; };
 const cyFit = u => shFit(u) && wdBot(u) && !u.carry && !u.rest && !u.mjob && !u.kb && !u.ai.sh && !(u.vom > 0) && u.hp > 50 && !(u.wdLeg >= 0.7) && u.weapon !== 'stinger' && !(u.hitT < 6) && !(u.ai.target && u.ai.target.pos.distanceToSquared(u.pos) < 4900);
-const cyBad = u => u.hp < 45 || Object.keys(u.wdB || {}).some(p => p[0] === 'l' && u.wdB[p].st === 'open');
+const cyBad = u => u.hp < 45 || Object.keys(u.wdB || {}).some(p => (p[0] === 'l' || p === 'head' && !u.isPlayer) && u.wdB[p].st === 'open');
 const cyFloor = D => heightAt(D.x, D.z) - (D.host && groundH(D.x, D.z) - heightAt(D.x, D.z) < 1 ? D.d : 0);
 function cyWay(p, D) {   // the way to the bed: [x, z, inside?]
   const fx = -Math.sin(D.yaw), fz = -Math.cos(D.yaw), end = [D.x - fx * 0.95, D.z - fz * 0.95, !!D.host]; if (!D.host) return [end];

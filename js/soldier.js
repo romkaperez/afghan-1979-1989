@@ -63,7 +63,7 @@ function sdFace(muj, k) {
   for (let i = 0; i < (muj ? 5 : 12); i++) soft((R() - 0.5) * 0.12, 0.03 - R() * 0.1, 0.0009, 0.0009, 'rgba(90,46,28,.45');
   const hair = muj ? '20,14,10' : ['58,40,24', '80,58,36', '34,25,18'][k % 3], age = muj ? 0.6 : 0.1 + 0.09 * (k % 3);
   // the shade of the forehead under a hat, of the sockets, the nose and the lower lip
-  { const g = x.createLinearGradient(0, 0, 0, Y(hy(0.62))); g.addColorStop(0, 'rgba(84,50,36,0)'); g.addColorStop(0.4, 'rgba(84,50,36,.3)'); g.addColorStop(1, 'rgba(84,50,36,0)'); x.fillStyle = g; x.fillRect(0, 0, W, Y(hy(0.62))); }
+  { const g = x.createLinearGradient(0, 0, 0, Y(hy(0.62))); g.addColorStop(0, 'rgba(84,50,36,0)'); g.addColorStop(0.4, 'rgba(84,50,36,.1)'); g.addColorStop(1, 'rgba(84,50,36,0)'); x.fillStyle = g; x.fillRect(0, 0, W, Y(hy(0.62))); }
   soft(0, nb - 0.004, 0.026, 0.008, 'rgba(92,46,36,.42'); soft(0, L - 0.0172, 0.02, 0.005, 'rgba(92,48,36,.42'); soft(0, HF.tip + 0.002, 0.014, 0.014, 'rgba(184,84,62,.13');
   for (const s of [-1, 1]) {
     soft(s * ex, 0.007, 0.022, 0.012, 'rgba(110,62,46,.26'); soft(s * (ex - 0.017), 0.002, 0.007, 0.01, 'rgba(100,54,42,.28'); soft(s * ex, -0.0115, 0.017, 0.005, 'rgba(96,56,56,.26'); soft(s * 0.05, -0.024, 0.024, 0.016, 'rgba(188,84,62,.13'); soft(s * 0.056, -0.054, 0.02, 0.026, 'rgba(120,76,56,.1');
@@ -119,37 +119,41 @@ function sdEar(s, cl) {
 }
 // ---- the head ----
 // the outline: at each height (part of HD) half the width, the front and the back
-const HD_K = [[0.0, 0.12, 0.29, 0.12], [0.03, 0.16, 0.338, 0.15], [0.07, 0.196, 0.36, 0.19], [0.14, 0.236, 0.364, 0.225], [0.22, 0.272, 0.37, 0.262], [0.32, 0.314, 0.374, 0.3], [0.43, 0.342, 0.376, 0.345], [0.52, 0.346, 0.376, 0.38], [0.58, 0.344, 0.386, 0.395], [0.66, 0.34, 0.384, 0.402]].map(r => [hy(r[0]), r[1] * HD, r[2] * HD, r[3] * HD]);
+const HD_K = [[0.0, 0.115, 0.3, 0.12], [0.03, 0.155, 0.352, 0.15], [0.07, 0.186, 0.374, 0.19], [0.14, 0.222, 0.37, 0.225], [0.22, 0.254, 0.37, 0.262], [0.32, 0.29, 0.374, 0.302], [0.43, 0.32, 0.376, 0.35], [0.52, 0.33, 0.377, 0.388], [0.6, 0.338, 0.386, 0.404], [0.7, 0.343, 0.383, 0.406]].map(r => [hy(r[0]), r[1] * HD, r[2] * HD, r[3] * HD]);
+// where the hair begins at each depth: the forehead, the corners over the temples, the sideburn, round the ear, the nape
+const HD_H = [[-0.09, 0.057], [-0.07, 0.061], [-0.05, 0.06], [-0.034, 0.04], [-0.022, 0.012], [-0.012, -0.016], [0.0, -0.014], [0.012, 0.012], [0.03, 0.0], [0.045, -0.034], [0.07, -0.062], [0.11, -0.066]];
+function hdLine(z) { let i = 0; while (i < HD_H.length - 2 && z > HD_H[i + 1][0]) i++; const a = HD_H[i], b = HD_H[i + 1]; return lerp(a[1], b[1], clamp((z - a[0]) / (b[0] - a[0]), 0, 1)); }
 function hdRow(y) { let i = 0; while (i < HD_K.length - 2 && y > HD_K[i + 1][0]) i++; const a = HD_K[i], b = HD_K[i + 1], t = clamp((y - a[0]) / (b[0] - a[0]), 0, 1), p = HD_K[Math.max(0, i - 1)], q = HD_K[Math.min(HD_K.length - 1, i + 2)]; return [1, 2, 3].map(k => { const B = b[k] - a[k]; return a[k] + B * t + t * (1 - t) * ((1 - t) * ((b[k] - p[k]) / 2 - B) - t * ((q[k] - a[k]) / 2 - B)) * 0.8; }); }
 // o.seed or o.face ({ jaw, nose, wide, tan, beard, k }) make the same man again; without them every man is another
 function sdHead(side, o) {
   let sd = o.seed ? (o.seed * 7919) % 2147483647 || 1 : 0; const R = sd ? () => (sd = (sd * 16807) % 2147483647) / 2147483647 : Math.random, A_ = (a, b) => a + (b - a) * R(), P_ = a => a[Math.floor(R() * a.length)], O = o.face || {}, muj = side === 'muj';
   const tan = O.tan ?? A_(0.86, 1.06), base = sdLin(muj ? P_([0xb0805c, 0x9c6e4c, 0xb88a66]) : P_([0xc4946f, 0xb98660, 0xcb9c79])).map(v => v * tan), hair = sdLin(muj ? P_([0x15100c, 0x1d1510, 0x4a443c]) : P_([0x3a2a1a, 0x59422a, 0x22190f, 0x7a603c]));
   const nose = O.nose ?? A_(0.86, 1.16), hook = A_(-0.2, 1), full = O.full ?? (muj ? A_(0, 0.5) : A_(0.35, 1)), jaw = O.jaw ?? A_(0.94, 1.05), wide = O.wide ?? A_(0.97, 1.02), fk = O.k ?? Math.floor(R() * 5), beard = O.beard ?? (muj ? A_(0.7, 1.25) : 0), stub = muj ? 0 : [0.02, 0.16, 0.28, 0.4, 0.2][fk], mus = !muj && fk === 4 ? 1 : 0;
-  const G = (x, y, a, b, sx, sy) => Math.exp(-(((x - a) / sx) ** 2) - ((y - b) / sy) ** 2), nu = 60, P = [], C = [], U = [], I = [], { ex, lip: L, mouth: M } = HF, TY = hy(0.66), top = hdRow(TY), nb = hy(0.29);
+  const G = (x, y, a, b, sx, sy) => Math.exp(-(((x - a) / sx) ** 2) - ((y - b) / sy) ** 2), nu = 60, P = [], C = [], U = [], I = [], { ex, lip: L, mouth: M } = HF, TY = hy(0.7), top = hdRow(TY), nb = hy(0.29);
   // the levels: a round cap over the temples, close rows across the face, two rings under the jaw
   const V = []; for (let i = 0; i < 13; i++) { const a = (1 - i / 13) * Math.PI / 2; V.push(TY + (hy(1) - TY) * Math.sin(a)); } for (let i = 0; i <= 46; i++) V.push(lerp(TY, hy(0), i / 46)); const nv = V.length + 3;
   for (let j = 0; j < nv; j++) for (let i = 0; i <= nu; i++) {
-    const t = i / nu * 2 - 1, az = Math.PI * Math.sign(t) * (0.44 * Math.abs(t) + 0.56 * Math.abs(t) ** 2.3), sn = Math.sin(az), cs = -Math.cos(az), un = Math.max(0, j - V.length + 1), y0 = V[Math.min(j, V.length - 1)]; let W = hdRow(Math.min(y0, TY)), cap = 1;
-    if (y0 > TY) { cap = Math.max(0, 1 - ((y0 - TY) / (hy(1) - TY)) ** 2.25) ** (1 / 2.25); W = top.map(v => v * cap); }
+    const t = i / nu * 2 - 1, az = Math.PI * Math.sign(t) * (0.44 * Math.abs(t) + 0.56 * Math.abs(t) ** 2.3), sn = Math.sin(az), cs = -Math.cos(az), un = Math.max(0, j - V.length + 1), y0 = V[Math.min(j, V.length - 1)]; let W = hdRow(Math.min(y0, TY)), cap = 1, capF = 1;
+    if (y0 > TY) { const q = (y0 - TY) / (hy(1) - TY); cap = Math.max(0, 1 - q ** 2.05) ** (1 / 2.05); capF = Math.max(0, 1 - q ** 2.3) ** (1 / 2.3); W = [top[0] * cap, top[1] * capF, top[2] * cap]; }   // the brow stands up straight, the crown is round
     // flat planes, not a ball: the front of the face, the temples and the cheeks meet at rounded corners
     const p = cs < 0 ? lerp(2.08, 2.3, smooth(0.095, 0.03, y0)) : 2.15, e = 1 / (Math.abs(sn) ** p + Math.abs(cs) ** p) ** (1 / p); let z = cs * e * (cs < 0 ? W[1] : W[2]);
     // the edge of the jaw climbs from the chin to its angle below the ear
-    let y = y0; const jl = lerp(hy(0), hy(0.2), smooth(-0.088, 0.012, z)), J0 = hy(0.33); if (y < J0) y = J0 + (y - J0) * (J0 - jl) / (J0 - hy(0)); const wj = hdRow(Math.min(y, TY))[0] * (y0 > TY ? cap : 1); let x = sn * e * wj * wide * lerp(1, jaw, smooth(hy(0.4), hy(0.22), y));
+    let y = y0; const jl = lerp(hy(0), hy(0.135), smooth(-0.086, -0.016, z)) + (hy(0.3) - hy(0.135)) * smooth(-0.012, 0.03, z), J0 = hy(0.33); if (y < J0) y = J0 + (y - J0) * (J0 - jl) / (J0 - hy(0)); const wj = hdRow(Math.min(y, TY))[0] * (y0 > TY ? cap : 1); let x = sn * e * wj * wide * lerp(1, jaw, smooth(hy(0.4), hy(0.22), y));
+    x *= 1 - 0.13 * smooth(0.012, -0.07, z) * smooth(hy(0.5), hy(0.64), y) + 0.035 * smooth(0, 0.05, z) * smooth(hy(0.45), hy(0.62), y);   // from above it is an egg: narrow at the forehead, wide behind the ears
     const F = smooth(0.06, 0.55, -cs * e), Xa = Math.abs(x), yT = y; let d = 0;
     // brow, socket, cheekbone
     d += -0.0118 * G(Xa, y, ex, -0.0005, 0.0185, 0.0125) + 0.0042 * G(Xa, y, 0.029, 0.0165, 0.024, 0.0075) - 0.0025 * G(x, y, 0, 0.013, 0.009, 0.008) + 0.0025 * G(Xa, y, 0.028, 0.047, 0.02, 0.012);
     d += 0.0034 * G(Xa, y, 0.047, -0.02, 0.02, 0.014) + (0.0062 * full - 0.0014) * G(Xa, y, 0.043, -0.044, 0.02, 0.021);
     x *= 1 - 0.035 * G(z, y, -0.048, 0.03, 0.026, 0.017) * Math.min(1, Xa / 0.05);
     // the nose in planes: a flat back, two sides, the tip and the wings
-    { const k = clamp((0.012 - y) / (0.012 - HF.tip), 0, 1.25), kk = Math.min(1, k), up = smooth(0.02, 0.004, y) * smooth(nb - 0.0035, nb + 0.0035, y), a = lerp(0.0022, 0.0034, kk), b = lerp(0.0135, 0.0165, kk), h = lerp(0.0045, 0.0205, kk ** 1.25) + (muj ? 0.0028 : 0.0012) * hook * G(y, 0, -0.008, 0, 0.009, 1); d += nose * h * up * smooth(b, a, Xa); }
+    { const k = clamp((0.012 - y) / (0.012 - HF.tip), 0, 1.25), kk = Math.min(1, k), up = smooth(0.02, 0.004, y) * smooth(nb - 0.0035, nb + 0.0035, y), a = lerp(0.0022, 0.0034, kk), b = lerp(0.0135, 0.0165, kk), h = lerp(0.0052, 0.0248, kk ** 1.2) + (muj ? 0.0028 : 0.0012) * hook * G(y, 0, -0.008, 0, 0.009, 1); d += nose * h * up * smooth(b, a, Xa); }
     d += 0.009 * G(Xa, y, HF.nose - 0.0072, HF.tip - 0.0015, 0.0062, 0.0068) - 0.004 * G(Xa, y, 0.0078, nb + 0.0006, 0.0042, 0.003) - 0.0028 * G(Xa, y, HF.nose + 0.0035, HF.tip + 0.002, 0.0032, 0.0075);
     // the mouth on its slight mound, the groove under it, the chin
     d += 0.0052 * G(x, y, 0, L + 0.001, 0.034, 0.018) + 0.0042 * G(x, y, 0, L + 0.0052, M * 0.72, 0.0036) + 0.005 * G(x, y, 0, L - 0.006, M * 0.66, 0.0046) - 0.0052 * G(x, y, 0, L, M * 0.92, 0.0016) - 0.0036 * G(x, y, 0, L - 0.0165, 0.02, 0.0046) + 0.0048 * G(x, y, 0, hy(0.08), 0.022, 0.013) - 0.0016 * G(x, y, 0, L + 0.0125, 0.0035, 0.005);
     d -= (muj ? 0.0022 : 0.001) * G(Xa - 0.42 * (HF.tip - y), y, 0.0275, -0.056, 0.0042, 0.012);
     let c = base.slice(); const mix = (k, q) => { c = c.map((v, n) => v + (q[n] - v) * clamp(k, 0, 1)); };
-    const s = (1 + 0.05 * sdN(x * 90, y * 90, z * 90)) * (1 - 0.24 * G(Xa, y, ex, 0.003, 0.021, 0.012) * F - 0.16 * G(Xa, y, 0.01, nb, 0.014, 0.005) * F - 0.12 * G(x, y, 0, L - 0.0165, 0.018, 0.005) * F) * (1 - 0.3 * smooth(TY - 0.004, TY + 0.03, y) * F), ck = G(Xa, y, 0.048, -0.02, 0.026, 0.02); c = [c[0] * s, c[1] * s * (1 - 0.06 * ck), c[2] * s * (1 - 0.1 * ck)];
-    const hl = z > -0.04 - 0.2 * Math.max(0, y - 0.02) ? smooth(-0.03, -0.01, y + z * 0.35 - (z < 0.01 ? 0.024 : 0)) : smooth(0.07, 0.082, y); mix(hl * 0.94, hair.map(v => v * (0.8 + 0.5 * R())));
+    const s = (1 + 0.05 * sdN(x * 90, y * 90, z * 90)) * (1 - 0.24 * G(Xa, y, ex, 0.003, 0.021, 0.012) * F - 0.16 * G(Xa, y, 0.01, nb, 0.014, 0.005) * F - 0.12 * G(x, y, 0, L - 0.0165, 0.018, 0.005) * F) * (1 - 0.1 * smooth(TY - 0.004, TY + 0.03, y) * F), ck = G(Xa, y, 0.048, -0.02, 0.026, 0.02); c = [c[0] * s, c[1] * s * (1 - 0.06 * ck), c[2] * s * (1 - 0.1 * ck)];
+    const hl = smooth(-0.011, 0.011, y - hdLine(z) + 0.0015 * sdN(x * 160, y * 130, z * 160)); mix(hl * 0.94, hair.map(v => v * (0.8 + 0.5 * R())));
     const bz = smooth(L + 0.018, L - 0.002, y + 0.3 * Math.max(0, Xa - 0.055) - 0.3 * Math.max(0, 0.05 - Xa) * (y < L - 0.01 ? 0 : 1)) * smooth(0.024, -0.008, z), mz = G(x, y, 0, L + 0.0125, M * 0.98, 0.0062) * F, lp = G(x, y, 0, L - 0.0005, M * 0.86, 0.0075);
     if (beard) { const k = clamp(bz + smooth(0.45, 0.85, mz), 0, 1) * clamp(1 - lp * 2, 0, 1); d += k * 0.015 * beard * (1 + 0.16 * sdN(x * 420, y * 60, 2)); y -= k * 0.034 * beard * smooth(L, hy(0.05), yT); if (z > -0.05) x += Math.sign(x) * k * 0.004 * beard; mix(k * 0.97, hair.map(v => v * (0.7 + 0.7 * R()))); }
     else { if (mus) { const k = smooth(0.5, 0.85, mz); d += k * 0.0042; mix(k * 0.85, hair); } mix(clamp(bz + mz * 0.6, 0, 1) * (1 - lp) * stub, hair.map(v => v * 0.9 + 0.02)); }
@@ -165,9 +169,9 @@ function sdHead(side, o) {
   for (const s of [-1, 1]) {
     { const g = new THREE.SphereGeometry(0.0118, 18, 14); g.scale(1.25, 1, 1); const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) u.setXY(i, (eye + 0.5 + clamp(p.getX(i) / 0.0145, -0.97, 0.97) * 0.5) / 4, 0.5 + p.getY(i) / 0.0145 * 0.5); part(h, g, sdEyes(), s * ex * wide, HF.eye, ez); }
     for (const up of [true, false]) part(h, sdLid(up, s, lidC), SD.skin, s * ex * wide, HF.eye, ez, 0, -s * 0.1, 0);
-    part(h, sdEar(s, base), SD.skin, s * 0.0818 * wide, hy(0.425), 0.014, 0.1, -s * 0.2, 0);
+    part(h, sdEar(s, base), SD.skin, s * 0.0785 * wide, hy(0.425), 0.014, 0.1, -s * 0.24, 0);
   }
-  part(h, sdLoft([[-0.045, 0.05, 0.055, 0, 0.016], [-0.09, 0.053, 0.057, 0, 0.018], [-0.13, 0.062, 0.062, 0, 0.014], [-0.17, 0.078, 0.068, 0, 0.012]], { seg: 12, f: (a, y) => 0.004 * Math.max(0, Math.cos((a - 0.5) * 3)) * (a < 1.2 || a > 5.1 ? 1 : 0), c: (a, y) => base.map(e => e * lerp(0.62, 0.95, smooth(-0.05, -0.12, y))) }), SD.skin);
+  part(h, sdLoft([[-0.03, 0.044, 0.05, 0, 0.022], [-0.06, 0.05, 0.054, 0, 0.018], [-0.095, 0.052, 0.056, 0, 0.018], [-0.13, 0.059, 0.061, 0, 0.014], [-0.17, 0.078, 0.068, 0, 0.012]], { seg: 12, f: (a, y) => 0.004 * Math.max(0, Math.cos((a - 0.5) * 3)) * (a < 1.2 || a > 5.1 ? 1 : 0), c: (a, y) => { const h = smooth(-0.098, -0.07, y) * smooth(1.35, 2.0, Math.min(a, 6.283 - a)); return base.map((e, k) => lerp(e * lerp(0.62, 0.95, smooth(-0.05, -0.12, y)), hair[k], h * 0.9)); } }), SD.skin);
   return { base, hair };
 }
 // ---- what is on the head ----

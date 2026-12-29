@@ -134,7 +134,7 @@ updateAtmo = function (dt) {
       SMOKE.add(x, heightAt(x, z) + rand(20, 190), z, Math.cos(q.w) * foV(q), rand(-1.2, 0), Math.sin(q.w) * foV(q), rand(10, 15), 120, rand(230, 330), 0x5e4a1e, 0x86703a, 0.85 * s, 0, 0, 0); } }
   }
   const m = !!(K && PL.mask && PL.body && PL.body.alive && GAME.state === 'play' && !(PL.veh && PL.cam !== 'fp')); if (m !== FO.on) { FO.on = m; foMask.style.display = m ? 'block' : 'none'; }
-  if (m && AU.ctx && (FO.br -= dt) <= 0) { FO.br = 3.2; burst(AU.master, anow(), 'bandpass', 900, 0.8, 0.9, 0.035, 0.3); burst(AU.master, anow() + 1.5, 'bandpass', 480, 0.8, 1.1, 0.045, 0.3); }   // his own breath
+  brtTick(dt, m);   // his own breath: breath.js
 };
 const _foMap = warDrawMap;
 warDrawMap = function (x, P, scale, R, big) {

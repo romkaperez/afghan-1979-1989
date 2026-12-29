@@ -3,7 +3,7 @@
 // In the nuclear battles the body gathers a dose (in grays). The sickness comes some time after it and goes by stages: nausea and
 // weakness, vomiting, bleeding with failing sight, and from 6 Gy on death. The AI-2 kit (H) and the field bed take the dose down.
 // The mask saves the lungs and costs the eyes: two small round glasses, blurred, scratched, misting over from every breath.
-const RS = { U: { value: new THREE.Vector4() }, L: { value: 1 }, T: { value: null }, tick: 0, ai: 0, st: 0, vom: 0, next: 20, cough: 8, fog: 0, asp: 0, k: 1, ph: 0, col: '' };
+const RS = { U: { value: new THREE.Vector4() }, L: { value: 1 }, S: { value: 0 }, T: { value: null }, tick: 0, ai: 0, st: 0, vom: 0, next: 20, cough: 8, fog: 0, asp: 0, k: 1, ph: 0, col: '' };
 const RS_LV = [0.8, 2, 4, 6];
 const rsStage = v => RS_LV.filter(q => v >= q).length;
 Object.assign(WD_KIT, { ai2: 1 }); Object.assign(WD_MED, { ai2: 4 }); WD_ITEM.rad = 'ai2'; WD_TIME.rad = 2.5;
@@ -101,16 +101,16 @@ function rsGlass(asp) {
   x.globalCompositeOperation = 'lighter'; x.drawImage(m, 0, 0); const t = new THREE.CanvasTexture(c); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
 }
 { const m = POST.mat; let f = m.fragmentShader; const rep = (a, b) => { if (!f.includes(a)) console.error('radsick: ' + a); f = f.replace(a, b); };
-  Object.assign(m.uniforms, { rsK: RS.U, rsL: RS.L, rsT: RS.T });   // rsK: the mask, the mist, the sickness, the filth on the glass
-  rep('uniform mat4 rePr;', '\n#ifdef texture2DLodEXT\n#define rsTex(s, u) texture2DLodEXT(s, u, 0.0)\n#else\n#define rsTex(s, u) texture2D(s, u)\n#endif\nuniform mat4 rePr; uniform vec4 rsK; uniform float rsL; uniform sampler2D rsT;');
-  rep('vec3 c = texture2D(tD, vUv).rgb;', `vec3 c = texture2D(tD, vUv).rgb; bool rs = rsK.x + rsK.z > 0.01 && mono < 0.5;
+  Object.assign(m.uniforms, { rsK: RS.U, rsL: RS.L, rsT: RS.T, rsS: RS.S });   // rsK: the mask, the mist, the sickness, the filth on the glass
+  rep('uniform mat4 rePr;', '\n#ifdef texture2DLodEXT\n#define rsTex(s, u) texture2DLodEXT(s, u, 0.0)\n#else\n#define rsTex(s, u) texture2D(s, u)\n#endif\nuniform mat4 rePr; uniform vec4 rsK; uniform float rsL; uniform float rsS; uniform sampler2D rsT;');
+  rep('vec3 c = texture2D(tD, vUv).rgb;', `vec3 c = texture2D(tD, vUv).rgb; float rz = max(rsK.z, rsS); bool rs = rsK.x + rz > 0.01 && mono < 0.5;
       if (rs) {   // old glass before the eyes, and eyes that do not come together
-        vec2 q0 = vUv - 0.5; float r = rsK.x * (0.0026 + 0.012 * dot(q0, q0)) * (1.0 + rsK.y) + rsK.z * 0.0022, a = res.x / res.y; vec2 dv = vec2(rsK.z * (0.006 + 0.004 * sin(t * 1.7)), rsK.z * 0.002 * sin(t * 2.3)); vec3 s = vec3(0.0);
+        vec2 q0 = vUv - 0.5; float r = rsK.x * (0.0026 + 0.012 * dot(q0, q0)) * (1.0 + rsK.y) + rz * 0.0022, a = res.x / res.y; vec2 dv = vec2(rz * (0.006 + 0.004 * sin(t * 1.7)), rz * 0.002 * sin(t * 2.3)); vec3 s = vec3(0.0);
         for (int i = 0; i < 10; i++) { float e = float(i) * 2.4, g = sqrt((float(i) + 0.5) / 10.0) * r; s += rsTex(tD, vUv + vec2(cos(e), sin(e) * a) * g + (i < 5 ? dv : -dv)).rgb; } c = s * 0.1;
       }`);
   rep('gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);', `if (rs) {
         vec3 M = rsTex(rsT, vUv).rgb; float lm = dot(c, vec3(0.3, 0.59, 0.11)); vec2 q1 = vUv - 0.5;
-        if (rsK.z > 0.01) { c = mix(c, vec3(lm) * vec3(0.93, 1.0, 0.72), rsK.z * 0.62); float pu = 0.85 + 0.15 * sin(t * 4.2); c *= 1.0 - smoothstep(0.55 - rsK.z * 0.42, 0.8 - rsK.z * 0.22, length(q1)) * rsK.z * pu; }
+        if (rz > 0.01) { c = mix(c, vec3(lm) * vec3(0.93, 1.0, 0.72), rsK.z * 0.62); float pu = 0.85 + 0.15 * sin(t * 4.2); c *= 1.0 - smoothstep(0.55 - rz * 0.42, 0.8 - rz * 0.22, length(q1)) * rz * pu; }
         if (rsK.x > 0.01) {
           c = mix(vec3(lm), c, 0.62) * vec3(0.86, 0.9, 0.7); float mist = clamp(rsK.y * (0.2 + 1.05 * M.g), 0.0, 0.84); c = mix(c, vec3(0.6, 0.62, 0.55) * rsL, mist);
           c = mix(c, vec3(0.27, 0.25, 0.08) * (0.4 + 0.6 * rsL), rsK.w * smoothstep(0.32, 0.55, M.g + 0.1 * sin(vUv.x * 40.0) * sin(vUv.y * 31.0)) * 0.94);
@@ -124,10 +124,10 @@ const _rsFrame = renderFrame;
 renderFrame = function (dt) {
   const B = PL.body, d = Math.min(0.1, dt || 0), on = FO.on && B && B.alive && !TH.on, U = RS.U.value, a = innerWidth / innerHeight; if (Math.abs(a - RS.asp) > 0.02) { RS.asp = a; const o = RS.T.value; RS.T.value = rsGlass(a); o.dispose(); }
   if (on) {   // the harder he breathes, the thicker the mist; every breath out adds a little
-    const run = (B.spd || 0) > 4 ? 1 : (B.spd || 0) > 2 ? 0.45 : 0, cold = MAP && MAP.biome === 'snow' ? 0.2 : 0, to = clamp(0.3 + run * 0.5 + cold + (100 - B.hp) * 0.002, 0, 0.95); RS.fog += (to - RS.fog) * Math.min(1, d * (to > RS.fog ? 0.09 : 0.035)); const T = run > 0.6 ? 1.5 : 3.2; RS.ph = (RS.ph + d / T) % 1; FO.br = Math.min(FO.br, T);
+    const run = (B.spd || 0) > 4 ? 1 : (B.spd || 0) > 2 ? 0.45 : 0, cold = MAP && MAP.biome === 'snow' ? 0.2 : 0, to = clamp(0.3 + run * 0.5 + cold + (100 - B.hp) * 0.002, 0, 0.95); RS.fog += (to - RS.fog) * Math.min(1, d * (to > RS.fog ? 0.09 : 0.035)); RS.ph = BRT.ph;
     U.set(1, RS.fog * (1 + 0.45 * Math.max(0, Math.sin((RS.ph - 0.45) * 6.283))), U.z, PL.foul || 0);
   } else { U.x = U.y = U.w = 0; }
-  const s = B && B.alive && foK() && GAME.state !== 'menu' ? clamp(((PL.sick || 0) - 0.8) / 5.2, 0, 1) : 0; U.z += (s - U.z) * Math.min(1, d * 1.5); if (!foK()) U.z = 0; RS.L.value = 0.1 + 0.9 * (CYC.on ? CYC.tw : 1);
+  const s = B && B.alive && foK() && GAME.state !== 'menu' ? clamp(((PL.sick || 0) - 0.8) / 5.2, 0, 1) : 0; U.z += (s - U.z) * Math.min(1, d * 1.5); if (!foK()) U.z = 0; RS.S.value += (skEye(B) - RS.S.value) * Math.min(1, d * 1.5); RS.L.value = 0.1 + 0.9 * (CYC.on ? CYC.tw : 1);
   const bg = POST.on ? 'none' : rsLow.replace(/72%|78%/g, q => q === '78%' ? '66%' : '48%').replace('58%', '46%'); if (RS.col !== bg) { RS.col = bg; foMask.style.background = bg; }   // without the last pass a plain dark rim does
   _rsFrame(dt);
 };

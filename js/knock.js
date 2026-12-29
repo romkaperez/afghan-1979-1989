@@ -3,7 +3,7 @@
 // The front of a big explosion (shock.js) runs over the field at its real speed, and where it passes trees and grass bend
 // away and swing back (close to a very big blast they stay down), vehicles rock or are thrown on their side or roof, men are
 // flung off their feet and get up again. Under the roof of a dugout nobody is touched.
-const KN = { L: [], N: 8, U: { value: [] }, on: { value: 0 }, dep: {}, men: new Set(), veh: new Set(), fall: 0 };
+const KN = { L: [], N: 8, U: { value: [] }, on: { value: 0 }, dep: {}, men: new Set(), veh: new Set(), fall: 0, dead: [], pow: 0, air: 0 };
 for (let i = 0; i < KN.N; i++) KN.U.value.push(new THREE.Vector4(0, 0, 0, -1));
 // under the logs of a dugout: in its room, below the roof
 const knSafe = p => PIT.roofs.some(R => p.x > R.x0 - 0.2 && p.x < R.x1 + 0.2 && p.z > R.z0 - 0.2 && p.z < R.z1 + 0.2 && p.y < R.y0 + 0.1);
@@ -53,19 +53,21 @@ blastWave = function (p, size) {
   if (KN.L.length >= KN.N) { let i = KN.L.findIndex(w => !w.hold); if (i < 0) i = 0; KN.L.splice(i, 1); }
   const k = Math.cbrt(W); KN.L.push({ p: V3().copy(p), W, k, r: k * 0.8, hold: k > 9, seen: new Set() });
 };
+// a nuclear front does not push, it sweeps men away: twice as hard as anything else and farther than a kilometre
+const knF = (w, P) => w.W >= 1e6 ? clamp(P / 55 * 1.9, 0.45, 2.6) : Math.min(1, P / 55);
 const KN_THR = { truck: 32, ifv: 65, tank: 110, static: 50 };   // kPa that turn it over in a long push; a short blow needs far more
 function knVeh(u, w, P) {
   const dx = u.pos.x - w.p.x, dz = u.pos.z - w.p.z, d = Math.hypot(dx, dz) || 1, dir = V3(dx / d, 0, dz / d), thr = (KN_THR[u.cls] || 45) * (1 + 12 / w.k);
   if (!isAir(u) && P > thr) {
     if (u.alive && !u.mirror && !u.remote) damage(u, 1e5, 'blast', null, 'body', dir);
-    if (!u.flip) { u.flip = { dir, t: -1, wait: 0, f: Math.min(1, P / thr / 3) }; KN.veh.add(u); } return;
+    if (!u.flip) { u.flip = { dir, t: -1, wait: 0, f: Math.min(1, P / thr / 3), big: w.W >= 1e6 ? 1.7 : 1 }; KN.veh.add(u); } return;
   }
   if (P > 5) { u.rock = { dir, t: 0, a: Math.min(0.42, P / thr * 0.4 + 0.03), base: null, last: null }; KN.veh.add(u); }
 }
 function knMan(u, w, P) {
-  if (P < 9 || u.inVeh || u.chute || u.swim || knSafe(u.pos)) return;
-  const dx = u.pos.x - w.p.x, dz = u.pos.z - w.p.z, d = Math.hypot(dx, dz) || 1, f = Math.min(1, P / 55);
-  u.kb = { x: dx / d * 13 * f, z: dz / d * 13 * f, vy: 2 + 4 * f, y: 0, t: 0, yaw: Math.atan2(dx, dz), T: 1.3 + f * 1.4 }; KN.men.add(u);
+  const nk = w.W >= 1e6; if (P < (nk ? 7 : 9) || u.inVeh || u.chute || u.swim || knSafe(u.pos)) return;
+  const dx = u.pos.x - w.p.x, dz = u.pos.z - w.p.z, d = Math.hypot(dx, dz) || 1, f = knF(w, P) * (nk && u.prone ? 0.6 : 1);
+  const v = nk ? 16 : 13; u.kb = { x: dx / d * v * f, z: dz / d * v * f, vy: Math.min(11, 2 + 4 * f), y: 0, t: 0, yaw: Math.atan2(dx, dz), T: 1.3 + Math.min(1.6, f) * 1.4, f, n: f > 1.2 ? f > 1.9 ? 2 : 1 : 0 }; u.kb.A = u.kb.vy / 4.9; KN.men.add(u);
 }
 function knStep(dt) {
   for (let i = KN.L.length - 1; i >= 0; i--) {
@@ -77,7 +79,7 @@ function knStep(dt) {
       const src = V3(w.p.x, w.p.y + 3 + w.k * 0.7, w.p.z);
       for (const u of UNITS) {
         if (u.isPlayer || w.seen.has(u) || !u.root.visible) continue; const d = u.pos.distanceTo(w.p); if (d > w.r) continue; w.seen.add(u);
-        if (u.kind === 'man' && !u.alive) continue; let P = bwP(w.W, d); if (P < 5) continue; if (!losClear(src, unitCenter(u, V3()))) P *= 0.5;   // a hill in between takes half of it
+        if (u.kind === 'man' && !u.alive) { if (w.W >= 1e6 && !u.mirror && !u.remote) knDead(u, w, bwP(w.W, d)); continue; } let P = bwP(w.W, d); if (P < 5) continue; if (!losClear(src, unitCenter(u, V3()))) P *= w.W >= 1e6 ? 0.7 : 0.5;   // a hill in between takes half of it
         if (u.kind === 'man') knMan(u, w, P); else knVeh(u, w, P);
       }
       if (Pr < 4) { w.over = true; }
@@ -86,7 +88,7 @@ function knStep(dt) {
   }
   KN.on.value = KN.L.length ? 1 : 0;
   for (let i = 0; i < KN.N; i++) { const w = KN.L[i], v = KN.U.value[i]; if (w) v.set(w.p.x, w.p.z, w.k, w.r); else v.w = -1; }
-  if (KN.fall > 0 && PL.body && PL.body.alive) { KN.fall -= dt; if (PL.onGround && !PL.veh && !PL.swim) { KN.fall = 0; PL.proneT = true; } }   // landed flat; running or a jump gets him up
+  if (KN.fall > 0 && PL.body && PL.body.alive) { KN.fall -= dt; if (PL.onGround && !PL.veh && !PL.swim) { KN.fall = 0; PL.proneT = true; camera.rotation.z = 0; if (KN.pow > 0.6) knLand(PL.body, KN.pow); KN.pow = 0; } }   // landed flat; running or a jump gets him up
 }
 const _knBw = bwUpdate; bwUpdate = function (dt) { _knBw(dt); knStep(dt); knRoofs(dt); };
 
@@ -131,9 +133,9 @@ bwHit = function (w, d) {
   }
   const on = PL.onGround, vx = B.vel.x, vz = B.vel.z, vy = PL.vy; _knHit(w, d);
   if (PL.veh || PL.ride || PL.armor || PL.swim || PL.chute || DOOM.b && DOOM.b.ball) return;
-  const c = camera.position, P = bwP(w.W, d) * (losClear(c, V3(w.p.x, w.p.y + 3 + Math.cbrt(w.W) * 0.7, w.p.z)) ? 1 : 0.5); if (P <= 9) return;
-  const f = Math.min(1, P / 55) * (PL.proneT && on ? 0.35 : 1), v = V3(c.x - w.p.x, 0, c.z - w.p.z).normalize();   // a man lying down is moved much less
-  B.vel.set(vx + v.x * 17 * f, 0, vz + v.z * 17 * f); PL.vy = Math.max(vy, 6 * f); PL.onGround = false; KN.fall = 4;
+  const c = camera.position, P = bwP(w.W, d) * (losClear(c, V3(w.p.x, w.p.y + 3 + Math.cbrt(w.W) * 0.7, w.p.z)) ? 1 : w.W >= 1e6 ? 0.7 : 0.5); if (P <= (w.W >= 1e6 ? 7 : 9)) return;
+  const nk = w.W >= 1e6, f = knF(w, P) * (PL.proneT && on ? nk ? 0.55 : 0.35 : 1), v = V3(c.x - w.p.x, 0, c.z - w.p.z).normalize();   // a man lying down is moved much less
+  B.vel.set(vx + v.x * 17 * f, 0, vz + v.z * 17 * f); PL.vy = Math.max(vy, Math.min(10.5, 6 * f)); PL.onGround = false; KN.fall = nk ? 9 : 4; KN.pow = f; KN.air = 0; KN.vx = nk ? v.x * 16 * f : 0; KN.vz = nk ? v.z * 16 * f : 0; if (nk) PL.proneT = false;
 };
 
 // ---- men thrown off their feet: no orders until they are up again ----
@@ -141,16 +143,16 @@ const _knMan = updateMan;
 updateMan = function (u, dt) {
   const K = u.kb; if (!K || !u.alive) return _knMan(u, dt);
   const h0 = heightAt(u.pos.x, u.pos.z); u.pos.x += K.x * dt; u.pos.z += K.z * dt; COL_IN = !!u.player; collideCircle(u.pos, 0.35, 1.7); COL_IN = false; inWorld(u.pos);
-  const s = Math.max(0, 1 - dt * (K.y > 0.02 ? 0.6 : 5)); K.x *= s; K.z *= s; u.pos.y = heightAt(u.pos.x, u.pos.z); if (Math.abs(u.pos.y - h0) > 2) K.x = K.z = 0;
+  const s = Math.max(0, 1 - dt * (K.y > 0.02 ? K.f > 1.2 ? 0.35 : 0.6 : 5)); K.x *= s; K.z *= s; u.pos.y = heightAt(u.pos.x, u.pos.z); if (Math.abs(u.pos.y - h0) > 2) K.x = K.z = 0;
   u.spd = 0; u.vel.set(0, 0, 0); u.yaw = K.yaw; u.root.position.copy(u.pos); u.root.rotation.y = u.yaw;
 };
 const _knQ = new THREE.Quaternion(), _knA = V3(), _knC = V3();
 function knPose(dt) {
   for (const u of KN.men) {
-    const K = u.kb, b = u.m && u.m.body; if (!K || !b || !u.alive || !UNITS.includes(u)) { u.kb = null; KN.men.delete(u); continue; }
-    K.t += dt; K.vy -= 9.8 * dt; K.y = Math.max(0, K.y + K.vy * dt); if (K.y > 0) K.T = Math.max(K.T, K.t + 0.8);
-    const k = smooth(0, 0.3, K.t) * (1 - smooth(K.T, K.T + 0.8, K.t)); b.rotation.x = -1.42 * k; b.position.y = K.y + 0.12 * k;
-    if (K.t > K.T + 0.8) { b.rotation.x = b.position.y = 0; u.kb = null; KN.men.delete(u); }
+    const K = u.kb, b = u.m && u.m.body; if (!K || !b || !u.alive || !UNITS.includes(u)) { if (K && b && K.f > 1.2 && !u.alive && !u.mirror && !u.remote) KN.dead.push({ u, x: K.x, z: K.z, vy: K.vy, y: K.y, s: 3 }); u.kb = null; KN.men.delete(u); continue; }
+    K.t += dt; K.vy -= 9.8 * dt; const up = K.y > 0; K.y = Math.max(0, K.y + K.vy * dt); if (up && !K.y && K.f > 0.6 && !K.hit) { K.hit = true; if (!u.mirror && !u.remote) knLand(u, K.f); } if (K.y > 0) K.T = Math.max(K.T, K.t + 0.8);
+    const k = smooth(0, 0.3, K.t) * (1 - smooth(K.T, K.T + 0.8, K.t)); const a = -6.283 * (K.n || 0) * Math.min(1, K.t / (K.A || 1)); b.rotation.x = a - 1.42 * k; b.position.y = K.y + 0.12 * k + 0.9 * (1 - Math.cos(a)); b.position.z = -0.9 * Math.sin(a);   // head over heels about his belt
+    if (K.t > K.T + 0.8) { b.rotation.x = b.position.y = b.position.z = 0; u.kb = null; KN.men.delete(u); }
   }
   for (const u of KN.veh) {
     const r = u.root, F = u.flip, R = u.rock; if (!UNITS.includes(u) || !F && !R) { KN.veh.delete(u); continue; }
@@ -159,10 +161,10 @@ function knPose(dt) {
         if (u.alive) { if ((F.wait += dt) > 3) u.flip = null; continue; }
         if (R && R.base && R.last && r.quaternion.equals(R.last)) r.quaternion.copy(R.base); u.rock = null; u.popT = undefined; F.t = 0; F.q = r.quaternion.clone(); F.c = V3(0, u.m.half.y, 0).applyQuaternion(F.q).add(r.position);
         F.ax = V3(0, 0, -1).applyQuaternion(F.q); const top = V3().crossVectors(F.ax, V3(0, 1, 0)); if (top.dot(F.dir) < 0) F.ax.negate();
-        F.a = Math.abs(Math.sin(u.pos.x * 12.9 + u.pos.z * 7.7)) < 0.5 ? Math.PI : Math.PI / 2; F.T = 0.9 + F.f * 0.7; F.L = (2.5 + 9 * F.f) * (u.cls === 'tank' ? 0.5 : 1);
+        F.a = Math.abs(Math.sin(u.pos.x * 12.9 + u.pos.z * 7.7)) < 0.5 ? Math.PI : Math.PI / 2; F.T = 0.9 + F.f * 0.7; F.L = (2.5 + 9 * F.f) * F.big * (u.cls === 'tank' ? 0.5 : 1);
         F.e = V3(F.c.x + F.dir.x * F.L, 0, F.c.z + F.dir.z * F.L); F.e.y = heightAt(F.e.x, F.e.z) + (F.a > 2 ? u.m.half.y : u.m.half.x) * 0.95;
       }
-      F.t += dt; const s = Math.min(1, F.t / F.T); _knC.lerpVectors(F.c, F.e, s); _knC.y += Math.sin(s * Math.PI) * (1 + 2.5 * F.f);
+      F.t += dt; const s = Math.min(1, F.t / F.T); _knC.lerpVectors(F.c, F.e, s); _knC.y += Math.sin(s * Math.PI) * (1 + 2.5 * F.f) * F.big;
       _knQ.setFromAxisAngle(F.ax, F.a * s); r.quaternion.copy(F.q).premultiply(_knQ); r.position.copy(_knC).sub(_knA.set(0, u.m.half.y, 0).applyQuaternion(r.quaternion));
       if (s >= 1 && !F.done) { F.done = true; u.pos.set(F.e.x, heightAt(F.e.x, F.e.z), F.e.z); debris(F.e, 10, 5, 1); for (let i = 0; i < 12; i++) SMOKE.add(F.e.x + rand(-2, 2), u.pos.y + 0.4, F.e.z + rand(-2, 2), rand(-3, 3), rand(0.5, 2), rand(-3, 3), rand(1, 2.5), 1, 3.5, 0xb79f7c, 0xc8b89c, 0.6, 0, 1.4, 0); CAM.shake = Math.max(CAM.shake, clamp(8 / (camera.position.distanceTo(F.e) + 4), 0, 0.6)); }
       continue;
@@ -173,5 +175,28 @@ function knPose(dt) {
     _knQ.setFromAxisAngle(_knA.set(R.dir.z, 0, -R.dir.x), R.a * Math.exp(-R.t * 1.9) * Math.sin(R.t * 5.5)); r.quaternion.copy(R.base).premultiply(_knQ); R.last = r.quaternion.clone();
   }
 }
-const _knFrame = renderFrame; renderFrame = function (dt) { if (KN.men.size || KN.veh.size) knPose(GAME.state === 'pause' ? 0 : Math.min(0.1, dt || 0)); _knFrame(dt); };
-const _knClear = clearWorld; clearWorld = function () { KN.L.length = 0; KN.roof.clear(); KN.on.value = 0; KN.men.clear(); KN.veh.clear(); KN.fall = 0; _knClear(); };
+// those the front has killed fly too, and lie where they fall
+function knDead(u, w, P) {
+  if (P < 25 || u.inVeh || knSafe(u.pos) || KN.dead.length > 60) return; const dx = u.pos.x - w.p.x, dz = u.pos.z - w.p.z, d = Math.hypot(dx, dz) || 1, f = Math.min(2.6, knF(w, P) * rand(0.8, 1.15));
+  KN.dead.push({ u, x: dx / d * 14 * f, z: dz / d * 14 * f, vy: Math.min(12, 2 + 4.2 * f), y: 0, s: rand(-5, 5) });
+}
+function knDeadStep(dt) {
+  for (let i = KN.dead.length - 1; i >= 0; i--) {
+    const K = KN.dead[i], u = K.u; if (u.alive || !UNITS.includes(u) || u.inVeh) { KN.dead.splice(i, 1); continue; } if (!dt) continue;
+    K.vy -= 9.8 * dt; K.y = Math.max(0, K.y + K.vy * dt); u.pos.x += K.x * dt; u.pos.z += K.z * dt; collideCircle(u.pos, 0.35, 1.7); inWorld(u.pos); const s = Math.max(0, 1 - dt * (K.y > 0.02 ? 0.5 : 5)); K.x *= s; K.z *= s;
+    u.pos.y = heightAt(u.pos.x, u.pos.z) + K.y; u.root.position.copy(u.pos); if (K.y > 0) u.root.rotation.y = u.yaw = u.yaw + K.s * dt;
+    if (K.vy < 0 && !K.y && Math.hypot(K.x, K.z) < 0.4) { const m = u.m; if (m && m.dP) { m.dP.sl = null; m.dDone = false; } KN.dead.splice(i, 1); }
+  }
+}
+// how he comes down after a long flight: bones, and now and then the skull
+function knLand(u, f) {
+  if (!u.alive || u.god || u.isPlayer && CHEAT.god || !wdMan(u)) return; const c = u.isPlayer ? 1 : 0.6; if (f > 1) damage(u, Math.min((f - 1) * 14, u.hp - 6), 'blast', null); if (!u.alive) return; const L = u.m && u.m.arms ? wdSegs(u.m) : null;
+  if (Math.random() < (f - 0.5) * 0.24 * c) wdBreak(u, 'head', 0, L && L[0]);
+  if (Math.random() < (f - 0.5) * 0.3 * c) { const p = pick(['legL', 'legR', 'armL', 'armR']); wdBreak(u, p, 1, L && L.find(s => s[5] === p && s[6] === 1)); } if (u.isPlayer) { CAM.shake = Math.max(CAM.shake, Math.min(1.4, 0.5 * f)); SND.hurt(); }
+}
+const _knRoll = updatePlayer; updatePlayer = function (dt) {   // the sky and the ground change places
+  if (KN.fall > 0 && KN.pow > 0 && !PL.onGround && (KN.vx || KN.vz) && PL.body && !PL.veh && !PL.swim) { const s = Math.max(0, 1 - dt * 0.5); KN.vx *= s; KN.vz *= s; PL.body.vel.x = KN.vx; PL.body.vel.z = KN.vz; }   // nothing to hold on to in the air
+  _knRoll(dt); if (!(KN.fall > 0 && KN.pow > 0.6) || PL.onGround || PL.veh || PL.chute) return; KN.air += dt; const k = Math.min(1, KN.air * 2.5) * Math.min(1, KN.pow / 1.6); camera.rotation.z += Math.sin(KN.air * 3.6) * 0.75 * k; camera.rotation.x += Math.sin(KN.air * 2.6) * 0.3 * k;
+};
+const _knFrame = renderFrame; renderFrame = function (dt) { if (KN.dead.length) knDeadStep(GAME.state === 'pause' ? 0 : Math.min(0.1, dt || 0)); if (KN.men.size || KN.veh.size) knPose(GAME.state === 'pause' ? 0 : Math.min(0.1, dt || 0)); _knFrame(dt); };
+const _knClear = clearWorld; clearWorld = function () { KN.L.length = 0; KN.dead.length = 0; KN.pow = 0; KN.roof.clear(); KN.on.value = 0; KN.men.clear(); KN.veh.clear(); KN.fall = 0; _knClear(); };
