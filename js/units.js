@@ -239,7 +239,7 @@ function artyAI(u, dt) {
   let best = null, bs = -1;
   for (const t of cands) {
     const d = Math.hypot(t.pos.x - u.pos.x, t.pos.z - u.pos.z); if (d < 200 || d > S.range) continue;
-    let spotted = false, crowd = 0;
+    let spotted = t.recS === u.side && t.recT > (GAME.t || 0), crowd = 0;   // reported by a reconnaissance aircraft (recon.js)
     for (const f of UNITS) if (f.alive && f.side === u.side && !isAir(f) && f.pos.distanceToSquared(t.pos) < 450 * 450) { spotted = true; break; }
     if (!spotted) continue;
     for (const o of cands) if (o.pos.distanceToSquared(t.pos) < 40 * 40) crowd += o.kind === 'veh' ? 3 : 1;
@@ -305,13 +305,14 @@ function updateVeh(u, dt) {
     if (PJ) {
       const d = PJ.pos.distanceTo(u.pos);
       if (!A.burst || !A.jit) A.jit = V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(d * (u.S.radar ? 0.0004 : 0.0035));   // the gunner's error, new for each burst
-      const tc = V3().copy(PJ.pos).addScaledVector(PJ.vel, dt).add(A.jit);   // the shot is a ray: aim where it is, no lead
+      const tc = blAim(muzzleWorld(u, V3()), blCal(u), V3().copy(PJ.pos), PJ.vel).add(A.jit);   // where it will be when the shell gets there
       const on = aimTurret(u, tc, dt); A.cool -= dt;
       if (on && A.cool <= 0 && (!u.S.radar || radarSafe(u))) { if (!A.burst) A.burst = Math.floor(rand(4, 8)) * (u.S.radar ? 3 : 1); if (vehFire(u)) { A.burst--; if (A.burst <= 0) { A.cool = u.S.radar ? rand(0.1, 0.2) : rand(0.6, 1.3); A.jit = null; } } }
     }
     const T = !PJ && A.target && A.target.alive ? A.target : null;
     if (T) {
-      const tc = unitCenter(T, V3()); if (isAir(T) && T.vel) tc.addScaledVector(T.vel, tc.distanceTo(u.pos) / 850);
+      const tc = unitCenter(T, V3()), cal = blCal(u); if (!A.burst || A.le == null) A.le = 1 + rand(-1, 1) * (u.S.radar ? 0.1 : 0.3) / DIFF.acc;   // the gunner misjudges the lead a little, anew for each burst
+      if (cal) blAim(muzzleWorld(u, V3()), cal, tc, T.vel, A.le); else if (isAir(T) && T.vel) tc.addScaledVector(T.vel, tc.distanceTo(u.pos) / 850);
       const on = aimTurret(u, tc, dt); A.cool -= dt;
       if (on && A.cool <= 0 && (!u.S.radar || radarSafe(u))) {
         if (u.S.gun === 'kpvt' || u.S.gun === 'hmg' || u.S.gun === 'zu') { if (!A.burst) A.burst = Math.floor(rand(4, 9)); if (vehFire(u)) { A.burst--; if (A.burst <= 0) A.cool = rand(0.8, 2) ; } }
@@ -606,7 +607,7 @@ function battleJet(u, dt, ground) {
     lead.y = Math.max(lead.y, heightAt(lead.x, lead.z) + 40);
     airMove(u, dt, lead, u.S.maxV, 1.7);
     const dot = fwd.dot(V3().copy(lead).sub(u.pos).normalize());
-    if (d < 900 && dot > 0.97) airFire(u, 'gun', lead);
+    if (d < 900 && dot > 0.97 && u.S.gun) airFire(u, 'gun', blLead(u.pos, u.S.gun, unitCenter(T, V3()), T.vel, 1, u.speed));
     if (d < 2600 && d > 300 && dot > 0.88 && A.aamT <= 0 && u.ammoA > 0) { A.aamT = rand(6, 11); airFire(u, 'aam', null, T); }
     if (d < 130) { A.breakT = 3; const a = u.yaw + rand(-1.5, 1.5); A.bx = -Math.sin(a) * 800; A.bz = -Math.cos(a) * 800; }
   } else if (A.gt && A.gt.alive) {

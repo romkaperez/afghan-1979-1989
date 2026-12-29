@@ -229,11 +229,10 @@ function warShot(q, dmg, kind, from) {
   if (MP.client) return; q.fight = Math.max(q.fight, 3);
   if (q.truck && q.mv) warTruckHit(q, dmg * (ARMF[kind] ? ARMF[kind][0] : 1), from); else warHit(q, Math.min(1, dmg / 70), from);
 }
-const _wBullet = fireBullet;
-fireBullet = function (o, dir, cal, shooter, spread = 0) {
-  const r = _wBullet(o, dir, cal, shooter, spread);
-  if (r && r.sq) { const C = CAL[cal]; warShot(r.sq, C.dmg, C.kind, shooter); if (shooter && (shooter.isPlayer || shooter.player)) HUD.hitMark(r.sq.n > 0 ? 1 : 2); }
-  return r;
+const _wBullet = bulletHit;
+bulletHit = function (b, r, pr, end, D) {
+  _wBullet(b, r, pr, end, D);
+  if (!pr && r && r.sq) { warShot(r.sq, b.C.dmg, b.C.kind, b.sh); if (b.sh && (b.sh.isPlayer || b.sh.player)) HUD.hitMark(r.sq.n > 0 ? 1 : 2); }
 };
 const _wExplode = explode;
 explode = function (p, at, hit) {

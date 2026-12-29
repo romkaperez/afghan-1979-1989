@@ -69,7 +69,7 @@ function applyCfg() {
 const HUD = {
   feed: [], msgT: 0, radioT: 0, warnT: 0, hitT: 0, slow: 0, prompt: '',
   msg(t) { $('msg').textContent = t; $('msg').style.opacity = 1; this.msgT = 2.5; },
-  radio(t) { $('radio').innerHTML = '<b>📻</b> ' + t; $('radio').style.opacity = 1; this.radioT = 6; SND.beep(1400, 0.04); },
+  radio(t) { $('radio').innerHTML = '<b>📻</b> ' + t; $('radio').style.opacity = 1; this.radioT = 6; },
   warn(t) { $('warn').textContent = t; this.warnT = 2.5; SND.beep(2000, 0.15); },
   hitMark(k) { if (CFG.mode === 'real') return; const h = $('hit'); h.className = 'k' + k; this.hitT = k === 2 ? 0.35 : 0.15; },
   kill(u) { if (CFG.mode === 'real') return;
@@ -92,7 +92,7 @@ const HUD = {
     let w = '';
     if (V) {
       w = `<b>${tr('veh_' + V.type)}</b> <span class="bar"><i style="width:${(V.hp / V.maxHp * 100).toFixed(0)}%"></i></span>`;
-      if (isAir(V)) w += `<br>${tr('alt')} ${Math.max(0, V.pos.y - heightAt(V.pos.x, V.pos.z)).toFixed(0)} ${tr('u_m')} · ${tr('spd')} ${(V.speed * 3.6).toFixed(0)} ${tr('u_kmh')}${V.cls === 'plane' ? ' · M ' + (V.speed / SOUND_V).toFixed(2) + gearHud(V) : ''}${V.m.wings ? ' · ' + tr('wingL') + ' ' + Math.round(20 + (V.sweep || 0) * 48) + '°' + (PL.wingMode ? '' : ' (' + tr('wingAuto') + ')') : ''}<br>${tr('rockets')} ${V.ammoR}${V.S.bombs || V.ammoB ? ' · ' + tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') + ' ' + V.ammoB : ''}${V.ammoA ? ' · Q ' + tr('aam') + ' ' + V.ammoA : ''}${V.ammoM ? ' · H ' + tr('rm_' + V.radK) + ' ' + V.ammoM : ''}${V.ammoG ? ' · T ' + tr('ammoG') + ' ' + V.ammoG : ''}${V.ammoC ? ' · G ' + tr(V.cmK ? 'cm_' + V.cmK : 'cm') + ' ' + V.ammoC : ''} · ${tr('flares')} ${PL.flares}<br>${tr('sel')}: <b>${PL.sel === 'rocket' ? tr('rockets') : PL.sel === 'bomb' ? tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') : PL.sel === 'agm' ? tr('ammoG') : PL.sel === 'cm' ? tr('cm') : PL.sel === 'rad' ? tr('rm_' + V.radK) : tr('aam')}</b>${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
+      if (isAir(V)) w += `<br>${tr('alt')} ${Math.max(0, V.pos.y - heightAt(V.pos.x, V.pos.z)).toFixed(0)} ${tr('u_m')} · ${tr('spd')} ${(V.speed * 3.6).toFixed(0)} ${tr('u_kmh')}${V.cls === 'plane' ? ' · M ' + (V.speed / SOUND_V).toFixed(2) + gearHud(V) : ''}${V.m.wings ? ' · ' + tr('wingL') + ' ' + Math.round(20 + (V.sweep || 0) * 48) + '°' + (PL.wingMode ? '' : ' (' + tr('wingAuto') + ')') : ''}<br>${V.S.recon ? Lx({ ru: 'Фотокамеры', uk: 'Фотокамери', en: 'Cameras' }) : tr('rockets') + ' ' + V.ammoR}${V.S.bombs || V.ammoB ? ' · ' + tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') + ' ' + V.ammoB : ''}${V.ammoA ? ' · Q ' + tr('aam') + ' ' + V.ammoA : ''}${V.ammoM ? ' · H ' + tr('rm_' + V.radK) + ' ' + V.ammoM : ''}${V.ammoG ? ' · T ' + tr('ammoG') + ' ' + V.ammoG : ''}${V.ammoC ? ' · G ' + tr(V.cmK ? 'cm_' + V.cmK : 'cm') + ' ' + V.ammoC : ''} · ${tr('flares')} ${PL.flares}${V.S.recon ? '<span style="display:none">' : '<span>'}<br>${tr('sel')}: <b>${PL.sel === 'rocket' ? tr('rockets') : PL.sel === 'bomb' ? tr(PSPEC[V.bombK || 'bomb'].guided ? 'kab' : 'bombs') : PL.sel === 'agm' ? tr('ammoG') : PL.sel === 'cm' ? tr('cm') : PL.sel === 'rad' ? tr('rm_' + V.radK) : tr('aam')}</b></span>${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}`;
       else w += `<br>${tr('spd')} ${(Math.abs(V.speed) * 3.6).toFixed(0)} ${tr('u_kmh')}${V.reload > 0 ? ' · ' + tr('reloading') : ''}${V.cargo ? ' · 👥 ' + V.cargo : ''}${V.S.fiber ? ' · G ' + tr('fiberAmmo') + ' ' + V.ammoF : ''}${V.S.arty && PL.artyInfo ? '<br>' + tr('artyDist') + ' ' + PL.artyInfo.dist.toFixed(0) + ' ' + tr('u_m') + (PL.artyInfo.ok ? '' : ' (' + tr('artyMax') + ' ' + V.S.arty.range + ')') + ' · ' + (V.salvo > 0 ? tr('artyFiring') : V.reload > 0 ? tr('reloading') + ' ' + Math.ceil(V.reload) + ' ' + tr('u_s') : tr('artyReady')) : ''}`;
     } else {
       const W = PL.weapons[PL.w];
@@ -128,7 +128,7 @@ const HUD = {
         if (fl && canLift(fl)) p = tr('veh_' + fl.type) + ': ' + ((fl.S.seats || 0) > 0 ? 'F — ' + tr('rideIn') + (fl.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : 'F / T — ' + tr('rideTop'));
         else if (n) p =n.kind === 'veh' ? 'E — ' + tr('enter') + tr('veh_' + n.u.type) + (n.u.kit ? ' · F — ' + tr('kitFold') : '') + (canLift(n.u) ? (canRideIn(n.u) ? ' · F — ' + tr('rideIn') : '') + (n.u.cls !== 'heli' ? ' · T — ' + tr('rideTop') : '') : '') : n.kind === 'trap' ? 'E ' + tr('hold') + ' — ' + tr('clear') : 'E ' + tr('hold') + ' — ' + (n.label || ''); }
       else if (V && liftOn(V)) p = tr('liftFly');
-      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? (V.onGear ? 'cRoll' : 'cPlane') : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : V.S.hunt ? 'cHunt' : V.S.radar ? 'cAA' : 'cTank') + (V.S.fiber && !V.S.hunt ? ' · G ' + tr('fiberKey') : '') + (isAir(V) && !V.onGear ? ' · J ' + tr('ejKey') : '') + (V.cls === 'plane' && !V.onGear ? ' · L ' + tr('gearKey') + ' · Z ' + tr('brk') : '') + tr('callKeys') + (isAir(V) ? '' : ' · I ' + tr('heliKey')) + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
+      else if (V) p = (LZ.inside ? 'X — ' + tr('dropHere') + ' · ' : '') + 'E — ' + tr('out') + ' · ' + tr(V.cls === 'plane' ? (V.onGear ? 'cRoll' : V.S.recon ? 'cRecon' : 'cPlane') : V.cls === 'heli' ? 'cHeli' : V.S.arty ? 'cArty' : V.S.sam ? 'cSam' : V.S.hunt ? 'cHunt' : V.S.radar ? 'cAA' : 'cTank') + (V.S.fiber && !V.S.hunt ? ' · G ' + tr('fiberKey') : '') + (isAir(V) && !V.onGear ? ' · J ' + tr('ejKey') : '') + (V.cls === 'plane' && !V.onGear ? ' · L ' + tr('gearKey') + ' · Z ' + tr('brk') : '') + tr('callKeys') + (isAir(V) ? '' : ' · I ' + tr('heliKey')) + (V.m.wings ? ' · Y ' + tr('wingKey') : '') + towPrompt(V) + lightPrompt(V);
       $('prompt').textContent = supPrompt(p);
       updateObjectives();
     }
@@ -168,7 +168,7 @@ function drawMap() {
   x.clearRect(0, 0, S, S); x.save(); x.beginPath(); if (big) x.rect(0, 0, S, S); else x.arc(R, R, R - 1, 0, 7); x.clip();
   x.fillStyle = 'rgba(40,36,28,0.55)'; x.fillRect(0, 0, S, S);
   x.translate(R, R); x.rotate(h);
-  if (MAP.sea) seaDrawMap(x, P, scale, span);   // js/sea.js
+  drawMapWoods(x, P, scale); if (MAP.sea) seaDrawMap(x, P, scale, span);   // js/sea.js
   // the road and the river
   x.strokeStyle = 'rgba(200,185,150,0.7)'; x.lineWidth = 3; x.beginPath();
   for (let z = P.z - span; z < P.z + span; z += 20) { const px = (roadX(z) - P.x) * scale, pz = (z - P.z) * scale; z === P.z - span ? x.moveTo(px, pz) : x.lineTo(px, pz); } x.stroke();

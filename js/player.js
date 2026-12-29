@@ -704,7 +704,7 @@ function updateInVeh(dt) {
     if (click) { if (!r || dist > u.S.arty.range) HUD.msg(tr('artyFar')); else if (u.reload > 0 || u.salvo > 0) HUD.msg(tr('reloading')); else { if (PL.artyMap) PL.artyTgt = ap.clone(); artyFire(u, ap); HUD.msg(tr('artyGo')); } }
   } else PL.artyInfo = null;
   if (!isAir(u) && u.S.gun && !fb && !u.S.arty) {
-    const ap = vehAimPoint(); aimTurret(u, ap, dt);
+    const ap = vehAimPoint(), cal = blCal(u); PL.gunR = ap.distanceTo(u.pos); aimTurret(u, cal ? blAim(muzzleWorld(u, V3()), cal, ap) : ap, dt);   // the sight is set to the range under the crosshair
     if (MOUSE.l) { if (vehFire(u) && (u.S.gun === 'shell115' || u.S.gun === 'he73')) HUD.msg(tr('reloading')); }
     if (KEY.Space && u.S.mg) vehFire(u, 'mg');
   }
@@ -898,9 +898,9 @@ function vehMarks() {
   if (air && u.S.gun) {
     const fw = V3(0, 0, -1).applyEuler(u.root.rotation); let best = 0.8, T = null;
     for (const t of UNITS) if (isAir(t) && t.alive && enemyOf(u, t)) { const to = V3().copy(t.pos).sub(u.pos), L = to.length(); if (L > 1600) continue; const a = to.divideScalar(L).dot(fw); if (a > best) { best = a; T = t; } }
-    if (T) { const d = T.pos.distanceTo(u.pos), tt = d / (CAL[u.S.gun].sp + u.speed); lp = V3().copy(T.pos).addScaledVector(T.vel, tt).addScaledVector(u.vel, -tt * 0.3); }
+    if (T) { const d = T.pos.distanceTo(u.pos), p = blLead(u.pos, u.S.gun, unitCenter(T, V3()), T.vel, 1, u.speed); lp = p; PL.airR = { t: GAME.t || 0, d }; }
   }
-  if (u.S.radar) { const T = radarAir(u); if (T) lp = unitCenter(T, V3()); }
+  if (u.S.radar) { const T = radarAir(u); if (T) lp = blLead(muzzleWorld(u, V3()), blCal(u), unitCenter(T, V3()), T.vel); }
   put('lead', lp);
   // the bomb sight: fall time from this height, the bomb keeps the aircraft's speed
   let bp = null, bl = '';

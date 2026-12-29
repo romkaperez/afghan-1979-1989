@@ -339,18 +339,18 @@ function digUpdate(dt, B, busy, fx, fz, moving) {
     if (want !== DIG.kind) { DIG.kind = want; DIG.t = 0; DIG.sndT = 0.28; }
     if (want) {
       DIG.t += dt * (PL.char && PL.char.fastTrap ? 1.4 : 1);
-      const need = DIG_NEED[want], d = want === 'para' ? 1.25 : want === 'trench' || want === 'punji' ? 1.3 : want === 'pool' ? 2 : want === 'veh' ? 10 : 4.8, x = B.pos.x + fx * d, z = B.pos.z + fz * d;
+      const need = DIG_NEED[want], d = want === 'para' ? 1.25 : want === 'trench' || want === 'punji' ? 1.3 : want === 'pool' ? 2 : want === 'veh' ? 10 : want === 'vdug' ? 16.5 : 4.8, x = B.pos.x + fx * d, z = B.pos.z + fz * d;
       if ((DIG.sndT -= dt) <= 0) {   // a stroke: the blade bites, earth flies
         DIG.sndT = DIG_STROKE;
         if (AU.ctx) burst(AU.master, anow(), 'lowpass', 520, 1, 0.16, 0.22);
         debris(V3(B.pos.x + fx * 0.9, heightAt(B.pos.x + fx * 0.9, B.pos.z + fz * 0.9) + 0.1, B.pos.z + fz * 0.9), 3, 2.2, 0.5);
       }
-      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara', room: 'digRoom', cor: 'digCor', down: 'digDown', exit: 'digExit', pool: 'digPool', punji: 'digPunji', veh: 'digVeh' };
+      const T = { trench: 'digTrench', dug: 'digDug', para: 'digPara', room: 'digRoom', cor: 'digCor', down: 'digDown', exit: 'digExit', pool: 'digPool', punji: 'digPunji', veh: 'digVeh', vdug: 'digVdug' };
       if ((DIG.msgT -= dt) <= 0) { DIG.msgT = 0.2; HUD.msg(tr(T[want]) + ' ' + Math.min(99, Math.floor(DIG.t / need * 100)) + '%'); }
       if (DIG.t >= need) {
         DIG.t = 0; DIG.kind = null; DIG.lock = true;
         if (here) { const no = tnDig(here, want, B.pos, fx, fz); HUD.msg(tr(no || T[want] + 'Ok')); if (!no) SND.clank(B.pos); return; }
-        const step = want === 'dug' ? Math.PI / 2 : Math.PI / 4, yaw = Math.round(PL.yaw / step) * step;
+        const step = want === 'dug' || want === 'vdug' ? Math.PI / 2 : Math.PI / 4, yaw = Math.round(PL.yaw / step) * step;
         const why = digCheck(want, x, z, yaw) || (want === 'punji' && groundH(x, z) - heightAt(x, z) > 0.1 ? 'digMeets' : null);
         if (why) HUD.msg(tr(why));
         else { if (want === 'punji') tpDig(x, z, PL.side, PL.body); else digBuild(DIG_TYPE[want], x, 0, z, yaw); HUD.msg(tr(T[want] + 'Ok')); SND.clank(B.pos); }

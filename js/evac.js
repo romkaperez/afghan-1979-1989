@@ -12,7 +12,7 @@ function evacLZ(cx, cz, r) {
   let best = null, bs = -1;
   for (let k = 0; k < 60; k++) {
     const a = rand(0, 6.28), d = k ? rand(0, r * (1 + k / 20)) : 0, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d, p = V3(x, heightAt(x, z), z);
-    if (evacWet(x, z) || collideCircle(p.clone(), 6)) continue;
+    if (evacWet(x, z) || collideCircle(p.clone(), 6) || treeNear(x, z, 7)) continue;
     let s = 1; for (const [ox, oz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) s = Math.min(s, 1 - Math.abs(heightAt(x + ox, z + oz) - p.y) / 6);
     s -= d / (r * 40); if (s > bs) { bs = s; best = p; }
     if (bs > 0.9 && k > 12) break;

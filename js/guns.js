@@ -4,7 +4,7 @@
 // relief under the light, counted in metres on the model. Then the weapons in the player's hands, cut from their side
 // silhouettes with chamfered edges, held by hands with fingers. Soldiers near the camera carry the same weapons.
 const SF_GLSL = `
-  varying vec3 vSP, vSN; varying float vSK; float sfH = 0.0; vec3 sfG = vec3(0.0); uniform sampler2D sfT; uniform mat3 normalMatrix;
+  varying vec3 vSP, vSN; varying float vSK; varying vec2 vSM; float sfH = 0.0; vec3 sfG = vec3(0.0); uniform sampler2D sfT; uniform mat3 normalMatrix;
   float sfR(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
   float sfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(sfR(i), sfR(i + vec3(1, 0, 0)), f.x), mix(sfR(i + vec3(0, 1, 0)), sfR(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(sfR(i + vec3(0, 0, 1)), sfR(i + vec3(1, 0, 1)), f.x), mix(sfR(i + vec3(0, 1, 1)), sfR(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
@@ -15,8 +15,8 @@ const SF_KIND = {
   paint: `float a = sfN(p * 28.0), b = sfN(p * 130.0); diffuseColor.rgb *= 0.84 + 0.3 * a; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.13, 0.125), smoothstep(0.7, 0.76, a * 0.6 + b * 0.4) * 0.7); sfH = b * 0.0002 * k;`,
   wood: `float w = sfN(p * vec3(26.0, 26.0, 5.0)), g = sfN(vec3(p.xy * 210.0, p.z * 11.0)), r = 0.5 + 0.5 * sin((p.y * 1.0 + p.x * 0.6) * 520.0 + w * 14.0); diffuseColor.rgb *= 0.62 + 0.3 * g + 0.26 * r * w + 0.18 * w; sfH = -g * 0.00022 * k;`,
   skin: `float a = sfN(p * 90.0), b = sfN(p * 420.0); diffuseColor.rgb *= vec3(0.93, 0.9, 0.88) + vec3(0.1, 0.13, 0.15) * a; sfH = b * 0.00012 * k;`,
-  cloth: `vec3 an = pow(abs(vSN), vec3(3.0)); an /= an.x + an.y + an.z + 1e-4; vec3 tx = texture2D(sfT, p.zy * 2.9).xyz, ty = texture2D(sfT, p.xz * 2.9).xyz, tz = texture2D(sfT, p.xy * 2.9 + 0.37).xyz;
-    float f = tx.z * an.x + ty.z * an.y + tz.z * an.z; tx = tx * 2.0 - 1.0; ty = ty * 2.0 - 1.0; tz = tz * 2.0 - 1.0; sfG = (vec3(0.0, tx.y, tx.x) * an.x + vec3(ty.x, 0.0, ty.y) * an.y + vec3(tz.x, tz.y, 0.0) * an.z) * min(k, 1.2) * vSK * 1.15;
+  cloth: `vec3 an = pow(abs(vSN), vec3(3.0)); an /= an.x + an.y + an.z + 1e-4; vec3 q = p; q.y += vSM.x * 0.05; q.xz += vSM.y; vec3 tx = texture2D(sfT, q.zy * 2.9).xyz, ty = texture2D(sfT, q.xz * 2.9).xyz, tz = texture2D(sfT, q.xy * 2.9 + 0.37).xyz;
+    float f = tx.z * an.x + ty.z * an.y + tz.z * an.z; tx = tx * 2.0 - 1.0; ty = ty * 2.0 - 1.0; tz = tz * 2.0 - 1.0; sfG = (vec3(0.0, tx.y, tx.x) * an.x + vec3(ty.x, 0.0, ty.y) * an.y + vec3(tz.x, tz.y, 0.0) * an.z) * min(k, 1.2) * vSK * (1.15 + 0.7 * abs(vSM.x));
     float wv = clamp(0.0011 / fw - 0.35, 0.0, 1.0), t = (sin((p.x + p.z) * 3600.0) * sin(p.y * 3600.0)) * wv; diffuseColor.rgb *= mix(1.0, 0.72 + 0.44 * f + 0.07 * t, vSK);`,
 };
 // creases of cloth: a tiling map, its slope in x and y and its height
@@ -28,16 +28,28 @@ const SF_FOLD = { value: (() => {
   const d = new Uint8Array(N * N * 4), at = (x, y) => h[((y + N) % N) * N + (x + N) % N]; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = (y * N + x) * 4, q = t => clamp(Math.round(127.5 + t * 127.5), 0, 255); d[i] = q((at(x + 1, y) - at(x - 1, y)) * 9); d[i + 1] = q((at(x, y + 1) - at(x, y - 1)) * 9); d[i + 2] = Math.round(clamp(at(x, y), 0, 1) * 255); d[i + 3] = 255; }
   const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 })() };
+// Cloth worn by a man moves: as a limb swings the folds gather, slide along it and smooth out again, the slack hangs down on the
+// lower side, and a ripple runs over the jacket and the skirts as he goes. All of it from the lean and the place of the joint.
+const SF_MOVE = `
+  vec3 sfD = vec3(0.0);
+  void sfMove(inout vec3 n) {
+    float sc = length(modelMatrix[2].xyz), lean = modelMatrix[2].y / sc; vec3 dn = -vec3(modelMatrix[0].y, modelMatrix[1].y, modelMatrix[2].y) / sc; float go = (modelMatrix[3].x + modelMatrix[3].z) * 4.2;
+    vec2 r = position.xz / max(length(position.xz), 0.02); float a = atan(position.x, -position.z), y = position.y, m = abs(lean);
+    float p1 = y * 66.0 + lean * 7.0 + 1.9 * sin(a + 0.6), p2 = y * 38.0 + 2.0 * sin(a * 2.0) + go, A1 = 0.0062 * min(1.0, m * 1.6), A2 = 0.0026 + 0.003 * smoothstep(0.02, -0.25, y);
+    float d = A1 * sin(p1) + A2 * sin(p2), hang = 0.02 * max(0.0, dot(r, dn.xz));
+    sfD = vec3(r.x, 0.0, r.y) * (d + hang * length(dn.xz)); n = normalize(n - vec3(0.0, A1 * 66.0 * cos(p1) + A2 * 38.0 * cos(p2), 0.0) * 0.8 * (1.0 - abs(n.y))); vSM = vec2(lean, 0.012 * sin(go * 0.5));
+  }
+`;
 function surf(m, kind, amp = 1, at = false, size = 1) {   // size: how many times larger the pattern is than on a man
-  if (!m || m.userData.sf) return m; m.userData.sf = kind; const old = m.onBeforeCompile;
+  if (!m || m.userData.sf) return m; m.userData.sf = kind; const old = m.onBeforeCompile, mv = kind === 'cloth' && m.vertexColors && !m.userData.still;
   m.onBeforeCompile = (sh, r) => {
     if (old) old.call(m, sh, r); sh.uniforms.sfT = SF_FOLD;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP, vSN; varying float vSK;' + (at ? ' attribute float sfK;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvSP = position; vSN = normal; vSK = ' + (at ? 'sfK' : '1.0') + ';');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSP, vSN; varying float vSK; varying vec2 vSM;' + (mv ? SF_MOVE : '') + (at ? ' attribute float sfK;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (mv ? 'transformed += sfD;' : 'vSM = vec2(0.0);') + '\nvSP = position; vSN = normal; vSK = ' + (at ? 'min(sfK, 1.0)' : '1.0') + ';').replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + (mv ? at ? 'if (sfK > 1.2) sfMove(objectNormal); else vSM = vec2(0.0);' : 'sfMove(objectNormal);' : ''));
     sh.fragmentShader = sh.fragmentShader.replace('#include <normalmap_pars_fragment>', '#include <normalmap_pars_fragment>\n' + SF_GLSL)
       .replace('#include <color_fragment>', `#include <color_fragment>\n{ vec3 p = vSP / ${size.toFixed(1)}; float fw = max(length(fwidth(p)), 1e-5), k = ${amp.toFixed(2)} * clamp(0.02 / fw, 0.0, 1.0); if (fw < 0.025) { vec3 c0 = diffuseColor.rgb * 0.92; ${SF_KIND[kind]} diffuseColor.rgb = mix(diffuseColor.rgb, c0, smoothstep(0.012, 0.025, fw)); } else diffuseColor.rgb *= 0.92; }`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${kind === 'cloth' ? 'normal = normalize(normal - normalMatrix * sfG);' : 'if (sfH != 0.0) normal = sfBump(normal, sfH);'}`);
   };
-  m.customProgramCacheKey = () => 'sf' + kind + amp + at + size; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => 'sf' + kind + amp + at + size + mv; m.needsUpdate = true; return m;
 }
 const gnMats = new Map();
 function gnMat(c, kind, rough, metal = 0) { const k = c + kind + rough; if (!gnMats.has(k)) gnMats.set(k, surf(linMat(new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal })), kind)); return gnMats.get(k); }

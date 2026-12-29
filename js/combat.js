@@ -431,29 +431,44 @@ function blast(p, size, radius, dmg, from, kind = 'blast') {
 // ======================= GUNS =======================
 const CAL = { ak: { dmg: 34, kind: 'bullet', sp: 715 }, akm: { dmg: 40, kind: 'bullet', sp: 715 }, svd: { dmg: 95, kind: 'bullet', sp: 830 }, bur: { dmg: 90, kind: 'bullet', sp: 740 }, zu: { dmg: 75, kind: 'hmg', sp: 970, he: 0.6 }, pkm: { dmg: 40, kind: 'bullet', sp: 825 }, hmg: { dmg: 70, kind: 'hmg', sp: 840 }, kpvt: { dmg: 90, kind: 'hmg', sp: 990 }, yakb: { dmg: 60, kind: 'hmg', sp: 860 }, gsh30: { dmg: 110, kind: 'hmg', sp: 870, he: 1.2 }, gsh23: { dmg: 80, kind: 'hmg', sp: 700 } };
 let tracerN = 0;
+// A bullet is a body in flight: it leaves the barrel at its real speed, the air slows it (k, per metre) and it falls, so far away
+// it comes down in an arc and arrives late. Each frame it goes one step on, and what lies on that step is hit.
+// (aiming for the fall and the lead: ballistics.js)
+const BUL = { list: [], g: 9.8, max: 1500 };
+const BUL_K = { ak: 0.0011, akm: 0.0017, svd: 0.0008, bur: 0.0009, pkm: 0.0009, hmg: 0.0005, kpvt: 0.0004, yakb: 0.0005, zu: 0.0005, zur: 0.0005, gsh30: 0.0004, gsh23: 0.0007 };
 function fireBullet(o, dir, cal, shooter, spread = 0) {
   const C = CAL[cal]; if (shooter && PL.body && shooter.side !== PL.side) shooter.spotT = 4;
-  const d = _v1.copy(dir); if (spread) { d.x += rand(-1, 1) * spread; d.y += rand(-1, 1) * spread; d.z += rand(-1, 1) * spread; } d.normalize();
-  const D = d.clone(), far = C.range || 1200, r = castRay(o, D, far, shooter && shooter.inVeh ? shooter.inVeh : shooter);
-  const pr = rayProj(o, D, r ? r.t : far, shooter && shooter.inVeh ? shooter.inVeh : shooter);   // a bomb or a missile in the way
-  const end = V3().copy(o).addScaledVector(D, pr ? pr.t : r ? r.t : far);
-  if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu' || cal === 'zur') tracer(V3().copy(o).addScaledVector(D, 2), end, C.sp);
+  const D = dir.clone(); if (spread) { D.x += rand(-1, 1) * spread; D.y += rand(-1, 1) * spread; D.z += rand(-1, 1) * spread; } D.normalize();
+  // from an aircraft its own speed is added
+  const v = D.clone().multiplyScalar(C.sp + (shooter && isAir(shooter) && shooter.vel ? Math.max(0, shooter.vel.dot(D)) : 0));
+  const b = { p: o.clone(), v, cal, C, k: BUL_K[cal] || 0.001, sh: shooter, ig: shooter && shooter.inVeh ? shooter.inVeh : shooter, s: 0, far: C.range || 1200, deep: PIT.deep, crack: !(shooter && PL.body && shooter.side !== PL.side), dead: false };
+  if (BUL.list.length >= BUL.max) BUL.list.shift().dead = true;
+  BUL.list.push(b);
+  if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu' || cal === 'zur') bulTracer(b);
+}
+const _bd = V3();
+function updateBullets(dt) {
+  if (!dt) return; const L = BUL.list, deep = PIT.deep; let n = 0;
+  try { for (let i = 0; i < L.length; i++) { const b = L[i]; if (!b.dead) { PIT.deep = b.deep; bulStep(b, dt); } } } finally { PIT.deep = deep; }
+  for (const b of L) if (!b.dead) L[n++] = b; L.length = n;
+}
+function bulStep(b, dt) {
+  const sp = b.v.length(), len = Math.min(sp * dt, b.far - b.s), D = _bd.copy(b.v).divideScalar(sp), r0 = castRay(b.p, D, len, b.ig), w = woodRay(b.p, D, r0 ? r0.t : len), r = w >= 0 ? { t: w, type: 'tree' } : r0, t = r ? r.t : len, pr = rayProj(b.p, D, t, b.ig);   // a bomb or a missile in the way
   // a bullet cracking past the player's head
-  if (shooter && PL.body && shooter.side !== PL.side) { _v2.copy(camera.position).sub(o); const al = _v2.dot(D); if (al > 5 && al < (r ? r.t : 1200)) { const miss = _v2.addScaledVector(D, -al).length(); if (miss < 3) { SND.crack(camera.position); PL.supp = Math.min(1, PL.supp + 0.25); } } }
-  if (pr) {
-    impactFx(end, 'metal', D.clone().negate()); hitProj(pr.p, C.dmg * rand(0.85, 1.15), shooter);
-    if (shooter && (shooter.isPlayer || shooter.player)) HUD.hitMark(pr.p.down ? 2 : 1);
-    if (C.he) blast(end, 0.6 * C.he, 3, 40 * C.he, shooter, 'blast');
-    return null;
-  }
-  if (!r) return null;
-  if (r.type === 'unit') {
+  if (!b.crack) { _v2.copy(camera.position).sub(b.p); const al = _v2.dot(D); if (al <= t) { b.crack = true; if (b.s + al > 5 && al >= -1 && _v2.addScaledVector(D, -al).length() < 3) { SND.crack(camera.position); PL.supp = Math.min(1, PL.supp + 0.25); } } }
+  if (r || pr) { b.dead = true; const end = V3().copy(b.p).addScaledVector(D, pr ? pr.t : t); b.p.copy(end); bulletHit(b, r, pr, end, D.clone()); return; }
+  b.p.addScaledVector(D, len); b.s += len; if (b.s >= b.far - 0.01) { b.dead = true; return; }
+  b.v.multiplyScalar(Math.exp(-b.k * len)); b.v.y -= BUL.g * dt;
+}
+function bulletHit(b, r, pr, end, D) {
+  const C = b.C, shooter = b.sh, me = shooter && (shooter.isPlayer || shooter.player);
+  if (pr) { impactFx(end, 'metal', D.clone().negate()); hitProj(pr.p, C.dmg * rand(0.85, 1.15), shooter); if (me) HUD.hitMark(pr.p.down ? 2 : 1); }
+  else if (r.type === 'unit') {
     const u = r.u; if (isAir(u)) u.hitAt = end; damage(u, C.dmg * rand(0.85, 1.15), C.kind, shooter, r.part, D);
     impactFx(end, u.kind === 'man' ? 'flesh' : 'metal', D.clone().negate());
-    if (shooter && (shooter.isPlayer || shooter.player)) HUD.hitMark(u.kind === 'man' ? (u.alive ? 1 : 2) : (u.arm >= 2 && C.kind === 'bullet' ? 0 : 1));
+    if (me) HUD.hitMark(u.kind === 'man' ? (u.alive ? 1 : 2) : (u.arm >= 2 && C.kind === 'bullet' ? 0 : 1));
   } else impactFx(end, r.type === 'ground' ? 'ground' : 'wall', normalAt(end.x, end.z, V3()));
   if (C.he) blast(end, 0.6 * C.he, 3, 40 * C.he, shooter, 'blast');
-  return r;
 }
 
 // ======================= PROJECTILES =======================
@@ -669,7 +684,7 @@ function flareChance(p, tg) {
   return clamp(P, 0.01, 0.92);
 }
 function updateProjectiles(dt) {
-  updateFibers(dt);
+  updateBullets(dt); updateFibers(dt);
   for (let i = PROJ.length - 1; i >= 0; i--) {
     const p = PROJ[i], S = p.S; p.t += dt;
     if (p.down) {   // shot down: it bursts in the air where it was hit, a burning trail of smoke falls after it

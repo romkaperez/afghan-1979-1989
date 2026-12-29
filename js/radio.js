@@ -1,7 +1,7 @@
 'use strict';
 // ======================= RADIO =======================
-// Radio talk as subtitles: the words are typed out letter by letter with a short "trrrt" blip,
-// a squelch click before and after a transmission. Background chatter during the battle and the
+// Radio talk as subtitles: the words are typed out letter by letter without a sound.
+// Background chatter during the battle and the
 // shouts at the drop: "Пошёл! Прыгай, прыгай!"
 const RADIO = { q: [], cur: null, t: 8, jumpN: 0, jumpT: 0 };
 
@@ -55,17 +55,16 @@ RADIO.update = function (dt) {
   // typing out the current line
   if (!RADIO.cur && RADIO.q.length) {
     RADIO.cur = RADIO.q.shift(); el.className = RADIO.cur.shout ? 'shout' : ''; el.style.opacity = 1;
-    if (!RADIO.cur.shout) radioSquelch();
+
   }
   const m = RADIO.cur; if (!m) return;
   if (m.i < m.text.length) {
     m.t += dt * (m.shout ? 45 : 32);
     while (m.t >= 1 && m.i < m.text.length) {
-      m.t -= 1; const ch = m.text[m.i++];
-      if (/[A-Za-zА-Яа-яЁёІіЇїЄє0-9]/.test(ch) && m.i % 2) blip(m.pitch, m.vol);
+      m.t -= 1; m.i++;
     }
     el.textContent = (m.shout ? '' : '📻 ') + m.text.slice(0, m.i);
-    if (m.i >= m.text.length) { m.hold = m.shout ? 1.6 : 2.8; if (!m.shout) radioSquelch(0.04); }
+    if (m.i >= m.text.length) { m.hold = m.shout ? 1.6 : 2.8; }
   } else if ((m.hold -= dt) <= 0) { RADIO.cur = null; if (!RADIO.q.length) el.style.opacity = 0; }
 };
 

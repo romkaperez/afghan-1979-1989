@@ -166,12 +166,12 @@ updateMan = function (u, dt) {
   const A = u.ai, can = u.alive && !u.inVeh && !u.chute && !u.isPlayer && !u.remote && !u.mirror && !MP.client && MJ_GUN[u.weapon] && !u.swim, p = can ? mjSee(u, dt, MJ.man) : null;
   if (p) A.cool = Math.max(A.cool, 0.3);   // the enemy soldiers wait
   _mjMan(u, dt); if (!p) return;
-  const eye = unitEye(u, V3()), d = p.pos.distanceTo(eye), dir = V3().copy(p.pos).addScaledVector(p.vel, dt).sub(eye).normalize();
+  const eye = unitEye(u, V3()), d = p.pos.distanceTo(eye), dir = blAim(eye, MJ_GUN[u.weapon], V3().copy(p.pos), p.vel).sub(eye).normalize();
   u.yaw = angLerp(u.yaw, Math.atan2(-dir.x, -dir.z), Math.min(1, dt * 9)); u.pitch = Math.asin(clamp(dir.y, -1, 1)); u.root.rotation.y = u.yaw;
   if (A.mjR > 0 || (A.mjC = (A.mjC || 0) - dt) > 0) return;
   const cal = MJ_GUN[u.weapon], one = cal === 'svd' || cal === 'bur'; if (!(A.mjB > 0)) A.mjB = one ? 1 : Math.floor(rand(4, 9));
   A.mjC = --A.mjB > 0 ? 0.1 : one ? rand(1.2, 2) : rand(0.4, 0.9);
-  const o = eye.clone().addScaledVector(dir, 0.7); fireBullet(o, dir, cal, u, (0.045 + d * 0.0001) / DIFF.acc); muzzleFx(o, dir); SND.shot(o, cal === 'pkm' ? 'mg' : 'ak');
+  const o = eye.clone().addScaledVector(dir, 0.7); BL.raw++; try { fireBullet(o, dir, cal, u, (0.045 + d * 0.0001) / DIFF.acc); } finally { BL.raw--; } muzzleFx(o, dir); SND.shot(o, cal === 'pkm' ? 'mg' : 'ak');
 };
 const _mjVeh = updateVeh;
 updateVeh = function (u, dt) {
@@ -180,10 +180,10 @@ updateVeh = function (u, dt) {
   if (p) { A.target = null; A.t = Math.max(A.t, 0.3); }   // the gunner leaves his target for the missile
   _mjVeh(u, dt); if (!p) return;
   if (!(A.mjB > 0) || !A.mjE) A.mjE = V3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(p.pos.distanceTo(u.pos) * 0.005 / DIFF.acc);
-  const on = aimTurret(u, V3().copy(p.pos).addScaledVector(p.vel, dt).add(A.mjE), dt);
+  const on = aimTurret(u, blAim(muzzleWorld(u, V3()), heavy ? blCal(u) : 'pkm', V3().copy(p.pos), p.vel).add(A.mjE), dt);
   if (!on || A.mjR > 0 || (A.mjC = (A.mjC || 0) - dt) > 0) return;
   if (!(A.mjB > 0)) A.mjB = Math.floor(rand(5, 10));
-  if (vehFire(u, heavy ? 'main' : 'mg') && --A.mjB <= 0) A.mjC = rand(0.3, 0.8);
+  BL.raw++; let shot; try { shot = vehFire(u, heavy ? 'main' : 'mg'); } finally { BL.raw--; } if (shot && --A.mjB <= 0) A.mjC = rand(0.3, 0.8);
 };
 const _mjDown = onProjDown;
 onProjDown = p => { _mjDown(p); if (p.player && p.downBy !== PL.body && p.downBy !== PL.veh) { HUD.msg(tr('mjLost')); SND.beep(300, 0.4); } };

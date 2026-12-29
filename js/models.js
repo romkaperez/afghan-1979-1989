@@ -119,15 +119,16 @@ function buildT62() {
   part(turret, CYL(0.33, 0.33, 0.12, 16), M.green, -0.45, 0.72, 0.4);
   tubeZ(turret, 0.028, 1.5, M.steel, -0.45, 1.05, -0.2, 6);   // DShK on the loader's hatch
   part(turret, BOX(0.12, 0.25, 0.3), M.steel, -0.45, 0.92, 0.35);
-  tubeZ(turret, 0.17, 0.3, M.steel, 0.58, 0.55, -0.9, 12);   // Luna IR searchlight
   part(turret, BOX(0.9, 0.2, 0.5), M.greenD, 0, 0.35, 1.35);   // stowage bin at the turret rear
   bake(turret);
   const gun = grp(turret, 0, 0.42, -1.12);
   part(gun, BOX(0.62, 0.42, 0.45), M.green, 0, 0, 0.05);
   tubeZ(gun, 0.085, 5.3, M.greenD, 0, 0, -2.7, 14, 0.1);
+  // the Luna searchlight on its bracket to the right of the gun: it turns and lifts with it, and the lights shine from here
+  tubeZ(gun, 0.2, 0.26, M.greenD, 0.56, 0.2, 0.02, 20); tubeZ(gun, 0.13, 0.14, M.greenD, 0.56, 0.2, 0.2, 16); tubeZ(gun, 0.215, 0.05, M.steel, 0.56, 0.2, -0.12, 20); tubeZ(gun, 0.18, 0.02, M.light, 0.56, 0.2, -0.145, 20); part(gun, BOX(0.3, 0.07, 0.14), M.greenD, 0.36, 0.1, 0.06);
   tubeZ(gun, 0.15, 0.7, M.greenD, 0, 0, -3.5, 14);   // bore evacuator
   bake(gun);
-  const muz = mark(gun, 'muzzle', 0, 0, -5.4);
+  const muz = mark(gun, 'muzzle', 0, 0, -5.4); mark(gun, 'luna', 0.56, 0.2, -0.2);
   return { root, turret, gun, muz, half: V3(1.7, 1.15, 3.35), cy: 1.1, eye: V3(0.45, 2.5, 0.5) };
 }
 function buildBMP() {
@@ -531,11 +532,6 @@ function buildSoldier(side, weapon, look = {}) {
   else if (hat === 'pakol') { part(head, CYL(0.13, 0.13, 0.08, 12), hatC, 0, 0.09, 0); part(head, new THREE.TorusGeometry(0.12, 0.035, 6, 14), hatC, 0, 0.075, 0, Math.PI / 2); }
   else if (hat === 'turban') { ball(head, 0.115, hatC, 0, 0.07, 0, 1, 0.85, 1); for (let i = 0; i < 4; i++) { const g = new THREE.TorusGeometry(0.115 - i * 0.012, 0.034, 6, 14); part(head, g, hatC, 0, 0.045 + i * 0.03, 0, Math.PI / 2 + (i % 2 ? 0.22 : -0.2), i % 2 ? 0.16 : -0.14); } part(head, BOX(0.06, 0.26, 0.02), hatC, 0.07, -0.08, 0.115, 0.12); }
   if (side === 'muj') ball(head, 0.075, smat(0x1d1813), 0, -0.075, -0.045, 0.95, 0.8, 0.85);   // beard
-  if (look.ghillie === 'grass') {   // strands of dry and green grass all over: the sniper's suit from the films
-    const gm = [smat(0x6f7a3a), smat(0x8f8f4e), smat(0x56602c), smat(0xa39a5c)];
-    for (let i = 0; i < 70; i++) { const onHead = i < 20, l = rand(0.18, 0.4), s = part(onHead ? head : torso, BOX(0.025, l, 0.012), gm[i % 4], rand(-0.2, 0.2), onHead ? rand(-0.02, 0.16) : rand(0.0, 0.62), rand(-0.14, 0.2), rand(-0.6, 0.6), rand(0, 3), rand(-0.6, 0.6)); s.castShadow = false; s.userData.gh = 1; }
-    for (const l of legs || []) for (let i = 0; i < 10; i++) part(l.th || l, BOX(0.025, rand(0.15, 0.3), 0.012), gm[i % 4], rand(-0.1, 0.1), rand(-0.45, 0), rand(-0.1, 0.1), rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)).userData.gh = 1;
-  } else if (look.ghillie) for (let i = 0; i < 9; i++) { const g = new THREE.IcosahedronGeometry(0.11 + Math.random() * 0.06, 0); part(i < 3 ? head : torso, g, cloth, rand(-0.2, 0.2), i < 3 ? rand(0, 0.12) : rand(0.1, 0.6), rand(-0.05, 0.2)).userData.gh = 1; }
   for (const s of [-1, 1]) {
     const sh = grp(torso, s * 0.25, 0.52, 0); ball(sh, 0.077, cloth, -s * 0.02, 0.0, 0, 1, 0.95, 1); limb(sh, 0.066, 0.053, 0.28, cloth, -0.15); if (side === 'sov') part(sh, BOX(0.02, 0.08, 0.08), cloth, s * 0.062, -0.13, 0);
     const el = grp(sh, 0, -0.3, 0); ball(el, 0.055, cloth, 0, 0, 0); limb(el, 0.053, 0.04, 0.22, cloth, -0.11); limb(el, 0.047, 0.047, 0.03, cloth, -0.215); limb(el, 0.032, 0.028, 0.05, skin, -0.245);   // rolled cuff, wrist
@@ -543,7 +539,7 @@ function buildSoldier(side, weapon, look = {}) {
     arms.push({ sh, el });
   }
   const gun = gunModel(torso, gunKind(side, weapon)); gun.userData.gun = true; gun.userData.rpg = weapon === 'rpg' || weapon === 'stinger';
-  if (typeof manCoat === 'function') manCoat({ look, torso, arms, cloth });   // winter clothes (cold.js), seen from afar too
+  if (typeof manCoat === 'function') manCoat({ look, torso, arms, cloth }); if (typeof manSuit === 'function') manSuit({ look: { ...look, hat }, torso, head, legs, arms, cloth });   // winter clothes (cold.js), seen from afar too
   const far = farParts(body); if (typeof manMore === 'function') manMore({ side, weapon, look: { ...look, hat }, torso, head, legs, arms, gun, cloth, pants, gear, lea, met, skinM: skin, hatM: hatC }); if (typeof manBake === 'function') manBake(body); bake(body); lodAdd(body, far, 28);
   return { root, body, hip, torso, head, legs, arms, gun, ph: Math.random() * 6 };
 }
@@ -984,14 +980,14 @@ function buildM60() {
   part(turret, CYL(0.42, 0.48, 0.45, 16), O, 0.65, 0.95, 0.6);   // commander's cupola with the .50
   tubeZ(turret, 0.03, 1.1, D, 0.65, 1.25, 0.1, 6);
   part(turret, BOX(2.4, 0.5, 0.6), O, 0, 0.45, 2.3);   // bustle rack
-  part(turret, BOX(0.8, 0.55, 0.5), D, 0, 0.6, -1.5);   // xenon searchlight box over the gun
   bake(turret);
   const gun = grp(turret, 0, 0.42, -2.3);
   part(gun, BOX(0.7, 0.5, 0.5), O, 0, 0, 0.1);
   tubeZ(gun, 0.085, 5.4, D, 0, 0, -2.7, 14, 0.1);
+  part(gun, BOX(0.78, 0.5, 0.42), D, 0, 0.54, 0.08); part(gun, BOX(0.66, 0.38, 0.03), M.light, 0, 0.54, -0.14); part(gun, BOX(0.4, 0.1, 0.2), D, 0, 0.27, 0.08);   // the xenon searchlight over the gun
   tubeZ(gun, 0.15, 0.6, D, 0, 0, -2.4, 14);   // bore evacuator
   bake(gun);
-  const muz = mark(gun, 'muzzle', 0, 0, -5.45);
+  const muz = mark(gun, 'muzzle', 0, 0, -5.45); mark(gun, 'luna', 0, 0.54, -0.2);
   return { root, turret, gun, muz, half: V3(1.8, 1.25, 3.5), cy: 1.2, eye: V3(0.65, 2.9, 0.9) };
 }
 // M113: the aluminium box with a ramp at the back and an M2 on the commander's hatch

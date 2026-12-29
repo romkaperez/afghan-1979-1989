@@ -187,11 +187,13 @@ function tracer(from, to, speed = 700, col) {
   TRC.list.push({ p: from.clone(), v: d.multiplyScalar(speed / L).clone(), t: L / speed, len: Math.min(14, L * 0.3) });
   if (TRC.list.length > TRC.max) TRC.list.shift();
 }
+function bulTracer(b) { TRC.list.push({ b, p: b.p.clone(), v: b.v.clone(), t: 9, len: 14 }); if (TRC.list.length > TRC.max) TRC.list.shift(); }   // the light of a flying bullet
 function updateTracers(dt) {
   const A = TRC.pos.array; let n = 0;
   for (let i = TRC.list.length - 1; i >= 0; i--) {
     const t = TRC.list[i]; t.t -= dt; if (t.t <= 0) { TRC.list.splice(i, 1); continue; }
-    t.p.addScaledVector(t.v, dt); const s = t.len / t.v.length();
+    if (t.b) { if (t.b.dead) { TRC.list.splice(i, 1); continue; } t.p.copy(t.b.p); t.v.copy(t.b.v); t.len = Math.min(14, t.b.s * 0.7); } else t.p.addScaledVector(t.v, dt);
+    const s = t.len / t.v.length();
     A[n * 6] = t.p.x; A[n * 6 + 1] = t.p.y; A[n * 6 + 2] = t.p.z; A[n * 6 + 3] = t.p.x - t.v.x * s; A[n * 6 + 4] = t.p.y - t.v.y * s; A[n * 6 + 5] = t.p.z - t.v.z * s;
     FIRE.add(t.p.x, t.p.y, t.p.z, 0, 0, 0, 0.03, 0.25, 0.2, 0xffd090, 0xff8a40, 0.8, 0.5);
     n++;

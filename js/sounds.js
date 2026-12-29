@@ -1,48 +1,36 @@
 'use strict';
 // ======================= MORE SOUNDS =======================
-// The men shout to each other (Russian and Dari), the headset beeps while a launcher or a fighter holds you and faster while a missile
+// The headset beeps while a launcher or a fighter holds you and faster while a missile
 // comes, flares pop, brass falls, the wind howls in a dive and under a parachute, the heart is heard when you are badly hurt,
 // steps come from close by, and between the fights there are birds, or crickets at night. The recordings are in voice2.js.
 Object.assign(COCKPIT.PRI, { track: 6, gear: 6, flareOut: 5, flare: 2, kill: 2, hook: 2, unhook: 2, gearDn: 2, gearUp: 2, up: 1, full: 1 });
 Object.assign(COCKPIT.GAP, { track: 12, gear: 4, flareOut: 6, flare: 5, kill: 3, hook: 2, unhook: 2, gearDn: 1, gearUp: 1, up: 10, full: 10 });
-const SX = { t: 0, near: [], cd: 0, seen: new WeakMap(), nades: new WeakSet(), V: null, st: null, bp: 0, trk: 0, hb: 0, amb: 5, fight: 0, wind: null, said: 0, last: '' };
+const SX = { t: 0, near: [], cd: 0, seen: new WeakMap(), V: null, st: null, bp: 0, trk: 0, hb: 0, amb: 5, fight: 0, wind: null };
 
 // ---- the men ----
-function sxYell(u, key, p = 1) {
-  const t = GAME.t || 0, m = SX.seen.get(u); if (t < SX.cd || m && t < (m.y || 0) || Math.random() > p) return false;
-  const b = COCKPIT.buf[(u.side === 'sov' ? 'sov_' : 'muj_') + key]; if (!b || !AU.ctx) return false;
-  const s = spot(u.pos, 2.4, 110); if (!s || !sndRoom(s.n, 0.6)) return false;
-  const C = AU.ctx, n = C.createBufferSource(), g = C.createGain(); n.buffer = b; n.playbackRate.value = m ? m.pitch : 1; g.gain.value = 0.75; n.connect(g); g.connect(s.n); sndCount(s.n, n, g); n.start(s.t);
-  SX.cd = t + 1.6; if (m) m.y = t + 9; SX.said++; SX.last = key; return true;
-}
 const sxMan = u => { let m = SX.seen.get(u); if (!m) SX.seen.set(u, m = { hp: u.hp, T: null, pitch: rand(0.9, 1.1), y: 0, st: 0, mode: u.ai && u.ai.mode }); return m; };
 function sxMen() {   // three times a second, only the men within earshot
   const c = camera.position; SX.near.length = 0; SX.fight = Math.max(0, SX.fight - 0.33);
   for (const u of UNITS) {
     if (u.kind !== 'man' || u.isPlayer || !u.alive || u.inVeh || u.chute || (u.side !== 'sov' && u.side !== 'muj')) continue;
     const d = (u.pos.x - c.x) ** 2 + (u.pos.z - c.z) ** 2; if (d > 90 * 90) continue; SX.near.push(u);
-    const m = sxMan(u), A = u.ai, T = A && A.target;
-    if (u.hp < m.hp - 12) sxYell(u, 'hurt', 0.8);
-    if (T) SX.fight = 12;
-    if (T && T !== m.T) { if (T.kind === 'veh') sxYell(u, isAir(T) ? 'air' : T.cls === 'tank' || T.cls === 'ifv' || T.cls === 'apc' ? 'tank' : 'foe', 0.7); else sxYell(u, 'foe', 0.4); }
-    else if (T && A.alert > 0) sxYell(u, Math.random() < 0.5 ? 'rel' : 'cover', 0.02);
-    else if (A && A.mode === 'advance' && m.mode !== 'advance') sxYell(u, 'go', 0.35);
-    m.hp = u.hp; m.T = T; m.mode = A && A.mode;
+    const m = sxMan(u), T = u.ai && u.ai.target; if (T || u.hp < m.hp - 12) SX.fight = 12; m.hp = u.hp;
   }
-  for (const p of PROJ) if (p.type === 'grenade' && !SX.nades.has(p)) for (const u of SX.near) if (p.side !== u.side && u.pos.distanceToSquared(p.pos) < 144) { if (sxYell(u, 'gren')) SX.nades.add(p); break; }
 }
 const _sxKill = onKill;
 onKill = function (u, from) {
   _sxKill(u, from); if (GAME.state !== 'play') return;
   if (from && (from === PL.body || from.player) && PL.veh && isAir(PL.veh) && u.side !== PL.side && u.kind === 'veh') COCKPIT.say('kill');
-  if (u.kind !== 'man' || camera.position.distanceToSquared(u.pos) > 90 * 90) return;
-  if (from && from.kind === 'man' && !from.isPlayer && from.alive) sxYell(from, 'down', 0.4);
-  const f = SX.near.find(m => m !== u && m.alive && m.side === u.side && m.pos.distanceToSquared(u.pos) < 400); if (f) sxYell(f, 'man', 0.5);
 };
 
 // ---- small sounds ----
 SND.flare = function (pos) { const s = spot(pos, 1.5, 700); if (!s) return; for (let i = 0; i < 4; i++) { const t = s.t + i * 0.16; tone(s.n, t, 'sine', 260, 70, 0.09, 0.5); burst(s.n, t, 'bandpass', 1500, 0.9, 0.07, 0.6); burst(s.n, t + 0.05, 'highpass', 3800, 0.6, 0.8, 0.12, 0.08); } };
-SND.brass = function () { const t = anow() + rand(0.36, 0.5), f = rand(3600, 5200); for (let i = 0; i < 3; i++) tone(AU.master, t + i * rand(0.06, 0.1), 'sine', f * (1 - i * 0.06), f * 0.9, 0.06, 0.035 / (i + 1), 0.001); };
+SND.brass = function () {   // it rings on stone and concrete; in grass, sand and snow there is only a dull tick and a rustle
+  const p = PL.body.pos, t = anow() + rand(0.36, 0.5), hard = aeroAt(p.x, p.z) || bldNear(p.x, p.z).some(b => p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1), road = Math.abs(p.x - roadX(p.z)) < 4.5;
+  if (hard) { const f = rand(3600, 5200); for (let i = 0; i < 3; i++) tone(AU.master, t + i * rand(0.06, 0.1), 'sine', f * (1 - i * 0.06), f * 0.9, 0.06, 0.035 / (i + 1), 0.001); return; }
+  if (AT.snow || MAP.biome === 'snow') return;
+  burst(AU.master, t, 'lowpass', road ? 700 : 420, 0.8, 0.045, road ? 0.05 : 0.035); if (!MAP.dry) burst(AU.master, t + 0.015, 'bandpass', rand(2600, 3800), 0.6, 0.07, road ? 0.005 : 0.011, 0.012);
+};
 SND.skid = function (pos) { const s = spot(pos, 1.6, 600); if (!s) return; for (const d of [0, 0.12]) { burst(s.n, s.t + d, 'bandpass', 2100, 5, 0.4, 0.8, 0.02); burst(s.n, s.t + d, 'lowpass', 220, 0.8, 0.3, 0.9); } };
 function sxWind(v, f) {   // one loop for the wind, made when it first blows
   if (!SX.wind || SX.wind.C !== AU.ctx) {

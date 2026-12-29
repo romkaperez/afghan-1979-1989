@@ -26,7 +26,8 @@ function lightPrompt(V) { return canLight(V) ? ' · L — ' + tr(V.lights ? 'lig
 // the glass of its lamps: the meshes in the lamp material (each model's lamps are baked into one mesh per part)
 function lightGlass(u, on) {
   if (!u.hlMeshes) {
-    u.hlMeshes = []; u.root.traverse(o => { if (o.isMesh && o.material === M.light) u.hlMeshes.push(o); });
+    u.hlMeshes = []; u.root.traverse(o => { if (o.isMesh && o.material === M.light) u.hlMeshes.push(o); }); u.luna = u.root.getObjectByName('luna') || null;
+    if (u.luna) u.hlMeshes = u.hlMeshes.filter(o => o.parent === u.luna.parent);   // a tank with a searchlight by the gun shines with that one
     if (!u.hlMeshes.length) {   // a model without lamps of its own gets two (a helicopter one under its nose), seen only when lit
       const h = u.m.half, g = new THREE.Group(), geo = new THREE.CylinderGeometry(0.11, 0.11, 0.06, 12); geo.rotateX(Math.PI / 2);
       const xs = u.cls === 'heli' ? [0] : [-h.x * 0.62, h.x * 0.62], y = u.cls === 'heli' ? 0.3 : Math.min(1.3, u.m.cy * 0.9);
@@ -41,7 +42,8 @@ function lightGlass(u, on) {
 const _hlP = V3(), _hlT = V3();
 function lightBeam(l, u) {
   const h = u.m.half;
-  if (u.cls === 'heli') { l.position.copy(u.root.localToWorld(_hlP.set(0, 0.2, -h.z * 0.5))); l.target.position.copy(u.root.localToWorld(_hlT.set(0, -40, -h.z - 30))); l.angle = 0.42; l.distance = 160; }
+  if (u.luna) { l.position.copy(u.luna.getWorldPosition(_hlP)); l.target.position.copy(u.luna.localToWorld(_hlT.set(0, -2.6, -40))); l.angle = 0.4; l.distance = 150; }
+  else if (u.cls === 'heli') { l.position.copy(u.root.localToWorld(_hlP.set(0, 0.2, -h.z * 0.5))); l.target.position.copy(u.root.localToWorld(_hlT.set(0, -40, -h.z - 30))); l.angle = 0.42; l.distance = 160; }
   else { l.position.copy(u.root.localToWorld(_hlP.set(0, Math.min(1.6, h.y * 0.9), -h.z - 0.2))); l.target.position.copy(u.root.localToWorld(_hlT.set(0, -1.2, -h.z - 25))); l.angle = 0.55; l.distance = 90; }
   l.target.updateMatrixWorld();
 }
@@ -66,7 +68,7 @@ function lightsUpdate(dt) {
   HL.pool.forEach((l, i) => {
     const u = lit[i];
     if (!u || u.pos.distanceToSquared(cp) > 400 * 400) { l.intensity = 0; return; }
-    lightBeam(l, u); l.intensity = u.cls === 'heli' ? 9 : 6;
+    lightBeam(l, u); l.intensity = u.luna || u.cls === 'heli' ? 9 : 6;
   });
 }
 const LIGHT_STR = {

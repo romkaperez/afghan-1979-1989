@@ -203,9 +203,9 @@ digCheck = function (kind, x, z, yaw) {
   }
   const n = _v1.set(groundH(x - 4, z) - groundH(x + 4, z), 8, groundH(x, z - 4) - groundH(x, z + 4)).normalize(); return n.y < 0.93 ? 'digSteep' : null;
 };
-const trPitAt = p => TRP.pits.find(D => Math.hypot(D.x - p.x, D.z - p.z) < 13);
+const trPitAt = p => TRP.pits.find(D => Math.hypot(D.x - p.x, D.z - p.z) < (D.far || 13));
 const _trDrive = driveVeh, _trPlace = placeVeh;   // it goes down into the pit, and the heaps of earth round it do not hold it
-function trDepth(x, z) { let d = 0; for (const D of TRP.pits) if (Math.abs(D.x - x) < 11 && Math.abs(D.z - z) < 11) for (const p of D.pits) d = Math.max(d, pitDepth(p, x, z) * (D.k ?? 1)); return d; }
+function trDepth(x, z) { let d = 0; for (const D of TRP.pits) if (Math.abs(D.x - x) < (D.far || 11) && Math.abs(D.z - z) < (D.far || 11)) for (const p of D.pits) d = Math.max(d, pitDepth(p, x, z) * (D.k ?? 1)); return d; }
 driveVeh = function (u, thr, steer, dt) {
   if (u.holdT) { if (u.player || (GAME.t || 0) > u.holdT) u.holdT = 0; else { thr = steer = 0; u.speed *= Math.max(0, 1 - dt * 2.5); if (u.ai) u.ai.stuckT = u.ai.revT = 0; } }
   if (!TRP.pits.length || !trPitAt(u.pos)) return _trDrive(u, thr, steer, dt);
@@ -242,6 +242,9 @@ function trFoeNear() {   // by the distance to the hull itself, a little farther
   }
   return best;
 }
+function trWho(v) {   // the crew, when the hatch opens
+  const b = COCKPIT.buf.pass, s = b && AU.ctx && spot(v.pos, 3, 120); if (!s) return; const n = AU.ctx.createBufferSource(), g = AU.ctx.createGain(); n.buffer = b; g.gain.value = 1; n.connect(g); g.connect(s.n); sndCount(s.n, n, g); n.start(s.t);
+}
 function trCapStart(v) { TRP.cap = { v, t: 0, s: 0 }; HUD.msg(Lx({ ru: 'Держи E: открываешь люк…', uk: 'Тримай E: відкриваєш люк…', en: 'Hold E: opening the hatch…' })); }
 function trCapKey(code) {   // true: the key is used
   if (code !== 'KeyE' || CH.held) return false;
@@ -252,7 +255,7 @@ function trCapKey(code) {   // true: the key is used
 function trCapStep(dt) {
   const J = TRP.cap, v = J.v; if (!PL.armor || PL.armor.v !== v || !PL.body.alive || !trFoe(v)) { TRP.cap = null; return; }
   if (!KEY.KeyE) { TRP.cap = null; HUD.msg(Lx({ ru: 'Ты на вражеской броне. Держи E — захватить, пробел — спрыгнуть', uk: 'Ти на ворожій броні. Тримай E — захопити, пробіл — зістрибнути', en: 'You are on enemy armour. Hold E to take it, Space to jump off' })); return; }
-  PL.switchT = Math.max(PL.switchT || 0, 0.2); PL.zoom = false; J.t += dt; if ((J.s -= dt) <= 0) { J.s = 1.1; SND.clank(v.pos); }
+  PL.switchT = Math.max(PL.switchT || 0, 0.2); PL.zoom = false; J.t += dt; if ((J.s -= dt) <= 0) { J.s = 1.1; SND.clank(v.pos); } if (!J.said && J.t > trCapT(v) * 0.4) { J.said = true; trWho(v); }
   if (J.t < trCapT(v)) return; TRP.cap = null;
   if (v.mirror) { NET.ev.push(['cv', v.hid]); HUD.msg(Lx({ ru: 'Люк открыт…', uk: 'Люк відкрито…', en: 'The hatch is open…' })); return; }   // a guest: the machine is the host's, he hands it over
   trCrewOut(v, PL.body); trTake(v, v.speed);
@@ -353,7 +356,7 @@ function trHints() {
   if (n && n.kind === 'veh') { add('E', 'сесть: ' + tr('veh_' + n.u.type), 'сісти: ' + tr('veh_' + n.u.type), 'get in: ' + tr('veh_' + n.u.type)); if (n.u.S.seats) add('O', 'за рулём: позвать бойцов в десант', 'за кермом: покликати бійців у десант', 'at the wheel: call soldiers aboard'); if (TRH[n.u.type]) add('H', 'в воздухе: зацепить груз на трос', 'у повітрі: зачепити вантаж на трос', 'in the air: hook a load on the sling'); }
   if (PL.w === 'shovel') {
     const r = digRoomOf(B.pos); add(Lx({ ru: 'ЛКМ', uk: 'ЛКМ', en: 'LMB' }), 'держи и копай: ' + tr('dm_' + (r ? DIG.sub : DIG.mode)), 'тримай і копай: ' + tr('dm_' + (r ? DIG.sub : DIG.mode)), 'hold to dig: ' + tr('dm_' + (r ? DIG.sub : DIG.mode)));
-    add('R', 'что копать: ' + (r ? 'комната, коридор, спуск, выход' : 'окоп, блиндаж, бруствер, бассейн, окоп для техники'), 'що копати: ' + (r ? 'кімната, коридор, спуск, вихід' : 'окоп, бліндаж, бруствер, басейн, окоп для техніки'), 'what to dig: ' + (r ? 'room, corridor, way down, way out' : 'trench, dugout, parapet, pool, pit for a vehicle')); return L;
+    add('R', 'что копать: ' + (r ? 'комната, коридор, спуск, выход' : 'окоп, блиндаж, бруствер, бассейн, окоп и блиндаж для техники'), 'що копати: ' + (r ? 'кімната, коридор, спуск, вихід' : 'окоп, бліндаж, бруствер, басейн, окоп і бліндаж для техніки'), 'what to dig: ' + (r ? 'room, corridor, way down, way out' : 'trench, dugout, parapet, pool, pit and shelter for a vehicle')); return L;
   }
   if (B.hp < (B.maxHp || 100) * 0.7 && PL.bandage > 0) add('H', `перевязаться (${PL.bandage})`, `перев’язатися (${PL.bandage})`, `bandage yourself (${PL.bandage})`);
   if (PL.food > 0 && PL.hunger < 60) add('9', 'съесть сухпай', 'з’їсти сухпай', 'eat a ration');

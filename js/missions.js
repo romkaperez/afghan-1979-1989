@@ -470,7 +470,7 @@ function orderUnit(u) {
   if (u.S && u.S.arty || u.post) return;   // the batteries fire from the rear, the airfield's guards stay at their posts
   const M = MISSION, A = u.ai, p = pickPoint(u.side, u.pos); A.bt = rand(30, 50); A.pt = p;
   if (u.kind === 'man') { A.mode = 'advance'; A.goal = V3(p.x + rand(-1, 1) * p.r * 0.7, 0, p.z + rand(-1, 1) * p.r * 0.7); A.home = A.goal.clone(); }
-  else if (u.cls === 'heli' && (u.cargo > 0 || u.S.seats)) { const b = MAP.bases[u.side], dx = b.x - p.x, dz = b.z - p.z, L = Math.hypot(dx, dz) || 1, k = p.r + 70; A.lz = V3(p.x + dx / L * k, 0, p.z + dz / L * k); A.phase = A.phase || 'go'; A.home = V3(b.x, 0, b.z); A.bt = 999; }
+  else if (u.cls === 'heli' && (u.cargo > 0 || u.S.seats)) { const b = MAP.bases[u.side], dx = b.x - p.x, dz = b.z - p.z, L = Math.hypot(dx, dz) || 1, k = p.r + 70; A.lz = treeFree(p.x + dx / L * k, p.z + dz / L * k); A.phase = A.phase || 'go'; A.home = V3(b.x, 0, b.z); A.bt = 999; }
   else if (u.cls === 'heli') A.center = V3(p.x, 0, p.z);
   else if (u.S.transport) { A.dz = V3(p.x, heightAt(p.x, p.z), p.z); A.phase = A.phase || 'go'; A.bt = 999; }
   else if (u.cls === 'plane') { A.center = V3(p.x, 0, p.z); A.role = u.S.fighter ? 'cap' : 'cas'; }
@@ -688,7 +688,7 @@ function battleMarker(M) {
 function clearWorld() {
   warStop(); cycleStop(); digClear(); evacClear(); reinClear(); supClear(); fdClear(); artyClear(); markClear(); PL.evacMap = null;
   for (const u of [...UNITS]) { if (u.chute && u.chute.g) scene.remove(u.chute.g); removeUnit(u); }
-  for (const p of PROJ) scene.remove(p.mesh); PROJ.length = 0;
+  for (const p of PROJ) scene.remove(p.mesh); PROJ.length = 0; BUL.list.length = 0;
   for (const t of TRAPS) scene.remove(t.mesh); TRAPS.length = 0;
   FIRES.length = 0; FIRE.n = SMOKE.n = 0; TRC.list.length = 0;
   for (const m of SCORCH.list) if (m) m.scale.set(0.001, 0.001, 1);

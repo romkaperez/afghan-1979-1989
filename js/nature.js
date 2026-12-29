@@ -112,14 +112,15 @@ const natFr = v => ((v % 1) + 1) % 1;
 // One kind of tree all over the map. Far off it stands in tiles of 400 m as a simple shape; the full trees round the camera
 // are one batch, filled again as you move: few draw calls however many trees there are.
 const NR = 50;
-function natPlant(G, list, kind, f) {
+function natPlant(G, list, kind, f, sh, o = {}) {   // o: its own bark, how many full trees at most
   if (MAP.sea) list = list.filter(t => heightAt(t[0], t[1]) > MAP.sea.y + 1.2); if (!list.length) return;
   const TS = MAP.big ? 1000 : 400, d = new THREE.Object3D(), M = new Float32Array(list.length * 16), cells = new Map(), tiles = new Map(), add = (m, k, i) => { const a = m.get(k); if (a) a.push(i); else m.set(k, [i]); };
   list.forEach((t, i) => { d.rotation.set(0, 0, 0); d.position.set(t[0], heightAt(t[0], t[1]) + f(t, d), t[1]); d.updateMatrix(); d.matrix.toArray(M, i * 16); add(cells, Math.floor(t[0] / NR) * 10007 + Math.floor(t[1] / NR), i); add(tiles, Math.floor(t[0] / TS) * 1000 + Math.floor(t[1] / TS), i); });
+  if (sh) woodAdd(M, list.length, WOOD_SH[sh]);   // js/trees.js
   const put = (geo, mat, ids, s) => { const g = new THREE.BufferGeometry(); g.index = geo.index; for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.boundingSphere = s; const m = new THREE.InstancedMesh(g, mat, ids.length); ids.forEach((i, k) => m.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), k * 16)); m.castShadow = false; m.receiveShadow = false; WORLD.group.add(m); VEGM.push({ hi: m, lo: null, s, drop: false }); };
   const bx = new THREE.Box3(), c = V3();
-  for (const ids of tiles.values()) { bx.makeEmpty(); for (const i of ids) bx.expandByPoint(c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])); const s = new THREE.Sphere(bx.getCenter(V3()), bx.getSize(V3()).length() / 2 + 22); put(G.lo, natFol(kind, true), ids, s); put(G.wlo, natBark(true), ids, s); }
-  const n = Math.min(list.length, 1400), ms = [[G.hi, natFol(kind)], [G.wood, natBark()]].map(([g, m]) => { if (!m.userData.kn) knHook(m, [0, 0], 'v'); const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (m.userData.fol) o.customDepthMaterial = natDep(m); WORLD.group.add(o); return o; });
+  for (const ids of tiles.values()) { bx.makeEmpty(); for (const i of ids) bx.expandByPoint(c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])); const s = new THREE.Sphere(bx.getCenter(V3()), bx.getSize(V3()).length() / 2 + 22); put(G.lo, natFol(kind, true), ids, s); put(G.wlo, (o.bark || natBark)(true), ids, s); }
+  const n = Math.min(list.length, o.n || 1400), ms = [[G.hi, natFol(kind)], [G.wood, (o.bark || natBark)()]].map(([g, m]) => { if (!m.userData.kn) knHook(m, [0, 0], 'v'); const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (m.userData.fol) o.customDepthMaterial = natDep(m); WORLD.group.add(o); return o; });
   ms[1].instanceMatrix = ms[0].instanceMatrix; NAT.near.push({ M, cells, ms, n });
 }
 const natR0 = () => ({ high: 120, low: 45 }[CFG.gfx] ?? 75);
@@ -133,12 +134,12 @@ function natNear(p) {
 // everything that grows, called by buildMap
 function natTrees(def, pops, fruit, oaks) {
   const win = def.look === 'winter', kind = win ? 'bare' : 'leaf', leaf = natFol(kind), T = { desert: [1.12, 0.98, 0.8], snow: [1.05, 0.95, 0.8], mountain: [1.08, 0.98, 0.78] }[def.look ? '' : def.biome] || [1, 1, 1]; leaf.color.setRGB(...(win ? [1, 1, 1] : T.map((v, i) => v * [1.32, 1.04, 0.95][i]))); natFol(kind, true).color.copy(leaf.color);
-  const put = (G, list, sc) => { if (!list.length) return; const f = (t, d) => { const s = sc(t); d.rotation.set(0, natFr(t[0] * 3.7 + t[1] * 1.3) * 6.283, 0); d.scale.set(s, s * (0.92 + natFr(t[1] * 2.9) * 0.18), s); return 0; }; natPlant(G, list, kind, f); };
+  const put = (G, list, sc, sh = 'broad') => { if (!list.length) return; const f = (t, d) => { const s = sc(t); d.rotation.set(0, natFr(t[0] * 3.7 + t[1] * 1.3) * 6.283, 0); d.scale.set(s, s * (0.92 + natFr(t[1] * 2.9) * 0.18), s); return 0; }; natPlant(G, list, kind, f, sh); };
   const two = (list, sc, k) => { for (let i = 0; i < 2; i++) put(natGeo('b' + i + win, () => natBroad(11 + i * 17, win)), list.filter(t => (natFr(t[0] * 7.7 + t[1] * 5.1) < 0.5) === !i), sc); };
-  put(natGeo('p' + win, () => natPoplar(5, win)), pops, t => 0.78 + natFr(t[0] * 13.7) * 0.4);
+  put(natGeo('p' + win, () => natPoplar(5, win)), pops, t => 0.78 + natFr(t[0] * 13.7) * 0.4, 'poplar');
   two(fruit, t => (def.look === 'forest' ? 0.62 : 0.46) + natFr(t[1] * 7.3) * (def.look === 'forest' ? 0.5 : 0.14)); two(oaks, t => 0.95 + natFr(t[1] * 7.3) * 0.4);
 }
-function natPines(def, pines) { const f = (t, d) => { const s = 0.7 + natFr(t[0] * 3.1) * 0.8; d.rotation.set(0, natFr(t[1] * 1.7) * 6.283, 0); d.scale.set(s, s, s); return -0.1; }; const G = natGeo('f', () => natFir(3)); natPlant(G, pines, 'needle', f); }
+function natPines(def, pines) { const f = (t, d) => { const s = 0.7 + natFr(t[0] * 3.1) * 0.8; d.rotation.set(0, natFr(t[1] * 1.7) * 6.283, 0); d.scale.set(s, s, s); return -0.1; }; const G = natGeo('f', () => natFir(3)); natPlant(G, pines, 'needle', f, 'fir'); }
 // big old trees: rows along the edges of the fields and lone ones between
 function natOaks(def, ZS, LEN, free) {
   const n = { valley: 46, forest: 20, trench: 14, oasis: 8 }[def.look] ?? { green: 46, mountain: 10 }[def.biome] ?? 0, out = [];
@@ -256,6 +257,6 @@ function natCap(m) {
   m.customProgramCacheKey = () => 'cap' + key; m.needsUpdate = true;
 }
 const _natMap = buildMap; buildMap = function (...a) {
-  if (!MAP || MAP.id !== a[0]) { NAT.near = []; NAT.ctr.value.set(1e9, 1e9, 0); } const r = _natMap(...a); if (MAT.rock) natCap(MAT.rock);
+  if (!MAP || MAP.id !== a[0]) { NAT.near = []; WOOD.m.clear(); NAT.ctr.value.set(1e9, 1e9, 0); } const r = _natMap(...a); if (MAT.rock) natCap(MAT.rock);
   for (const V of VEGM) for (const o of [V.hi, V.lo]) if (o && o.material.userData.fol && o.castShadow) o.customDepthMaterial = natDep(o.material); return r;
 };
