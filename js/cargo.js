@@ -142,7 +142,7 @@ function cgKey(u) {   // H on the ground; false: the hook takes the key
 function cgLoad(u, v) {
   for (const t of TOW.slice()) if (t.v === v || t.g === v) unhitch(t); const i = SUP.list.findIndex(R => R.u === v); if (i >= 0) SUP.list.splice(i, 1);
   const H = u.S.hold, used = cgIn(u).reduce((n, S) => n + cgLen(S.v), 0), S = { u, v, z: H.z0 + used + cgLen(v) / 2, k: 0, dir: 1, crew: i >= 0 ? false : v.crew, go: v.ai && v.ai.go, p: v.pos.clone(), yaw: v.yaw };
-  v.evac = false; v.crew = false; v.hung = true; v.speed = 0; if (v.ai) { v.ai.go = false; v.ai.target = null; } CG.list.push(S); SND.clank(v.pos); HUD.msg(Lx({ ru: 'Лебёдка тянет внутрь: ', uk: 'Лебідка тягне всередину: ', en: 'Winching it in: ' }) + tr('veh_' + v.type));
+  v.evac = false; v.crew = false; v.hung = true; v.speed = 0; if (v.ai) { v.ai.go = false; v.ai.target = null; } CG.list.push(S); cgMeme(v); SND.clank(v.pos); HUD.msg(Lx({ ru: 'Лебёдка тянет внутрь: ', uk: 'Лебідка тягне всередину: ', en: 'Winching it in: ' }) + tr('veh_' + v.type));
 }
 function cgOut(u) {
   const L = cgIn(u), S = L[L.length - 1], H = u.S.hold, d = H.z + H.foot + S.v.m.half.z + 1.5; S.dir = -1; S.yaw = u.yaw; S.p.set(u.pos.x + Math.sin(u.yaw) * d, 0, u.pos.z + Math.cos(u.yaw) * d); S.p.y = heightAt(S.p.x, S.p.z); SND.clank(S.v.pos); HUD.msg(Lx({ ru: 'Выгружаем: ', uk: 'Вивантажуємо: ', en: 'Rolling it out: ' }) + tr('veh_' + S.v.type));
@@ -174,3 +174,10 @@ function cgTick(dt) {
 const _cgWorld = clearWorld; clearWorld = function () { CG.list = []; _cgWorld(); };
 // how far a man is from the hull itself: these are too long to be measured from the middle
 const cgGap = (u, p) => { const dx = p.x - u.pos.x, dz = p.z - u.pos.z, c = Math.cos(u.yaw), s = Math.sin(u.yaw); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - u.m.half.x), Math.max(0, Math.abs(dx * s + dz * c) - u.m.half.z)); };
+// a rare joke of the crew: one boarding in ten, and one load in ten
+const MEME = { p: 0.1, man: { ru: 'Опа, а это шо за пассажир приехал сюда к нам?', uk: 'Опа, а це шо за пасажир приїхав сюди до нас?', en: 'Whoa, and who is this passenger who came to see us?' } };
+function cgMeme(v, k = Math.random()) {
+  if (k >= MEME.p) return false; const n = v && tr('veh_' + v.type);
+  RADIO.shout(Lx(v ? { ru: `Опа, а это шо за пассажир приехал сюда к нам? ${n}!`, uk: `Опа, а це шо за пасажир приїхав сюди до нас? ${n}!`, en: `Whoa, and who is this passenger who came to see us? ${n}!` } : MEME.man)); return true;
+}
+const _cgRide = startRide; startRide = function (v) { const own = PL.veh === v; _cgRide(v); if (v.cls === 'heli' && !own) cgMeme(null); };
