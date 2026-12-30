@@ -30,8 +30,8 @@ function cyEnd(J, ok) {
   CY.L = CY.L.filter(q => q !== J); if (J.g) { scene.remove(J.g); J.g.traverse(o => o.geometry && o.geometry.dispose()); } const p = J.p;
   for (const u of [J.a, J.b]) { u.carry = null; if (u.m && u.m.gun) u.m.gun.visible = true; if (u.ai && u.alive) { u.ai.t = 0; if (u.ai.home && u.ai.mode === 'hold' && !ok) u.ai.home.copy(u.pos); u.pos.y = tnDeep(tnUnder(u.pos), () => heightAt(u.pos.x, u.pos.z)); } }
   p.carry = p.cyJ = null; p.cyNo = WD.t + (ok ? 90 : 30); if (!p.alive) { p.prone = false; return; }
-  if (p.isPlayer) { if (J.st !== 'go') { const D = J.D; if (ok) p.pos.set(D.x + Math.sin(D.yaw) * 0.95, cyFloor(D), D.z + Math.cos(D.yaw) * 0.95); else p.pos.y = tnDeep(tnUnder(p.pos), () => heightAt(p.pos.x, p.pos.z)); p.vel.set(0, 0, 0); PL.vy = 0; if (ok) HUD.msg(tr('cyBed')); } return; }
-  if (ok) p.rest = { D: J.D, t: 0, side: UNITS.some(u => u !== p && u.rest && u.rest.D === J.D) ? 1 + UNITS.filter(u => u.rest && u.rest.D === J.D).length : 0 }; else { p.pos.y = tnDeep(tnUnder(p.pos), () => heightAt(p.pos.x, p.pos.z)); cyStand(p); }
+  if (p.isPlayer) { if (J.st !== 'go') { const D = J.D; if (ok) p.pos.set(D.x + Math.sin(D.yaw) * 0.95, cyFloor(D), D.z + Math.cos(D.yaw) * 0.95); else p.pos.y = tnDeep(tnUnder(p.pos), () => heightAt(p.pos.x, p.pos.z)); p.vel.set(0, 0, 0); PL.vy = 0; if (ok) bdFree(D) ? bdLie(D) : HUD.msg(tr('cyBed')); } return; }
+  if (ok) p.rest = { D: J.D, t: 0, side: PL.bed && PL.bed.D === J.D || UNITS.some(u => u !== p && u.rest && u.rest.D === J.D) ? 1 + UNITS.filter(u => u.rest && u.rest.D === J.D).length : 0 }; else { p.pos.y = tnDeep(tnUnder(p.pos), () => heightAt(p.pos.x, p.pos.z)); cyStand(p); }
 }
 function cyStep(J, dt) {
   const { p, a, b, D } = J, off = u => !u.alive || !UNITS.includes(u) || u.kb || u.inVeh; J.t += dt; const pl = p.isPlayer;
@@ -87,3 +87,43 @@ updatePlayer = function (dt) {
   const s = Math.sin(J.yaw), c = Math.cos(J.yaw); camera.position.set(x + s * 0.55, y + 0.36 + Math.sin(J.tilt) * 0.55 + Math.sin((GAME.t || 0) * 6) * 0.012, z + c * 0.55); camera.rotation.z += Math.sin((GAME.t || 0) * 3) * 0.012;
 };
 const _cyWorld = clearWorld; clearWorld = function () { for (const J of CY.L) if (J.g) scene.remove(J.g); CY.L = []; CY.t = 2; _cyWorld(); };
+
+// ---- E: you lie down on the bed yourself, E or Space: you get up ----
+const BD = { near: 1.9, T: 0.9, off: /^(Digit\d|Key[RGCZFTVQX])$/ };
+Object.assign(STR.ru, { bdLie: 'лечь на медкровать', bdUp: 'встать', bdOn: 'Лежи: раны затянутся', bdOk: 'Ты здоров, можно вставать', bdBusy: 'Кровать занята: стой рядом, она лечит и так' });
+Object.assign(STR.uk, { bdLie: 'лягти на медліжко', bdUp: 'встати', bdOn: 'Лежи: рани затягнуться', bdOk: 'Ти здоровий, можна вставати', bdBusy: 'Ліжко зайняте: стій поруч, воно лікує й так' });
+Object.assign(STR.en, { bdLie: 'lie down on the field bed', bdUp: 'get up', bdOn: 'Lie still: your wounds will close', bdOk: 'You are well again, you can get up', bdBusy: 'The bed is taken: stand by it, it heals you all the same' });
+const bdFree = D => !UNITS.some(u => u.rest && u.rest.D === D && !u.rest.side);
+function bdNear() {   // the bed at your feet, if you can lie down now
+  const B = PL.body; if (!B || !B.alive || PL.bed || PL.veh || PL.ride || PL.armor || PL.swim || PL.chute || !PL.onGround || B.cyJ || B.kb || CH.held || PL.useT > 0) return null; let b = null, bd = BD.near;
+  for (const D of WD.beds) { if (D.sd && D.sd !== PL.side) continue; const d = Math.hypot(D.x - B.pos.x, D.z - B.pos.z); if (d < bd && Math.abs(B.pos.y - cyFloor(D)) < 1.2) { bd = d; b = D; } }
+  if (!b) return null; const n = nearestUse(); return n && (n.kind !== 'veh' || bd > 1.3) ? null : b;
+}
+function bdLie(D) {
+  if (!bdFree(D)) return HUD.msg(tr('bdBusy')); if (BN.on) bnSet(false); PL.bed = { D, t: 0, from: camera.position.clone(), ok: wdWell(PL.body) }; PL.zoom = false; PL.proneT = true; PL.crouchT = false; PL.reloadT = 0; PL.eLean = false; SND.click(); HUD.msg(tr('bdOn'));
+}
+const wdWell = B => B.hp >= (B.maxHp || 100) - 0.5 && !wdNeed(B) && !Object.keys(B.wdB || {}).length;
+function bdUp(stay) {
+  const Q = PL.bed, B = PL.body; PL.bed = null; if (!Q) return; PL.proneT = false; if (!PL.veh && !PL.ride) VIEW.root.visible = true; if (stay || !B || !B.alive) return;
+  const D = Q.D, a = Math.sin(D.yaw) * 0.95, b = Math.cos(D.yaw) * 0.95; B.pos.set(D.x + a, 0, D.z + b); B.pos.y = cyFloor(D); B.vel.set(0, 0, 0); PL.vy = 0; PL.onGround = true;
+}
+const _bdKey = playerKey; playerKey = function (code) {
+  if (GAME.state === 'play' && PL.body && PL.body.alive) {
+    if (PL.bed) { if (code === 'KeyE' || code === 'Space') { if (PL.bed.t > 0.4) bdUp(); return; } if (BD.off.test(code)) return; }
+    else if (code === 'KeyE') { const D = bdNear(); if (D) { bdLie(D); return; } }
+  }
+  return _bdKey(code);
+};
+const _bdPrompt = supPrompt; supPrompt = function (p) { if (PL.bed) return 'E — ' + tr('bdUp'); const r = _bdPrompt(p), D = bdNear(); return D && bdFree(D) ? 'E — ' + tr('bdLie') + (r ? ' · ' + r : '') : r; };
+const _bdPlayer = updatePlayer; updatePlayer = function (dt) {
+  const Q = PL.bed, B = PL.body; if (!Q) return _bdPlayer(dt); if (!B || !B.alive || PL.veh || PL.ride || B.cyJ || B.kb || PL.swim || !WD.beds.includes(Q.D)) { bdUp(true); return _bdPlayer(dt); }
+  const ks = {}, l = MOUSE.l, r = MOUSE.r; for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft', 'ShiftRight', 'ControlLeft']) if (KEY[k]) { ks[k] = 1; KEY[k] = false; } MOUSE.l = MOUSE.r = false;
+  const D = Q.D, f = cyFloor(D), c = Math.cos(D.yaw), s = Math.sin(D.yaw), y0 = D.yaw - Math.PI / 2; Q.t += dt; const k = Math.min(1, Q.t / BD.T), e = k * k * (3 - 2 * k);
+  let dy = Math.atan2(Math.sin(PL.yaw - y0), Math.cos(PL.yaw - y0)); if (k < 1) { dy *= 1 - Math.min(1, dt * 7); PL.pitch = lerp(PL.pitch, 0.06, Math.min(1, dt * 7)); } PL.yaw = y0 + clamp(dy, -1.7, 1.7);
+  PL.switchT = Math.max(PL.switchT || 0, 0.2); PL.proneT = true; PL.vy = 0; B.pos.set(D.x, f + 0.2, D.z); B.vel.set(0, 0, 0); _bdPlayer(dt); for (const q in ks) KEY[q] = true; MOUSE.l = l; MOUSE.r = r; if (!B.alive) return bdUp(true); if (PL.bed !== Q) return;
+  B.pos.set(D.x, f + 0.2, D.z); B.vel.set(0, 0, 0); PL.vy = 0; PL.onGround = true; VIEW.root.visible = PL.bandT > 0;
+  camera.position.set(lerp(Q.from.x, D.x - c * 0.7, e), lerp(Q.from.y, f + 0.62 + Math.sin((GAME.t || 0) * 1.5) * 0.004, e), lerp(Q.from.z, D.z + s * 0.7, e));
+  if (!Q.ok && wdWell(B)) { Q.ok = true; HUD.msg(tr('bdOk')); }
+};
+const _bdSpawn = spawnPlayer; spawnPlayer = function (...a) { PL.bed = null; return _bdSpawn(...a); };
+const _bdWorld = clearWorld; clearWorld = function () { PL.bed = null; _bdWorld(); };
