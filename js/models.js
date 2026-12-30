@@ -690,7 +690,7 @@ function sitPose(m) {
   else { m.gun.position.set(0.04, 0.08, -0.3); m.gun.rotation.set(1.35, 0, 0.05); }
 }
 function buildCabin(type, side, n) {
-  const [W, H, L, fy] = CABIN_DIM[type] || CABIN_DIM.btr, heli = type === 'mi8' || type === 'uh1';
+  const [W, H, L, fy] = CABIN_DIM[type] || CABIN_DIM.btr, heli = !!VSPEC[type] && VSPEC[type].cls === 'heli';
   const root = new THREE.Group(), g = grp(root, 0, fy, 0), own = [];
   const M = (o) => { const m = linMat(o); own.push(m); return m; };
   const wall = M(new THREE.MeshStandardMaterial({ color: heli ? 0x737866 : 0x4f5c42, roughness: 0.7, metalness: 0.3, side: THREE.DoubleSide }));

@@ -273,7 +273,7 @@ function supSlings(dt) {
 // the four cables from the hook to the corners. On the other players' screens: any car or gun that hangs under a helicopter
 function supRopes() {
   const L = SUP.slings.filter(S => !S.off && !S.fall && S.u.alive).map(S => [S.u, S.v, S.top]);
-  if (MP.on) for (const u of UNITS) if ((u.mirror || u.remote) && (u.type === 'mi8' || u.type === 'uh1') && u.alive && !u.falling) for (const v of UNITS) if ((v.mirror || v.remote) && v.kind === 'veh' && !isAir(v) && v.alive && u.pos.y - v.pos.y > 7 && u.pos.y - v.pos.y < 15 && Math.hypot(u.pos.x - v.pos.x, u.pos.z - v.pos.z) < 8 && v.pos.y - heightAt(v.pos.x, v.pos.z) > 0.8) { L.push([u, v, 1.4]); break; }
+  if (MP.on) for (const u of UNITS) if ((u.mirror || u.remote) && TRH[u.type] && u.alive && !u.falling) for (const v of UNITS) if ((v.mirror || v.remote) && v.kind === 'veh' && !isAir(v) && v.alive && u.pos.y - v.pos.y > 7 && u.pos.y - v.pos.y < 15 && Math.hypot(u.pos.x - v.pos.x, u.pos.z - v.pos.z) < 8 && v.pos.y - heightAt(v.pos.x, v.pos.z) > 0.8) { L.push([u, v, 1.4]); break; }
   while (SUP.ropes.length < L.length) { const g = new THREE.Group(); for (let i = 0; i < 5; i++) { const c = CYL(i ? 0.022 : 0.03, i ? 0.022 : 0.03, 1, 6); g.add(new THREE.Mesh(c, M.black)); } scene.add(g); SUP.ropes.push(g); }
   SUP.ropes.forEach((g, i) => {
     g.visible = i < L.length; if (!g.visible) return; if (g.parent !== scene) scene.add(g); const [u, v, top] = L[i], h = v.m.half; v.root.updateMatrixWorld(true);

@@ -8,7 +8,7 @@ const AIR = {
   noz: { su25: [[-1.05, 0, 5.2, 0.4], [1.05, 0, 5.2, 0.4]], mig21: [[0, 0, 7.25, 0.5]], f4: [[-0.65, -0.1, 9.72, 0.5], [0.65, -0.1, 9.72, 0.5]], f14: [[-1.75, -0.05, 9.45, 0.58], [1.75, -0.05, 9.45, 0.58]] },
   fan: { su25: [[-1.05, 0, -3.36, 0.41], [1.05, 0, -3.36, 0.41]] },
   // soot of the helicopters: x, y of the line it is wrapped round, from z to z, angles
-  soot: { mi24: [0, 2.0, 1.4, 6.4, 0.15, 1.9], mi8: [0, 2.3, 1.7, 7.2, 0.15, 1.9], uh1: [0, 1.6, 2.6, 6.6, -0.75, 0.75], ah1: [0, 1.5, 1.8, 5.4, -0.75, 0.75] }
+  soot: { mi26: [0, 4.9, -2.4, 2.4, 0.5, 1.7], mi24: [0, 2.0, 1.4, 6.4, 0.15, 1.9], mi8: [0, 2.3, 1.7, 7.2, 0.15, 1.9], uh1: [0, 1.6, 2.6, 6.6, -0.75, 0.75], ah1: [0, 1.5, 1.8, 5.4, -0.75, 0.75] }
 };
 AIR.canopy = new THREE.MeshStandardMaterial({ color: 0x31464a, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.36 });
 AIR.helm = new THREE.MeshStandardMaterial({ color: 0xb9b9ae, roughness: 0.4 }); AIR.suit = new THREE.MeshStandardMaterial({ color: 0x5a5f42, roughness: 0.95 }); AIR.dash = new THREE.MeshStandardMaterial({ color: 0x33453f, roughness: 0.85 });

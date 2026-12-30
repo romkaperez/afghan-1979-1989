@@ -409,7 +409,7 @@ const WAR_PRE = {
 };
 const WAR_BATTLES = BATTLES.map(b => {
   const md = MAPS[b.map + '_war'], F = b.force;
-  const x3 = s => ({ inf: 30, veh: [...F[s].veh, ...F[s].veh, ...F[s].veh], air: [...F[s].air, ...F[s].air], aa: [...F[s].aa, ...F[s].aa] });
+  const x3 = s => ({ inf: 30, veh: [...F[s].veh, ...F[s].veh, ...F[s].veh], air: [...F[s].air, ...F[s].air, s === 'sov' ? 'mi26' : 'ch47'], aa: [...F[s].aa, ...F[s].aa] });
   const nm = o => ({ ru: o.ru, uk: o.uk || o.ru, en: EN[o.ru] || o.ru });
   const br = o => ({ ru: WAR_PRE.ru + o.ru, uk: WAR_PRE.uk + (o.uk || o.ru), en: WAR_PRE.en + (EN[o.ru] || o.ru) });
   // who holds what at the start: the battle's own points as they were, the north for the Soviets, the south for the mujahideen
@@ -503,7 +503,7 @@ function spawnSlot(side, sl, noTroops) {
     u = addVeh(sl.type, side, x, z, yaw);
   }
   applyArm(u, null);
-  const seats = u.S.seats || 0, n = noTroops ? 0 : Math.min(seats, Math.max(0, M_cap(side)));
+  const seats = u.S.seats || 0, n = noTroops ? 0 : Math.min(seats, u.S.hold ? 14 : 99, Math.max(0, M_cap(side)));
   if (seats && n > 0) loadTroops(u, n);
   sl.u = u; orderUnit(u);
 }

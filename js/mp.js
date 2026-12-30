@@ -183,7 +183,7 @@ function netPose(u, dt) {
   if (u.m.turret && u.alive) u.m.turret.rotation.y = angLerp(u.m.turret.rotation.y, N.a, k);
   if (u.m.gun && u.alive) u.m.gun.rotation.x = lerp(u.m.gun.rotation.x, N.b, k);
   if (u.m.props) for (const p of u.m.props) p.rotation.z += dt * (u.alive ? 30 : 0);
-  if (u.m.rotor && (u.alive || u.falling)) { u.m.rotor.rotation.y += dt * 26; if (u.m.tail) u.m.tail.rotation.x += dt * 45; u.m.disc.material.opacity = 0.18; }
+  if (u.m.rotor && (u.alive || u.falling)) { u.m.rotor.rotation.y += dt * 26; if (u.m.rotor2) u.m.rotor2.rotation.y -= dt * 26; if (u.m.tail) u.m.tail.rotation.x += dt * 45; u.m.disc.material.opacity = 0.18; }
   if (u.alive && u.cls !== 'static') engineSound(u, isAir(u) ? 0.8 : clamp(u.speed / (u.S.maxV || 15), 0.1, 1));
 }
 

@@ -94,9 +94,10 @@ function cwCrew(t, g) {
   }
   return V;
 }
-for (const t of [...Object.keys(CK_BOMBERS), ...Object.keys(CK_CREW), ...Object.keys(CK_FIGHTERS).filter(k => CK_FIGHTERS[k].two)]) {
+function cwWrap(t) {
   const old = COCKPITS[t]; COCKPITS[t] = () => { const g = old(); try { g.userData.crew = cwCrew(t, g); } catch (e) { console.error('crew ' + t, e); } return g; };
 }
+for (const t of [...Object.keys(CK_BOMBERS), ...Object.keys(CK_CREW), ...Object.keys(CK_FIGHTERS).filter(k => CK_FIGHTERS[k].two)]) cwWrap(t);
 let cwLast = 0;
 const _cwUpdate = ckUpdate;
 ckUpdate = function (u) {

@@ -269,7 +269,7 @@ const CK_CREW = {
   c141: { west: true, name: 'C-141 STARLIFTER', o: { west: true, w: 2.5, panes: 4, posts: [0.1], frame: 0x9a9fa2, wall: 0x8b9194, back: 1.5, engineer: true }, tape: true },
   mi8: { name: 'Ми-8', xc: 0.6 }, uh1: { west: true, name: 'UH-1 HUEY', xc: 0.55 }, mi24: { name: 'Ми-24', gun: true }, ah1: { west: true, name: 'AH-1 COBRA', gun: true },
 };
-for (const t in CK_CREW) {
+function ckCrewPlate(t) {
   const c = CK_CREW[t], old = COCKPITS[t];
   COCKPITS[t] = () => {
     const g = c.o ? buildCrewCockpit(c.o) : old(), west = !!c.west, vm = VSPEC[t].cls === 'heli' ? 97 : CK_VM(t);
@@ -282,3 +282,4 @@ for (const t in CK_CREW) {
     return g;
   };
 }
+for (const t in CK_CREW) ckCrewPlate(t);

@@ -200,7 +200,8 @@ function nearestUse() {
   for (const u of UNITS) {
     if (u.kind !== 'veh' || !u.alive || u.cls === 'plane' && !u.onGear || u.type === 'depot' || u.mirror || u.remote) continue;
     if (u.side !== PL.side && u.crew) continue;
-    const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
+    let d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
+    if (u.S.hold) d = cgGap(u, p) - 1;
     if (d < 2.5 && d < bd && Math.abs(u.pos.y + u.m.cy - p.y) < 6) { bd = d; best = { kind: 'veh', u }; }
   }
   for (const t of TRAPS) if (t.armed && (t.bot ? t.side !== PL.side : PL.side === 'sov')) { const d = t.pos.distanceTo(p); if (d < 2 && d < bd) { bd = d; best = { kind: 'trap', t }; } }
@@ -405,7 +406,8 @@ function nearLift() {
   const p = PL.body.pos; let best = null, bd = 2.5;
   for (const u of UNITS) {
     if (u.kind !== 'veh' || !u.alive || u.cls === 'plane' || u.cls === 'static' || u === PL.veh || !u.m || !u.m.half) continue;
-    const d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
+    let d = Math.hypot(u.pos.x - p.x, u.pos.z - p.z) - u.m.half.x - (u.cls === 'heli' ? 3 : 1);
+    if (u.S.hold) d = cgGap(u, p) - 1;
     if (d < bd && Math.abs(u.pos.y + (u.m.cy || 0) - p.y) < (u.cls === 'heli' ? 8 : 6)) { bd = d; best = u; }
   }
   return best;
@@ -669,7 +671,7 @@ function updateInVeh(dt) {
   const ground = !isAir(u) && u.cls !== 'static';
   if (CFG.mode === 'real') PL.cam = 'fp';
   const sight = PL.cam === 'fp' || u.cls === 'static' || ground && MOUSE.r;
-  const C = unitCenter(u, V3()), dist = plane ? (u.S.high || u.S.transport ? 55 : 26) : u.cls === 'heli' ? 20 : u.cls === 'static' ? 4 : u.m.half.z * 2 + 6;
+  const C = unitCenter(u, V3()), dist = plane ? (u.S.high || u.S.transport ? 55 : 26) : u.cls === 'heli' ? u.S.camD || 20 : u.cls === 'static' ? 4 : u.m.half.z * 2 + 6;
   if (sight) {
     u.root.position.copy(u.pos); u.root.updateMatrixWorld(true);   // this frame's pose, or the eye lags metres behind a fast jet
     const e = unitEye(u, V3()); camera.position.copy(e);
@@ -810,7 +812,7 @@ function flyHeli(u, dt) {
   const fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw), rx = Math.cos(u.yaw), rz = -Math.sin(u.yaw);
   const want = V3(fx * fwd * 62 + rx * side * 22, up * 12, fz * fwd * 62 + rz * side * 22);
   if (onGround && up <= 0) want.set(0, Math.min(0, want.y), 0);
-  u.vel.lerp(want, Math.min(1, dt * 0.9));
+  u.vel.lerp(want, Math.min(1, dt * (u.S.iner || 0.9)));
   u.pos.addScaledVector(u.vel, dt);
   if (u.vel.y < -7 && u.pos.y - ground < Math.min(60, -u.vel.y * 3)) COCKPIT.say('alt');
   if (u.hp < u.maxHp * 0.25) COCKPIT.say('eject');   // coming down too fast for a landing
@@ -820,7 +822,7 @@ function flyHeli(u, dt) {
   u.pitch = lerp(u.pitch, clamp(local.z / 60, -0.35, 0.3), Math.min(1, dt * 3)); u.roll = lerp(u.roll, clamp(-local.x / 30, -0.4, 0.4), Math.min(1, dt * 3));
   u.speed = Math.hypot(u.vel.x, u.vel.z); inWorld(u.pos);
   placeVeh(u, dt);
-  if (u.m.rotor) { u.m.rotor.rotation.y += dt * 26; u.m.tail.rotation.x += dt * 45; u.m.disc.material.opacity = 0.18; }
+  if (u.m.rotor) { u.m.rotor.rotation.y += dt * 26; if (u.m.rotor2) u.m.rotor2.rotation.y -= dt * 26; if (u.m.tail) u.m.tail.rotation.x += dt * 45; u.m.disc.material.opacity = 0.18; }
   engineSound(u, 0.5 + u.speed / 60 + Math.abs(up) * 0.2);
   airWeapons(u, dt);
 }

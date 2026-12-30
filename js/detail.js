@@ -206,7 +206,7 @@ function detAir(t, m, A) {
     if (m.nozzles) for (const [x, y, z] of m.nozzles) for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, r = 0.6; part(a, BOX(0.2, 0.03, 0.55), M.steel, x + Math.cos(q) * r, y + Math.sin(q) * r, z - 0.35, 0, 0, q + Math.PI / 2); }
   } else {
     for (const s of [-1, 1]) for (const z of [e.z + 1.9, e.z + 3.6]) { const y = m.cy, x = S.side(s, y, z), x2 = S.side(s, y + 0.45, z); if (x === null || x2 === null || Math.abs(x) > 1.7) continue; for (const d of [-0.45, 0.45]) part(a, BOX(0.03, 0.9, 0.025), M.black, x, y, z + d); part(a, BOX(0.03, 0.025, 0.9), M.black, x, y + 0.45, z); part(a, BOX(0.03, 0.025, 0.9), M.black, x, y - 0.45, z); part(a, BOX(0.05, 0.03, 0.14), M.steel, x + s * 0.02, y, z + 0.3); }   // doors
-    for (const s of [-1, 1]) { const x = S.side(s, m.cy, e.z + 0.6); if (x !== null) { tubeZ(a, 0.018, 0.55, M.steel, x * 0.75, m.cy - 0.45, b.min.z + 0.15, 6); } }
+    for (const s of [-1, 1]) { const x = S.side(s, m.cy, e.z + 0.6); if (x !== null && !VSPEC[t].hold) { tubeZ(a, 0.018, 0.55, M.steel, x * 0.75, m.cy - 0.45, b.min.z + 0.15, 6); } }
     const y = S.top(0, L * 0.3 + e.z); if (y !== null) { barTo(a, [0, y + 0.25, e.z + L * 0.3], [0, (S.top(0, e.z + L * 0.62) ?? y) + 0.25, e.z + L * 0.62], 0.012, M.black); for (const z of [0.3, 0.62]) { const yy = S.top(0, e.z + L * z); if (yy !== null) part(a, BOX(0.02, 0.28, 0.02), M.black, 0, yy + 0.12, e.z + L * z); } }
   }
 }

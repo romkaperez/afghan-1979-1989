@@ -150,12 +150,12 @@ detAir = function (t, m, A) {
 function d2Rotor(t, m) {
   const r = m.rotor; if (!r) return; let G = D2['r' + t];
   if (!G) {
-    const n = t === 'mi8' || t === 'mi24' ? 5 : 2, R = { mi8: 10.6, mi24: 8.6, ah1: 6.8, uh1: 7.2 }[t] || 7, add = new THREE.Group();
+    const n = { mi8: 5, mi24: 5, mi26: 8, ch47: 3 }[t] || 2, R = { mi26: 16, ch47: 9.1, mi8: 10.6, mi24: 8.6, ah1: 6.8, uh1: 7.2 }[t] || 7, add = new THREE.Group();
     part(add, new THREE.SphereGeometry(0.24, 12, 8), M.steel, 0, 0.18, 0); part(add, CYL(0.42, 0.42, 0.08, n === 5 ? 5 : 12), M.steel, 0, 0.02, 0); d2Bolts(add, 0, 0.21, 0, 0.3, 10);
     for (let i = 0; i < n; i++) { const q = i * 2 * Math.PI / n, fx = -Math.sin(q), fz = -Math.cos(q), P = (d, u = 0, y = 0) => [fx * d - fz * u, y, fz * d + fx * u]; barTo(add, P(0.2), P(1.15), 0.17, M.steel); barTo(add, P(0.95, 0.06), P(1.5, 0.06), 0.1, M.greenD); barTo(add, P(0.35, 0.24, 0.04), P(1.0, 0.16, 0.04), 0.05, M.black); barTo(add, P(0.62, 0.26, -0.04), P(0.4, 0.2, -0.46), 0.032, M.steel); barTo(add, P(R - 0.35, 0, 0.036), P(R - 0.05, 0, 0.036), 0.07, DET.amber); }
     G = D2['r' + t] = detMerge(new THREE.Group(), add);
   }
-  const L = LODS[LODS.length - 1]; for (const [mat, g] of G) { const o = new THREE.Mesh(g, mat); r.add(o); if (L && L.root === m.root.children[0]) L.N.push(o); }
+  const L = LODS[LODS.length - 1]; for (const [mat, g] of G) { const o = new THREE.Mesh(g, mat); r.add(o); if (m.rotor2) { const q = new THREE.Mesh(g, mat); m.rotor2.add(q); if (L && L.root === m.root.children[0]) L.N.push(q); } if (L && L.root === m.root.children[0]) L.N.push(o); }
 }
 // ---- numbers: each machine has its own, painted to the shape of the side ----
 const D2_TEX = canvasTex(640, 96, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i < 10; i++) c.fillText(i, 32 + i * 64, 52); });

@@ -419,7 +419,7 @@ const _dmgE = V3();
 function updateAir(u, dt) {
   const m = u.m, A = u.ai;
   if (m.props) for (const p of m.props) p.rotation.z += dt * (u.alive ? 30 : 0);
-  if (m.rotor) { m.rotor.rotation.y += dt * (u.alive || u.falling ? 26 : 0); if (m.tail) m.tail.rotation.x += dt * 45; m.disc.material.opacity = 0.18; }
+  if (m.rotor) { m.rotor.rotation.y += dt * (u.alive || u.falling ? 26 : 0); if (m.rotor2) m.rotor2.rotation.y -= dt * (u.alive || u.falling ? 26 : 0); if (m.tail) m.tail.rotation.x += dt * 45; m.disc.material.opacity = 0.18; }
   if (u.flareT > 0 && Math.random() < dt * 20) FIRE.add(u.pos.x + rand(-2, 2), u.pos.y, u.pos.z + rand(-2, 2), rand(-15, 15), rand(-8, 2), rand(-15, 15), rand(1.5, 2.5), 1.2, 0.5, 0xffffff, 0xffb060, 1, 0.3, 0.5, 6);
   if (u.falling) {
     airFall(u, dt);   // combat.js: it goes down along its path, how depends on what broke

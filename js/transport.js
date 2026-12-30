@@ -4,7 +4,7 @@
 // what lies below (a tank, a parked helicopter, a gun, pallets of food or ammunition), H again sets it down. Z in armour, or the
 // shovel, digs a pit with a ramp: the hull is below the ground, the gun above it. The panel at the left says what can be done now.
 const TRP = { m: null, sink: null, cap: null, sl: [], pits: [], slots: [], t: 0, hT: 0, last: '', dig: null, R: 200, wait: 70 };
-const TRH = { mi8: 1, uh1: 1 };
+const TRH = { mi8: 1, uh1: 1, mi26: 1, ch47: 1 };
 Object.assign(STR.ru, { veh_cfood: 'паллета с едой', veh_cammo: 'паллета с патронами', hintsL: 'Подсказки сбоку', hOn: 'показывать', hOff: 'скрыть', dm_veh: 'окоп для техники', digVeh: 'Копаешь окоп для техники…', digVehOk: 'Окоп готов: заезжай по спуску, корпус скроется под землёй' });
 Object.assign(STR.uk, { veh_cfood: 'палета з їжею', veh_cammo: 'палета з набоями', hintsL: 'Підказки збоку', hOn: 'показувати', hOff: 'сховати', dm_veh: 'окоп для техніки', digVeh: 'Копаєш окоп для техніки…', digVehOk: 'Окоп готовий: заїжджай спуском, корпус сховається під землею' });
 Object.assign(STR.en, { veh_cfood: 'pallet of food', veh_cammo: 'pallet of ammunition', hintsL: 'Hints at the side', hOn: 'show', hOff: 'hide', dm_veh: 'pit for a vehicle', digVeh: 'Digging a pit for a vehicle…', digVehOk: 'The pit is ready: drive in down the ramp, the hull is below the ground' });
@@ -37,14 +37,14 @@ function trSpot(b, r0, clear) {
 }
 function trStart() {
   TRP.m = MISSION; TRP.slots = []; TRP.sl.length = 0; TRP.pits = []; TRP.sink = TRP.dig = TRP.cap = null; TRP.t = 0; if (!MISSION || !MAP || !MAP.bases || MP.client) return;
-  for (const side of ['sov', 'muj']) if (MAP.bases[side]) for (const type of ['cfood', 'cammo', side === 'sov' ? 'mi8' : 'uh1']) TRP.slots.push({ side, type, b: MAP.bases[side], u: null, t: 0, all: [] });
+  for (const side of ['sov', 'muj']) if (MAP.bases[side]) for (const type of ['cfood', 'cammo', side === 'sov' ? 'mi8' : 'uh1', side === 'sov' ? 'mi26' : 'ch47']) TRP.slots.push({ side, type, b: MAP.bases[side], u: null, t: 0, all: [] });
 }
 function trSlots() {
   for (const S of TRP.slots) {
-    S.all = S.all.filter(u => u.alive && UNITS.includes(u)); const heli = !VSPEC[S.type].load;
+    S.all = S.all.filter(u => u.alive && UNITS.includes(u)); const heli = !VSPEC[S.type].load, bigH = !!VSPEC[S.type].hold;
     if (S.u && (!S.u.alive || !UNITS.includes(S.u) || S.u.hung || S.u.player || Math.hypot(S.u.pos.x - S.x, S.u.pos.z - S.z) > 40)) { S.u = null; S.t = heli ? 240 : 90; }
-    if (S.u || (S.t -= 1) > 0 || S.all.length >= (heli ? 2 : 4)) continue;
-    const q = trSpot(S.b, heli ? 26 : 12, heli ? 9 : 2.2); if (!q) { S.t = 60; continue; }
+    if (S.u || (S.t -= 1) > 0 || S.all.length >= (bigH ? 1 : heli ? 2 : 4)) continue;
+    const q = trSpot(S.b, bigH ? 44 : heli ? 26 : 12, bigH ? 15 : heli ? 9 : 2.2); if (!q) { S.t = 60; continue; }
     S.x = q.x; S.z = q.z; S.u = addVeh(S.type, S.side, q.x, q.z, 0.4, heli ? { alt: 0.3, crew: false } : { crew: false }); if (!heli) S.u.stock = 20; S.all.push(S.u);
   }
 }
@@ -63,7 +63,7 @@ const trFree = v => (v.S.seats || 0) - Math.max(v.remote ? 0 : v.cargo || 0, trI
 const trLow = v => !isAir(v) || v.onGear || v.pos.y - heightAt(v.pos.x, v.pos.z) < 3;
 const trFit = (m, v) => m.kind === 'man' && m.alive && m.side === v.side && m.ai && !m.isPlayer && !m.player && !m.remote && !m.mirror && !m.inVeh && !m.chute && !m.brd && !m.evac && !m.post && !m.swim;
 function trDoor(v, out) {   // behind a carrier and a plane, at the left side of a helicopter
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), heli = v.cls === 'heli', b = heli ? 0 : (v.m.half.z || 3) + 1, s = heli ? 2.4 : 0;
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), heli = v.cls === 'heli' && !v.S.hold, b = heli ? 0 : v.S.hold ? v.S.hold.z + v.S.hold.foot : (v.m.half.z || 3) + 1, s = heli ? 2.4 : 0;
   return out.set(v.pos.x - fx * b + fz * s, 0, v.pos.z - fz * b - fx * s);
 }
 function trCall(v) {   // how many set off
@@ -165,7 +165,7 @@ function trSling(dt) {
     const g = heightAt(v.pos.x, v.pos.z);
     if (v.pos.y <= g + 0.02) {   // it stands on the ground: it does not swing or turn
       if (S.gy == null) S.gy = v.yaw; v.yaw = S.gy; v.pitch = v.roll = 0; v.pos.y = g; S.p.y = g + S.top + 0.9; S.vel.set(0, 0, 0); placeVeh(v, 0); S.air = false;
-    } else { S.gy = null; S.air = true; const m = trV(v), s = Math.hypot(u.vel.x, u.vel.z); if (s > m) { const k = 1 - Math.min(1, dt * 1.5) * (1 - m / s); u.vel.x *= k; u.vel.z *= k; } if (u.vel.y > 7) u.vel.y = 7; }
+    } else { S.gy = null; S.air = true; const m = trV(v) * (u.S.lift || 1), s = Math.hypot(u.vel.x, u.vel.z); if (s > m) { const k = 1 - Math.min(1, dt * 1.5) * (1 - m / s); u.vel.x *= k; u.vel.z *= k; } if (u.vel.y > 7) u.vel.y = 7; }
   }
 }
 const _trUnits = updateUnits;
@@ -288,7 +288,7 @@ playerKey = function (code) {
   const V = GAME.state === 'play' && PL.body && PL.body.alive && !PL.ride ? PL.veh : null;
   if (V && V.alive) {
     if (code === 'KeyO' && V.S.seats) { trCallKey(); return; }
-    if (code === 'KeyH' && TRH[V.type]) { trHook(); return; }
+    if (code === 'KeyH' && TRH[V.type]) { if (!V.S.hold || !cgKey(V)) trHook(); return; }
     if (code === 'KeyZ' && trDigs(V)) { trDigKey(); return; }
   }
   else if (GAME.state === 'play' && PL.body && PL.body.alive && !PL.ride && !PL.veh && trCapKey(code)) return;
@@ -324,7 +324,11 @@ function trHints() {
     const seats = V.S.seats || 0, low = trLow(V), n = V.cargo || 0, run = seats ? UNITS.filter(m => m.brd && m.brd.v === V).length : 0;
     if (TRH[V.type]) {
       const S = V.sling, q = S ? null : trBelow(V);
-      if (S && S.foe) add('H', 'скинуть врага. Выше 2,5 м его машина разобьётся', 'скинути ворога. Вище 2,5 м його машина розіб’ється', 'drop the enemy. From over 2.5 m the machine is wrecked');
+      const cg = V.S.hold && !S && cgLow(V), cb = cg && cgBehind(V), cl = V.S.hold ? cgIn(V) : [];
+      if (cb && cgFit(V, cb) && cgRoom(V) >= cgLen(cb)) add('H', `загрузить внутрь: ${tr('veh_' + cb.type)}`, `завантажити всередину: ${tr('veh_' + cb.type)}`, `load into the hold: ${tr('veh_' + cb.type)}`);
+      else if (cg && cl.length) add('H', `выгрузить: ${tr('veh_' + cl[cl.length - 1].v.type)}`, `вивантажити: ${tr('veh_' + cl[cl.length - 1].v.type)}`, `unload: ${tr('veh_' + cl[cl.length - 1].v.type)}`);
+      else if (cg) add('H', 'погрузка: поставь технику за трапом', 'завантаження: постав техніку за трапом', 'loading: put a vehicle behind the ramp');
+      else if (S && S.foe) add('H', 'скинуть врага. Выше 2,5 м его машина разобьётся', 'скинути ворога. Вище 2,5 м його машина розіб’ється', 'drop the enemy. From over 2.5 m the machine is wrecked');
       else if (S) add('H', `поставить груз (${tr('veh_' + S.v.type)}). Сначала опустись: выше 2,5 м он разобьётся`, `поставити вантаж (${tr('veh_' + S.v.type)}). Спершу опустись: вище 2,5 м він розіб’ється`, `set the load down (${tr('veh_' + S.v.type)}). Come low first: from over 2.5 m it breaks`);
       else if (q && q.ok) add('H', `зацепить: ${tr('veh_' + q.v.type)}`, `зачепити: ${tr('veh_' + q.v.type)}`, `hook: ${tr('veh_' + q.v.type)}`);
       else if (q) add('H', `груз рядом: ${tr('veh_' + q.v.type)}, ${Math.round(q.d)} м. Зависни над ним`, `вантаж поруч: ${tr('veh_' + q.v.type)}, ${Math.round(q.d)} м. Зависни над ним`, `a load is near: ${tr('veh_' + q.v.type)}, ${Math.round(q.d)} m. Hover over it`);
@@ -348,7 +352,7 @@ function trHints() {
     } else {
       if (V.cls === 'plane') { if (V.onGear) add('W', 'газ, на 250 км/ч тяни вверх', 'газ, на 250 км/год тягни вгору', 'throttle, pull up at 250 km/h'); else { add('L', 'шасси', 'шасі', 'landing gear'); add('Z', 'тормозные щитки', 'гальмівні щитки', 'air brakes'); } }
       else add(Lx({ ru: 'Пробел/Ctrl', uk: 'Пробіл/Ctrl', en: 'Space/Ctrl' }), 'выше и ниже', 'вище й нижче', 'up and down');
-      add('1–5', 'оружие, ЛКМ — огонь', 'зброя, ЛКМ — вогонь', 'weapons, LMB — fire'); add('F', `ловушки от ракет (${PL.flares})`, `пастки від ракет (${PL.flares})`, `flares against missiles (${PL.flares})`); if (!V.onGear && !low) add('J', 'катапульта', 'катапульта', 'eject');
+      if (V.S.gun || V.S.rockets || V.S.bombs || V.ammoB || V.ammoA) add('1–5', 'оружие, ЛКМ — огонь', 'зброя, ЛКМ — вогонь', 'weapons, LMB — fire'); add('F', `ловушки от ракет (${PL.flares})`, `пастки від ракет (${PL.flares})`, `flares against missiles (${PL.flares})`); if (!V.onGear && !low) add('J', 'катапульта', 'катапульта', 'eject');
     }
     add('E', 'выйти', 'вийти', 'get out'); return L;
   }
