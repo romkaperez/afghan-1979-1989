@@ -51,10 +51,10 @@ sky.material.uniforms.rayleigh.value = 1.3; sky.material.uniforms.mieCoefficient
 sky.material.uniforms.sunPosition.value.copy(SUN_DIR).multiplyScalar(1000);
 // skyK dims the sky: the big war's high noon sun and grey weather would otherwise wash it out to white
 // (not the sun's disc itself)
-sky.material.uniforms.skyK = { value: 1 };
+sky.material.uniforms.skyK = { value: 1 }; sky.material.uniforms.ovc = { value: 0 }; sky.material.uniforms.ovcC = { value: new THREE.Color(0.3, 0.32, 0.35) };   // ovc: a closed grey sky, down to the horizon and without a sun
 // and the sky looks out from the camera, not from the map's centre: the box goes with the camera (atmo.js), and on
 // the 25 km map a view from the centre turned the whole sky into one white horizon with no sun
-sky.material.fragmentShader = sky.material.fragmentShader.replace('vWorldPosition - cameraPos )', 'vWorldPosition - cameraPosition )').replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float skyK;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor *= mix( skyK, 1.0, smoothstep( 0.9995, 0.99995, cosTheta ) );\ngl_FragColor = vec4( retColor, 1.0 );');
+sky.material.fragmentShader = sky.material.fragmentShader.replace('vWorldPosition - cameraPos )', 'vWorldPosition - cameraPosition )').replace('uniform vec3 up;', 'uniform vec3 up;\nuniform float skyK, ovc; uniform vec3 ovcC;').replace('gl_FragColor = vec4( retColor, 1.0 );', 'retColor *= mix( skyK, 1.0, smoothstep( 0.9995, 0.99995, cosTheta ) );\nretColor = mix( retColor, ovcC * ( 0.8 + 0.35 * clamp( direction.y, 0.0, 1.0 ) ), ovc );\ngl_FragColor = vec4( retColor, 1.0 );');
 // no blinding white glare round the sun: the haze stops brightening some 50 degrees from it and only the disc is left.
 // The light the sky throws on the world (skyEnv) keeps the full glow, so nothing on the ground gets darker.
 const SKY_GLOW = 'hgPhase( cosTheta, mieDirectionalG )', SKY_CALM = 'hgPhase( cosTheta < 0.6 ? cosTheta : 0.8 - 0.2 * exp( ( 0.6 - cosTheta ) * 5.0 ), mieDirectionalG )';

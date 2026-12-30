@@ -86,7 +86,11 @@ function wdAdd(u, q, k) {
 }
 const wdOff = w => { if (w.o && w.o.parent) w.o.parent.remove(w.o); w.o = null; };
 function wdBreak(u, part, low, S) { const B = u.wdB || (u.wdB = {}); if (B[part] && B[part].st === 'open') return; if (B[part]) wdOff(B[part]); B[part] = { st: 'open', low, S }; if (!u.wd) u.wd = []; if (part === 'head') skHit(u, B.head); if (u.isPlayer) { WD.rev++; SND.crack(camera.position); } }
-function wdClear(u) { for (const w of u.wd || []) wdOff(w); for (const k in u.wdB || {}) wdOff(u.wdB[k]); u.wd = []; u.wdB = {}; u.kon = 0; if (u.isPlayer) WD.rev++; }
+function wdClear(u) { for (const w of u.wd || []) wdOff(w); for (const k in u.wdB || {}) wdOff(u.wdB[k]); u.wd = []; u.wdB = {}; u.kon = 0; u.brs = []; if (u.isPlayer) WD.rev++; }
+// harm without a hole: a bruise, a burn. The figure shows these too, and says when a man is weak from blood he lost: a red screen always has its reason on the panel
+const WD_BR = { bruise: { ru: 'ушиб', uk: 'забій', en: 'bruise' }, burn: { ru: 'ожог', uk: 'опік', en: 'burn' } }, wdPct = B => B.hp / (B.maxHp || 100), wdWeak = B => { const h = wdPct(B); return h < 0.3 ? 3 : h < 0.6 ? 2 : h < 0.85 ? 1 : 0; };
+const WD_WK = [null, { ru: 'слабость', uk: 'слабкість', en: 'weak' }, { ru: 'сильная слабость: нужен медик', uk: 'сильна слабкість: потрібен медик', en: 'very weak: find a medic' }, { ru: 'на грани жизни: к медику!', uk: 'на межі життя: до медика!', en: 'close to death: get to a medic!' }];
+function wdMark(u, kind, part) { const L = u.brs || (u.brs = []), p = part || pick(kind === 'burn' ? ['armL', 'armR', 'chest', 'legL', 'legR'] : ['chest', 'belly', 'armL', 'armR', 'legL', 'legR']), o = L.find(q => q.part === p && q.k === kind); if (o) o.n = Math.min(3, o.n + 1); else { if (L.length > 5) L.shift(); L.push({ k: kind, part: p, x: rand(-0.05, 0.05), y: -rand(0.12, 0.35), low: Math.random() < 0.5 ? 1 : 0, n: 1 }); } WD.rev++; }
 // what the wounds do: legs 0…1 limp, 2 crawl; arms 0.5 dressed, 1 hit, 2 broken
 function wdFx(u) {
   const F = { leg: 0, armL: 0, armR: 0, head: 0, bleed: 0, open: 0 }; for (const w of u.wd || []) { const v = w.st === 'open' ? 1 : 0.4; if (w.part[0] === 'l') F.leg = Math.max(F.leg, v); else if (w.part[0] === 'a') F[w.part] = Math.max(F[w.part], v); else if (w.part === 'head') F.head = Math.max(F.head, v); if (w.st === 'open') { F.bleed += w.bleed; F.open++; } }
@@ -100,16 +104,18 @@ function wdAim(u, dir) {   // a splinter: any place on the side turned to the bl
 }
 const _wdDmg = damage;
 damage = function (u, amount, kind, from, part = 'body', dir = null) {
-  if (!wdMan(u) || !u.alive || u.inVeh || u.god || MP.applying) { WD.h = null; return _wdDmg(u, amount, kind, from, part, dir); }
+  if (!wdMan(u) || !u.alive || u.inVeh || u.god || MP.applying) { WD.h = null; const h0 = u && u.hp, q = _wdDmg(u, amount, kind, from, part, dir); if (u && u.isPlayer && u.alive && h0 - u.hp > 1) wdMark(u, kind === 'fire' || kind === 'heat' ? 'burn' : 'bruise'); return q; }
   const h = WD.h && WD.h.u === u ? WD.h : null, hp = u.hp, ghost = u.mirror || u.remote, boom = !h && dir && (kind === 'blast' || kind === 'heat' || kind === 'mine'); WD.h = null; let q = null;
   if (h) { q = wdFind(u, h.at, h.dir, h.frag ? undefined : h.head || part === 'head'); if (q && wdLimb(q.part)) amount *= 0.7; }
-  u.wdHit = amount; const r = _wdDmg(u, amount, kind, from, part, dir); if (!ghost && u.hp >= hp && u.alive) return r;
+  u.wdHit = amount; const rv = WD.rev, r = _wdDmg(u, amount, kind, from, part, dir); if (!ghost && u.hp >= hp && u.alive) return r;
   if (q) wdAdd(u, q, h);
   else if (boom && amount > 9) for (let i = Math.min(4, 1 + Math.floor(amount / 28)); i > 0; i--) { const p = wdFind(u, wdAim(u, dir), dir); if (p) wdAdd(u, p, { frag: 1 }); }
   if (!ghost && u.alive && kind === 'blast') {
     if (!dir && !from && u.isPlayer && PL.vy < -11) for (const p of amount > 45 ? ['legL', 'legR'] : [pick(['legL', 'legR']), ...(Math.random() < 0.2 ? ['head'] : [])]) wdBreak(u, p, 1);   // a bad fall
+    else if (!boom && u.isPlayer && hp - u.hp > 1) wdMark(u, 'bruise', !dir && !from ? pick(['legL', 'legR']) : null);   // a fall, a knock
     else if (boom && amount > 24) { if (Math.random() < Math.min(0.45, (amount - 34) / 130)) wdBreak(u, 'head', 0, u.m && u.m.arms && wdSegs(u.m)[0]); u.kon = Math.min(1, Math.max(u.kon || 0, 0.35 + amount / 110)); u.kon0 = u.kon; u.konT = WD.t; if (u.isPlayer) { WD.rev++; HUD.msg(Lx({ ru: 'Контузия', uk: 'Контузія', en: 'Concussion' })); } }
   }
+  if (u.isPlayer && u.alive && !ghost && WD.rev === rv && hp - u.hp > 1) wdMark(u, kind === 'fire' || kind === 'heat' ? 'burn' : 'bruise');
   return r;
 };
 const _wdKill = kill; kill = function (u, from, kind) { const was = u.alive; if (was && wdMan(u)) { u.wdDead = WD.t; u.wdOver = (u.wdHit || 0) > 230 || !!u.inVeh || kind === 'fire'; } return _wdKill(u, from, kind); };
@@ -269,11 +275,12 @@ function wdAt(w) {   // the place of a wound on the picture
 }
 function wdDraw(B) {
   const x = wdEl.getContext('2d'), c = wdCut.getContext('2d'), full = (f, col) => { c.setTransform(2, 0, 0, 2, 0, 0); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, WD_W, WD_H); c.fillStyle = c.strokeStyle = '#fff'; wdShape(c); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, WD_W, WD_H); c.globalCompositeOperation = 'source-over'; if (f) f(); };
-  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, wdEl.width, wdEl.height); full(null, 'rgba(10,9,6,.9)'); for (const [a, b] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) x.drawImage(wdCut, a, b);
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, wdEl.width, wdEl.height); full(null, wdWeak(B) >= 2 ? (wdWeak(B) > 2 ? 'rgba(214,30,18,.95)' : 'rgba(150,26,16,.95)') : 'rgba(10,9,6,.9)'); for (const [a, b] of [[-3, 0], [3, 0], [0, -3], [0, 3]]) x.drawImage(wdCut, a, b);
   const g = c.createLinearGradient(0, 0, WD_W, 0); g.addColorStop(0, '#a59d7f'); g.addColorStop(0.5, '#d6cdae'); g.addColorStop(1, '#978f73');
   full(() => { c.strokeStyle = 'rgba(40,34,22,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(34, 104); c.quadraticCurveTo(52, 112, 70, 104); c.moveTo(52, 46); c.lineTo(52, 104); c.moveTo(38, 48); c.lineTo(44, 100); c.moveTo(66, 48); c.lineTo(60, 100); c.moveTo(41.5, 23); c.quadraticCurveTo(52, 31, 62.5, 23); c.moveTo(47, 33.5); c.quadraticCurveTo(52, 37, 57, 33.5); c.stroke(); }, g);
   x.drawImage(wdCut, 0, 0); x.setTransform(2, 0, 0, 2, 0, 0); x.lineCap = 'round'; x.lineJoin = 'round';
   const ln = (col, w, ...p) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.stroke(); };
+  for (const w of B.brs || []) { const [a, b] = wdAt(w), R = 6 + w.n * 2; const q = x.createRadialGradient(a, b, 1, a, b, R); for (const [s, c] of w.k === 'burn' ? [[0, 'rgba(190,40,14,.95)'], [0.6, 'rgba(226,96,30,.8)'], [1, 'rgba(240,150,60,0)']] : [[0, 'rgba(74,30,92,.9)'], [0.6, 'rgba(110,56,110,.7)'], [1, 'rgba(120,90,60,0)']]) q.addColorStop(s, c); x.fillStyle = q; x.beginPath(); x.ellipse(a, b, R * 0.85, R * 1.25, 0, 0, 7); x.fill(); }
   if ((B.kon || 0) > 0.02) {   // concussion: a blast at the side of the head
     const X = 76, Y = 17, R = 11 + 5 * B.kon; for (const [col, k, sh] of [['#5a1206', 1.16, 0], ['#e2480f', 1, 0], ['#ffa21f', 0.7, 0.2], ['#fff3b0', 0.38, 0.4]]) { x.fillStyle = col; x.beginPath(); for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283 + sh, r = R * k * (i % 2 ? 0.52 : 0.85 + 0.3 * wdRnd(i * 3 + 1)); x.lineTo(X + Math.cos(a) * r, Y + Math.sin(a) * r); } x.closePath(); x.fill(); }
     for (const [a, r] of [[2.7, 6], [3.2, 7], [3.7, 6]]) { x.strokeStyle = 'rgba(255,180,60,.9)'; x.lineWidth = 1.6; x.beginPath(); x.arc(X - R - 2, Y + (a - 3.2) * 12, r * 0.6, 2.4, 3.9); x.stroke(); }
@@ -288,9 +295,10 @@ function wdDraw(B) {
 }
 function wdHud(B) {
   const k = B.alive ? 'block' : 'none'; if (wdEl.style.display !== k) wdEl.style.display = wdTx.style.display = k; if (!B.alive) return;
-  const key = WD.rev + '|' + (wdOpen(B) ? Math.floor(WD.t) % 40 : 0) + '|' + CFG.lang + Math.ceil((B.kon || 0) / (B.kon0 || 1) * 20) + '|' + rsKey() + '|' + Object.values(B.wdB || {}).map(q => Math.floor((q.k || 0) * 100)); if (key === WD.key) return; WD.key = key; wdDraw(B);
+  const key = WD.rev + '|' + wdWeak(B) + '|' + (wdOpen(B) ? Math.floor(WD.t) % 40 : 0) + '|' + CFG.lang + Math.ceil((B.kon || 0) / (B.kon0 || 1) * 20) + '|' + rsKey() + '|' + Object.values(B.wdB || {}).map(q => Math.floor((q.k || 0) * 100)); if (key === WD.key) return; WD.key = key; wdDraw(B);
   const out = [], F = wdFx(B); for (const p in B.wdB || {}) out.push(p === 'head' ? skLine(B.wdB[p]) : B.wdB[p].st === 'open' ? `<b>${Lx(WD_PART[p])}: ${Lx({ ru: 'перелом', uk: 'перелом', en: 'broken' })}</b>` : `${Lx(WD_PART[p])}: ${B.wdB[p].med ? Lx({ ru: 'в шине', uk: 'у шині', en: 'splinted' }) : Lx({ ru: 'в самодельной шине', uk: 'у саморобній шині', en: 'home-made splint' })} ${Math.floor((B.wdB[p].k || 0) * 100)}%`);
   const by = {}; for (const w of B.wd || []) if (w.st === 'open') { const q = by[w.part] || (by[w.part] = { n: 0, f: 0, o: 0 }); if (w.out) q.o++; q.n++; if (w.frag && !w.out) q.f++; } for (const p in by) out.push(`<b>${Lx(WD_PART[p])}: ${by[p].f ? Lx({ ru: 'осколок', uk: 'осколок', en: 'splinter' }) : by[p].o ? Lx({ ru: 'рана', uk: 'рана', en: 'wound' }) : Lx({ ru: 'пуля', uk: 'куля', en: 'bullet' })}${by[p].n > 1 ? ' ×' + by[p].n : ''}</b>`);
+  for (const w of B.brs || []) out.push(`${Lx(WD_PART[w.part])}: ${Lx(WD_BR[w.k])}`); { const k = wdWeak(B); if (k) out.push(k > 1 ? `<b>${Lx(WD_WK[k])}</b>` : `<i>${Lx(WD_WK[k])}</i>`); }
   out.unshift(...rsLines()); if ((B.kon || 0) > 0.02) out.push(`<i>${Lx({ ru: 'контузия', uk: 'контузія', en: 'concussion' })} ${Math.ceil(B.kon / (B.kon0 || B.kon) * 20)} ${Lx({ ru: 'мин', uk: 'хв', en: 'min' })}</i>`); if (F.armR >= 1) out.push(`<i>${Lx({ ru: 'стрелять нельзя', uk: 'стріляти не можна', en: 'cannot shoot' })}</i>`); if (F.leg >= 2) out.push(`<i>${Lx({ ru: 'можно только ползти', uk: 'можна лише повзти', en: 'can only crawl' })}</i>`); if (F.open) out.push(`<i>${Lx({ ru: 'кровь идёт: H', uk: 'кров іде: H', en: 'bleeding: H' })}</i>`); wdTx.innerHTML = out.slice(-8).join('<br>');
 }
 
@@ -315,6 +323,7 @@ updatePlayer = function (dt) {
     if (F.bleed && !PL.veh && !PL.ride) { B.hp -= F.bleed * 0.42 * (PL.bandT > 0 ? 0.4 : 1) * dt; if (Math.random() < dt * F.bleed && camera.position.distanceTo(B.pos) < 3) SMOKE.add(B.pos.x + rand(-0.2, 0.2), B.pos.y + 0.5, B.pos.z + rand(-0.2, 0.2), 0, -0.5, 0, 0.5, 0.03, 0.05, 0x6a0d0a, 0x4a0a08, 0.9, 0, 0, 9); if (B.hp <= 0) kill(B, B.lastHit || null, 'bullet'); }
     // health does not come back by itself: a medic, the medic's bag or a field bed
   }
+  if (B.brs && B.brs.length && B.hp >= (B.maxHp || 100) - 0.5) { B.brs = []; WD.rev++; }
   if (B.wd && B.hp >= (B.maxHp || 100) - 0.5 && !F.open && B.wd.length && WD.t - Math.max(...B.wd.map(w => w.t)) > 60) { B.wd.shift(); WD.rev++; }   // an old wound closes
   if (PL.act && PL.bandT > 0 && PL.act.u !== B && PL.act.u.pos.distanceTo(B.pos) > 3.4) { PL.bandT = 0; PL.act = null; }
   if (PL.act && PL.bandT > 0 && !PL.veh && PL.act.u === B) { const up = 1 - PL.bandT / PL.act.T, y = B.pos.y + 0.98; if (camera.position.y < y) camera.position.y = lerp(camera.position.y, y, Math.min(1, up * 7, (1 - up) * 9)); }   // he sits up to see to himself

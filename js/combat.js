@@ -415,7 +415,7 @@ function blast(p, size, radius, dmg, from, kind = 'blast') {
     const c = unitCenter(u, _v2), d = c.distanceTo(p); if (d > radius) continue;
     if (u.kind === 'man' && !u.inVeh && d > 2 && !losClear(_v3.copy(p).add(V3(0, 0.4, 0)), c)) continue;
     const k = (1 - d / radius) ** 1.6;
-    if (isAir(u)) u.hitAt = p;
+    if (u.kind === 'veh') u.hitAt = p;
     damage(u, dmg * k, kind, from, 'body', V3().copy(c).sub(p).normalize());
     if (u.kind === 'man' && !u.alive) u.m.fallDir = -1.45;
   }
@@ -464,7 +464,7 @@ function bulletHit(b, r, pr, end, D) {
   const C = b.C, shooter = b.sh, me = shooter && (shooter.isPlayer || shooter.player);
   if (pr) { impactFx(end, 'metal', D.clone().negate()); hitProj(pr.p, C.dmg * rand(0.85, 1.15), shooter); if (me) HUD.hitMark(pr.p.down ? 2 : 1); }
   else if (r.type === 'unit') {
-    const u = r.u; if (isAir(u)) u.hitAt = end; damage(u, C.dmg * rand(0.85, 1.15), C.kind, shooter, r.part, D);
+    const u = r.u; if (u.kind === 'veh') u.hitAt = end; damage(u, C.dmg * rand(0.85, 1.15), C.kind, shooter, r.part, D);
     impactFx(end, u.kind === 'man' ? 'flesh' : 'metal', D.clone().negate());
     if (me) HUD.hitMark(u.kind === 'man' ? (u.alive ? 1 : 2) : (u.arm >= 2 && C.kind === 'bullet' ? 0 : 1));
   } else impactFx(end, r.type === 'ground' ? 'ground' : 'wall', normalAt(end.x, end.z, V3()));
@@ -747,6 +747,7 @@ function updateProjectiles(dt) {
     } else if (hit || p.t > S.life) {
       if (hit) p.pos.addScaledVector(_v1, hit.t);
       PROJ.splice(i, 1);
+      if (hit && hit.type === 'unit' && hit.u && hit.u.kind === 'veh') hit.u.hitAt = p.pos.clone();
       if (hit && hit.type === 'unit' && hit.u) damage(hit.u, tkHit(p, hit.u, _v1), S.kind, p.owner, 'body', _v1.clone());
       explode(p, p.pos, hit); continue;
     } else p.pos.addScaledVector(p.vel, dt);

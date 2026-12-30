@@ -29,7 +29,7 @@ function skyEnv() {
   AT.pm = AT.pm || new THREE.PMREMGenerator(renderer);
   const sc = new THREE.Scene(), s2 = new THREE.Sky();
   s2.scale.setScalar(100); s2.material = sky.material.clone(); s2.material.uniforms = sky.material.uniforms;
-  s2.material.fragmentShader = skyFull(s2.material.fragmentShader).replace('retColor, 1.0', 'retColor * 0.3, 1.0'); sc.add(s2);
+  s2.material.fragmentShader = skyFull(s2.material.fragmentShader).replace('retColor, 1.0', 'retColor * ' + (0.3 * (CYC.on ? 1 - 0.75 * (CYC.dim || 0) : 1)).toFixed(3) + ', 1.0'); sc.add(s2);
   const rt = AT.pm.fromScene(sc, 0, 0.1, 200);
   if (AT.env) AT.env.dispose();
   AT.env = rt; scene.environment = rt.texture; s2.material.dispose();
@@ -41,7 +41,7 @@ function setAtmo(id) {
   U.sunPosition.value.copy(SUN_DIR).multiplyScalar(1000); U.turbidity.value = A.turb; U.rayleigh.value = A.ray; U.mieCoefficient.value = A.mie; U.mieDirectionalG.value = A.mieG;
   sun.color.setHex(A.col); sun.intensity = A.int;
   hemi.color.setHex(A.hs); hemi.groundColor.setHex(A.hg); hemi.intensity = A.hi;
-  renderer.toneMappingExposure = A.exp; U.skyK.value = 1;
+  renderer.toneMappingExposure = A.exp; U.skyK.value = 1; U.ovc.value = 0;
   AT.fogC0 = scene.fog.color.getHex(); AT.fogD0 = scene.fog.density;   // the day and the weather of the big war start from these
   if (typeof FOGD !== 'undefined') FOGD.value = scene.fog.density;
   skyEnv();
@@ -181,7 +181,7 @@ function cycleUpdate(dt) {
   for (const q in a) W[q] = lerp(a[q], b[q], k);
   const dust = CYC.kind === 'dust' ? W.pr : 0;
   if (dust) { W.fog += dust * 2; W.pr = 0; }
-  CYC.cloud = W.cloud;
+  CYC.cloud = W.cloud; CYC.dim = W.dim;
   // the sun climbs, crosses the sky and sets; the moon takes the light at night
   const A = AT.cur, ph = CYC.p * Math.PI * 2, az0 = Math.atan2(A.sun[2], A.sun[0]);
   const y = clamp(-Math.cos(ph) * 0.92 + 0.28, -0.98, 0.78), hz = Math.sqrt(1 - y * y), az = az0 + ph - Math.PI;
@@ -191,16 +191,17 @@ function cycleUpdate(dt) {
   const dusk = (1 - smooth(0.04, 0.4, y)) * smooth(-0.16, 0.0, y);
   const sunUp = y > -0.02;
   SUN_DIR.copy(sunUp ? _cs : _cm);
-  if (sunUp) { _cc.setHex(A.col).lerp(_cc2.setHex(0xff7a3c), dusk * 0.85); sun.color.copy(_cc); sun.intensity = A.int * day * (1 - W.dim * 0.85); }
+  if (sunUp) { _cc.setHex(A.col).lerp(_cc2.setHex(0xff7a3c), dusk * 0.85); sun.color.copy(_cc); sun.intensity = A.int * day * (1 - Math.min(0.93, W.dim * 1.65)); }
   else { sun.color.setHex(0x8ea6d8); sun.intensity = NIGHT.moon * night * (1 - W.dim * 0.7); }
   const U = sky.material.uniforms;
   U.sunPosition.value.copy(_cs).multiplyScalar(1000); U.turbidity.value = A.turb + W.dim * 8; U.rayleigh.value = A.ray * (1 + W.dim * 0.8);
-  U.skyK.value = SKYK.base * (1 - SKYK.noon * smooth(0.5, 0.78, y)) * (1 - SKYK.grey * W.dim);   // no white-out at noon or under cloud
+  U.skyK.value = SKYK.base * (1 - SKYK.noon * smooth(0.5, 0.78, y)) * (1 - SKYK.grey * W.dim); { const ov = smooth(0.6, 0.92, W.cloud) * 0.94; U.ovc.value = ov; const g = (0.02 + 0.98 * tw) * (1 - W.dim * 0.75); U.ovcC.value.setRGB(0.5 * g, 0.535 * g, 0.58 * g); }   // no white-out at noon or under cloud
   hemi.intensity = A.hi * (NIGHT.amb + (1 - NIGHT.amb) * tw) * (1 - W.dim * 0.3);
   hemi.color.setHex(A.hs).lerp(_cc2.setHex(0x1c2742), 1 - tw); hemi.groundColor.setHex(A.hg).lerp(_cc2.setHex(0x0e0e12), 1 - tw);
-  renderer.toneMappingExposure = A.exp * (1 + NIGHT.exp * (1 - tw)) * (1 + 0.2 * W.dim);
+  renderer.toneMappingExposure = A.exp * (1 + NIGHT.exp * (1 - tw)) * (1 - 0.12 * W.dim);
   // fog: greyer in bad weather, sandy in a dust storm, red at sunset, near black at night
   _cc.setHex(AT.fogC0).lerp(_cc2.setHex(0x9aa0a6), W.dim * 0.5);
+  { const g = 0.7 - 0.42 * W.dim; _cc.lerp(_cc2.setRGB(0.97 * g, g, 1.05 * g), U.ovc.value * (1 - dust)); }   // the far hills melt into the same grey as the sky
   if (dust) _cc.lerp(_cc2.setHex(0xc4a070), dust * 0.8);
   _cc.lerp(_cc2.setHex(0xc98a62), dusk * 0.35).lerp(_cc2.setHex(0x05070c), (1 - tw) * 0.97);
   scene.fog.color.copy(_cc); scene.fog.density = AT.fogD0 * drawFog() * W.fog * (1 + 0.4 * (1 - tw));
