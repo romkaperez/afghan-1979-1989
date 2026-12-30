@@ -2,9 +2,10 @@
 // ======================= THE WAR AFTER THE NUCLEAR WAR =======================
 // At 100% escalation everybody gets a gas mask and digs in: four floors down. Whoever sits on the third floor or deeper when the last
 // bomb goes off lives through it and may go on ("Continue" on the last screen; there is no way here from the menu). Above, the dust
-// settles slowly (exped.js): brown haze, a mask on every face. Only tanks with sealed hulls still run, the T-62 and the M60; no aircraft, no
+// settles slowly (exped.js): brown haze, a mask on every face. Only tanks with sealed hulls still run, the T-62 and T-64, the M60 and M1; no aircraft, no
 // lorries. The medics stay underground by their field beds. Now and then acid rain falls: whoever has no roof over him burns.
-const AF = { can: false, need: 3, max: 4, dose: 0.6, men: 600, tickets: 900, tank: { sov: 't62', muj: 'm60' }, tanks: 6, t: 0, bt: 0, warn: 25, at: null, geo: null };
+const AF = { can: false, need: 3, max: 4, dose: 0.6, men: 600, tickets: 900, tank: { sov: ['t62', 't64'], muj: ['m60', 'm1'] }, tanks: 6, t: 0, bt: 0, warn: 25, at: null, geo: null };
+const afTank = u => (AF.tank[u.side] || []).includes(u.type);   // sealed against the dust
 const afFloor = p => digRoomOf(p) ? clamp(Math.floor((groundH(p.x, p.z) - p.y) / PIT_DEPTH.dug + 0.15), 1, AF.max) : 0;   // which floor of a dugout he is on, 0 on the ground
 const afWet = () => { const R = afOn() && MISSION.nk.rain; return !!R && (R.on || R.t < AF.warn); };
 const AF_TX = {
@@ -83,7 +84,7 @@ function afRise() {
 }
 function afJoin(late) {   // a guest: the host's units come over the network, only his own are his business
   const M = MISSION, K = M && M.nk; if (!K || K.aft || !late && GAME.state !== 'end') return; if (!late) afFall(); afWorld(M, K, { on: !!AF.net[0], t: AF.net[1], k: 0, said: false });
-  for (const u of UNITS.slice()) if (u.own && u.kind === 'veh' && u.alive && u !== PL.veh && u.type !== AF.tank[u.side]) { u.hp = 0; kill(u, null, 'blast'); } if (!late) afRise();
+  for (const u of UNITS.slice()) if (u.own && u.kind === 'veh' && u.alive && u !== PL.veh && !afTank(u)) { u.hp = 0; kill(u, null, 'blast'); } if (!late) afRise();
 }
 function afGo() {
   const M = MISSION, K = M && M.nk; if (!K || !AF.can || GAME.state !== 'end') return; afFall();
@@ -94,11 +95,11 @@ function afGo() {
     if (u.isPlayer || u.remote) continue; const near = Math.hypot(u.pos.x - me.x, u.pos.z - me.z) < 900;
     if (u.kind === 'man') { if (u.alive && (u.inVeh || afFloor(u.pos) < AF.need)) { if (near && !u.inVeh && !(u.ai && u.ai.sh)) { u.hp = 0; kill(u, null, 'blast'); } else removeUnit(u); } else if (u.alive) u.rad = 0; continue; }
     if (!u.alive || !u.S) continue;
-    if (u.type === AF.tank[u.side] && tk[u.side].length < AF.tanks) { u.hp = Math.min(u.hp, u.maxHp * 0.7); tk[u.side].push(u); continue; }
+    if (afTank(u) && tk[u.side].length < AF.tanks) { u.hp = Math.min(u.hp, u.maxHp * 0.7); tk[u.side].push(u); continue; }
     if (u.cls === 'static' && !u.S.aa && !u.S.arty && !u.post) continue;
     if (near && !isAir(u)) { u.hp = 0; kill(u, null, 'blast'); } else removeUnit(u);
   }
-  for (const s of ['sov', 'muj']) { const t = AF.tank[s]; M.slots[s] = Array.from({ length: Math.max(2, tk[s].length) }, (_, i) => ({ type: t, kind: 'veh', u: tk[s][i] || null, t: 4 + i * 9, once: !tk[s][i] })); for (const u of tk[s]) { u.ai.path = null; u.ai.go = false; } }   // two at least stood in a shelter; none is replaced
+  for (const s of ['sov', 'muj']) { const t = AF.tank[s]; M.slots[s] = Array.from({ length: Math.max(2, tk[s].length) }, (_, i) => ({ type: tk[s][i] ? tk[s][i].type : t[i % t.length], kind: 'veh', u: tk[s][i] || null, t: 4 + i * 9, once: !tk[s][i] })); for (const u of tk[s]) { u.ai.path = null; u.ai.go = false; } }   // two at least stood in a shelter; none is replaced
   M.dropT = { sov: 1e9, muj: 1e9 }; M.raidT = { sov: 1e9, muj: 1e9 }; M.tickets = { sov: AF.tickets, muj: AF.tickets };
   afSquads(M); exFirst();
   afRise();
@@ -119,10 +120,10 @@ for (const f of ['evacCall', 'reinCall', 'supCall', 'artyCall', 'towCall', 'call
   window[f] = function (...a) { if (!afOn()) return old.apply(this, a); PL.callMap = PL.evacMap = null; if (!quiet) HUD.msg(afT('no')); return null; };
 }
 const _afStrike = strikeShow; strikeShow = function (on) { if (on && afOn()) { HUD.msg(afT('no')); return; } return _afStrike(on); };
-const _afReady = vehReady; vehReady = function (t) { return _afReady(t) && (!afOn() || t === 'foot' || t === AF.tank[MISSION.side]); };
+const _afReady = vehReady; vehReady = function (t) { return _afReady(t) && (!afOn() || t === 'foot' || AF.tank[MISSION.side].includes(t)); };
 const _afJets = nkLoadout; nkLoadout = function () { if (!afOn()) _afJets(); };   // no bombers among the choices
 const _afRender = renderLoadout;
-renderLoadout = function () { if (!afOn()) return _afRender(); const s = GAME.side, l = VEH_CHOICE[s]; VEH_CHOICE[s] = ['foot', AF.tank[s]]; try { _afRender(); } finally { VEH_CHOICE[s] = l; } };
+renderLoadout = function () { if (!afOn()) return _afRender(); const s = GAME.side, l = VEH_CHOICE[s]; VEH_CHOICE[s] = ['foot', ...AF.tank[s]]; try { _afRender(); } finally { VEH_CHOICE[s] = l; } };
 const _afRule = nkRule; nkRule = function (M, K, dt) { if (!K.aft) _afRule(M, K, dt); };
 
 // ---- the dust and the rain ----
@@ -131,7 +132,7 @@ const afDry = u => !!(foLevel(u.pos) || foRoof(u));
 const _afPlayer = foPlayer;
 foPlayer = function (K, T) {
   if (!K.aft) return _afPlayer(K, T); const B = PL.body; if (!B || !B.alive) { FO.k = 0; return; } PL.hasMask = true;
-  const V = PL.veh || PL.ride, shut = V && V.type === AF.tank[V.side], lv = FO.lv = V ? 0 : foLevel(B.pos), roof = lv || !V && foRoof(B), wet = K.rain.k > 0.4 && !roof && !shut, m = PL.mask, safe = MISSION.t - K.spawnT < 10 || CHEAT.god; AF.wet = wet; AF.in = !!(roof || shut);
+  const V = PL.veh || PL.ride, shut = V && afTank(V), lv = FO.lv = V ? 0 : foLevel(B.pos), roof = lv || !V && foRoof(B), wet = K.rain.k > 0.4 && !roof && !shut, m = PL.mask, safe = MISSION.t - K.spawnT < 10 || CHEAT.god; AF.wet = wet; AF.in = !!(roof || shut);
   const d = (shut ? 0 : lv ? FO_IN[lv] : roof ? 0.25 : 1) * (exClear() ? 0 : exDust()); FO.k = safe ? 0 : d * (m ? 0.02 : 0.35) + (wet ? m ? 0.4 : 0.6 : 0);
   PL.dust = clamp(PL.dust + (wet && !safe ? 0.008 : -0.004) * T, 0, 1);
   if (AU.ctx) for (let i = 0; i < (d * 3 + (wet ? 9 : 0)) * T * 2; i++) burst(AU.master, anow() + Math.random() * T, 'highpass', 3500, 1, 0.012, 0.14, 0.001);

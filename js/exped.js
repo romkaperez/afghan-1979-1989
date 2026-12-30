@@ -78,7 +78,7 @@ function exLaunch(s) {
   const fit = q => q.men.filter(u => u.alive && !u.mjob && u.ai && u.ai.sh && u.ai.sh.st === 'sit' && !((u.rad || 0) >= 0.8) && u.hp > 60).sort((a, b) => !!a.medic - !!b.medic);
   let L = WAR.sq.filter(q => q.side === s && !q.ex && q.n >= 7 && !((q.exAt || 0) > t) && (!q.real || fit(q).length >= EX.n)); if (WAR.sq.some(q => q.ex && q.side === s && nr(q))) L = L.filter(q => !nr(q)); if (!L.length || !M.pts.length) return null;
   const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z); let T = null, h = null;
-  if (Math.random() < 0.45) { const K = UNITS.filter(u => u.kind === 'veh' && u.type === AF.tank[s] && u.side === s && exTank(u) && !u.afEx && !u.playerVeh); if (K.length) { T = pick(K); h = L.filter(q => far(q, T.pos) < 900).sort((a, b) => far(a, T.pos) - far(b, T.pos))[0]; if (!h) T = null; } }
+  if (Math.random() < 0.45) { const K = UNITS.filter(u => u.kind === 'veh' && afTank(u) && u.side === s && exTank(u) && !u.afEx && !u.playerVeh); if (K.length) { T = pick(K); h = L.filter(q => far(q, T.pos) < 900).sort((a, b) => far(a, T.pos) - far(b, T.pos))[0]; if (!h) T = null; } }
   if (!h && Math.random() < 0.4) { const N = L.filter(q => warObsGap(q.x, q.z) < 900); if (N.length) h = pick(N); } if (!h) h = pick(L);
   const P = M.pts.map(p => [p, far(p, h)]).filter(p => p[1] < 2200 && p[1] > 60).sort((a, b) => (a[0].owner === s ? 900 : 0) + a[1] - (b[0].owner === s ? 900 : 0) - b[1])[0], g = P ? warSpot(P[0].x, P[0].z, P[0].r * 0.6) : warSpot(h.x + rand(-450, 450), h.z + rand(-450, 450), 80);
   const q = warSquad(s, h.x, h.z, EX.n, 'push'); q.ex = { home: h, T, st: 'up', t, x: g.x, z: g.z, hx: h.x, hz: h.z, wet: false, say: 0 }; q.pt = P ? P[0] : null; q.hold = 1e9; q.food = h.food; q.ammo = h.ammo; if (T) T.afEx = q;
@@ -135,7 +135,8 @@ updateMan = function (u, dt) {
     const T = S.T; if (!exTank(T)) { exDown(u); return _exMan(u, dt); }
     if (!S.on) { if (Math.hypot(T.pos.x - u.pos.x, T.pos.z - u.pos.z) < 5.6) S.on = true; else { walkTo(u, T.pos.x, T.pos.z, 4, dt); return exDraw(u, dt, false, u.moveYaw || u.yaw); } }
     T.reload = Math.max(T.reload || 0, 0.6); T.mgT = Math.max(T.mgT || 0, 0.6);   // it does not fire over their heads
-    const s = EX_SEAT[S.i % 5], y = T.S.hy || EX.deck; _exV.set(s[0], y, s[1]); T.root.updateMatrixWorld(); u.pos.copy(T.root.localToWorld(_exV)); u.spd = 0; u.crouch = true; u.vel.set(0, 0, 0); return exDraw(u, dt, true, T.yaw + (s[0] < 0 ? 1.1 : -1.1));
+    const R = T.S.roof, s = (R ? R.at : EX_SEAT)[S.i % 5]; _exV.set(s[0], R ? R.y : T.S.hy || EX.deck, s[1]); T.root.updateMatrixWorld(); u.pos.copy((R ? T.m.turret : T.root).localToWorld(_exV));   // on the engine deck, or on the long roof of an M1's turret
+    u.spd = 0; u.crouch = true; u.vel.set(0, 0, 0); return exDraw(u, dt, true, T.yaw + (s[0] < 0 ? 1.1 : -1.1));
   }
   if (u.hitT < 2 || u.ai.sh || !exOut(u) || GAME.t - W.t0 > 45) { u.afW = null; u.afClean = true; return _exMan(u, dt); }
   if (Math.hypot(W.x - u.pos.x, W.z - u.pos.z) > 0.7) { walkTo(u, W.x, W.z, 2.6, dt); u.pos.y = heightAt(u.pos.x, u.pos.z); return exDraw(u, dt, false, u.moveYaw || u.yaw); }

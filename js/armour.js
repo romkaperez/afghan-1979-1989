@@ -132,6 +132,7 @@ function d2BoxPlain(g, x, y, z) { part(g, BOX(1.5, 0.28, 0.5), M.tarp, x, y + 0.
 
 VSPEC.t64 = { cls: 'tank', arm: 3, hp: 1050, build: buildT64, gun: 'shell115', mg: true, maxV: 15, acc: 3.8, turn: 0.62, tr: 0.95, front: 0.55, auto: true, rel: 7, snd: 1.15 };
 VSPEC.m1 = { cls: 'tank', arm: 3, hp: 1150, build: buildM1, gun: 'shell115', mg: true, maxV: 18, acc: 4.6, turn: 0.65, tr: 1.15, front: 0.52, rel: 5.8, snd: 1.45 };
+VSPEC.t64.hy = 1.25; VSPEC.m1.roof = { y: 2.1, at: [[-1.0, 2.1], [1.0, 2.1], [-0.35, 2.3], [0.4, 2.3], [-1.05, 1.2]] };   // where men ride on it (exped.js)
 const AM_HOW = p => ({ p, n: 1, rate: 4, reload: 11, range: 7500, spread: 13, tof: 340 });
 VSPEC.asu85 = { cls: 'ifv', arm: 1, hp: 480, build: buildASU85, gun: 'how', mg: true, maxV: 14, acc: 3.6, turn: 0.75, tr: 0.5, spg: true, arc: 0.26, rel: 5.5 };
 VSPEC.m109 = { cls: 'ifv', arm: 1, hp: 500, build: buildM109, gun: 'how', mg: true, how: AM_HOW('h155'), maxV: 14, acc: 3.2, turn: 0.6, tr: 0.8, spg: true, rel: 9 };
