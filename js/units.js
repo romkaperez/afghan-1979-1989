@@ -484,8 +484,9 @@ function updateAir(u, dt) {
   A.t -= dt;
   if (u.cls === 'heli') {
     if (A.t <= 0 && u.S.gun) { A.t = rand(0.8, 1.4); A.target = findTarget(u, 900, t => !isAir(t) || t.cls === 'heli'); }
-    const T = A.target && A.target.alive ? A.target : null;
-    if (A.lz) transportHeli(u, dt, ground);
+    const T = u.S.gun && A.target && A.target.alive ? A.target : null;   // a transport has no gun: no attack runs
+    if (A.hov) snHover(u, dt);   // js/hsniper.js
+    else if (A.lz) transportHeli(u, dt, ground);
     else if (A.route) {   // transport: fly the route, land at the end
       const wp = A.route[A.ri]; if (wp) { const want = V3(wp.x, ground + (A.alt || 60), wp.z); airMove(u, dt, want, u.S.maxV * 0.8); if (Math.hypot(wp.x - u.pos.x, wp.z - u.pos.z) < 60) A.ri++; } else { u.speed *= 1 - dt; airMove(u, dt, V3(u.pos.x, heightAt(u.pos.x, u.pos.z) + 40, u.pos.z), 0); }
     } else if (T) {
@@ -499,8 +500,8 @@ function updateAir(u, dt) {
         if (d < 230) { A.breakT = rand(5, 8); const a = u.yaw + rand(-1, 1); A.bx = -Math.sin(a) * 900; A.bz = -Math.cos(a) * 900; }
       }
     } else {   // circle the area it guards
-      const c = A.center || u.pos; A.ang = (A.ang || 0) + dt * 0.12;
-      airMove(u, dt, V3(c.x + Math.cos(A.ang) * 350, ground + (A.alt || 90), c.z + Math.sin(A.ang) * 350), u.S.maxV * 0.6);
+      const c = A.center || u.pos, R = A.rad || 350; A.ang = (A.ang || 0) + dt * (A.rate || 0.12);
+      airMove(u, dt, V3(c.x + Math.cos(A.ang) * R, ground + (A.alt || 90), c.z + Math.sin(A.ang) * R), u.S.maxV * (Math.hypot(c.x - u.pos.x, c.z - u.pos.z) > R + 250 ? 0.95 : 0.6));
     }
   } else if (A.dz) transportPlane(u, dt, ground);
   else if (u.S.high) {   // a bomber: level flight high above the target, a stick of bombs that walks across the point
