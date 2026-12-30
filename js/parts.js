@@ -160,6 +160,7 @@ const PM_MAT = new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexShader: 
 // the machine seen from above, once for each kind: the hull and the turret apart, only their light and shade
 function pmBase(u) {
   if (PM.base[u.type]) return PM.base[u.type]; const m = u.m, W = PM.W * 2, H = PM.H * 2, root = u.root, C = root.clone(true), src = [], dst = []; root.traverse(o => src.push(o)); C.traverse(o => dst.push(o)); const twin = o => o ? dst[src.indexOf(o)] : null;
+  for (const [o, g, v] of u.torn || []) { const q = twin(o); if (q) { q.geometry = g; q.visible = v; } }   // drawn whole even if this one has lost a wing
   C.position.set(0, 0, 0); C.rotation.set(0, 0, 0); C.visible = true; const T = twin(m.turret), G = twin(m.gun), skip = new Set([twin(m.cock), twin(m.disc)]); if (T) T.rotation.y = 0; if (G) G.rotation.x = 0;
   const kill = []; C.traverse(o => { if (o === C) return; if (skip.has(o) || !o.visible || o.isPoints || o.isLine || o.isSprite || o.isLight || o.isMesh && (Array.isArray(o.material) || o.material.transparent && o.material.opacity < 0.35 || o.material.blending === THREE.AdditiveBlending)) kill.push(o); }); for (const o of kill) if (o.parent) o.parent.remove(o);
   C.traverse(o => { if (o.isMesh) { o.material = PM_MAT; o.castShadow = false; o.frustumCulled = false; o.onBeforeRender = () => {}; o.layers.set(0); } }); C.updateMatrixWorld(true);
@@ -177,7 +178,7 @@ function pmState(u) {
   return { wl: D.tipL ? Math.max(0.6, Math.min(0.99, f(D.wl, 0.4))) : f(D.wl, 0.4), wr: D.tipR ? Math.max(0.6, Math.min(0.99, f(D.wr, 0.4))) : f(D.wr, 0.4), tail: D.tailSoft ? Math.max(0.6, f(D.tail, 0.32)) : f(D.tail, 0.32), eng: D.engOut >= 1 ? 1 : Math.max(D.engOut ? 0.6 : 0, Math.min(0.9, f(D.eng, 0.3))), pil: D.pil || 0, fuel: D.fuel || 0, rot: D.rot || 0, fire: D.fire || 0, tipL: D.tipL || 0, tipR: D.tipR || 0 };
 }
 function pmTint(u, B, a, zone, hold) {   // light and shade into colours, with a dark edge round it
-  const { W, H, sc, cz } = B, c = hold || document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), I = x.createImageData(W, H), D = I.data;
+  const { W, H, sc, cz } = B, c = hold || document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), I = x.createImageData(W, H), D = I.data, Z = (i, y) => zone((i - W / 2) / sc, (y - H / 2) / sc + cz); a = a.slice(); for (let y = 0, k = 0; y < H; y++) for (let i = 0; i < W; i++, k++) if (a[k] && !Z(i, y)) a[k] = 0;   // what has been shot off is not there
   for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const k = y * W + i, l = a[k], o = k * 4; if (l) { const q = zone((i - W / 2) / sc, (y - H / 2) / sc + cz); if (!q) { D[o + 3] = 0; continue; } const e = l / 205; D[o] = q[0] * e; D[o + 1] = q[1] * e; D[o + 2] = q[2] * e; D[o + 3] = 245; }
     else if (i > 2 && y > 2 && i < W - 3 && y < H - 3 && (a[k - 1] || a[k + 1] || a[k - W] || a[k + W] || a[k - 3] || a[k + 3] || a[k - 3 * W] || a[k + 3 * W] || a[k - 2 - 2 * W] || a[k + 2 + 2 * W] || a[k + 2 - 2 * W] || a[k - 2 + 2 * W])) { D[o] = 12; D[o + 1] = 10; D[o + 2] = 7; D[o + 3] = 225; } }
   x.putImageData(I, 0, 0); return c;
@@ -186,8 +187,8 @@ function pmDraw(u) {
   const B = pmBase(u), P = pmState(u), air = isAir(u), h = u.m.half, L = pmLay(u), hull = pmCol(1 - u.hp / u.maxHp < 0.25 ? 0 : 1 - u.hp / u.maxHp < 0.6 ? 0.2 : 0.7), { W, H, sc, cz } = B;
   const sk = [u.type, Object.values(P).map(v => typeof v === 'number' ? v >= 1 ? 3 : v >= 0.5 ? 2 : v > 0.08 ? 1 : 0 : 0).join(''), hull[0]].join();
   if (PM.sk !== sk) {
-    PM.sk = sk; const wx = Math.max(0.9, h.x * 0.13), pl = u.cls === 'plane', trk = pmTrk(u), C = {}; for (const k of ['wl', 'wr', 'tail', 'trL', 'trR', 'gun', 'tur']) C[k] = pmCol(P[k] || 0);
-    PM.c1 = pmTint(u, B, B.hull, air ? (x, z) => pl && Math.abs(x) > wx && z < h.z * 0.55 ? (P.tipL && x < -h.x * 0.55 || P.tipR && x > h.x * 0.55 ? null : x < 0 ? C.wl : C.wr) : z > h.z * (pl ? 0.58 : 0.3) ? C.tail : hull : (x, z) => Math.abs(x) > h.x * (trk ? 0.62 : 0.7) && Math.abs(z) < h.z * 1.02 ? (x < 0 ? C.trL : C.trR) : hull, PM.c1);
+    PM.sk = sk; const pl = u.cls === 'plane', trk = pmTrk(u), C = {}; for (const k of ['wl', 'wr', 'tail', 'trL', 'trR', 'gun', 'tur']) C[k] = pmCol(P[k] || 0);
+    PM.c1 = pmTint(u, B, B.hull, air ? (x, z) => pl && airWing(h, x, z) ? (P.tipL && x < -h.x * 0.55 || P.tipR && x > h.x * 0.55 ? null : x < 0 ? C.wl : C.wr) : z > h.z * (pl ? 0.58 : 0.3) ? C.tail : hull : (x, z) => Math.abs(x) > h.x * (trk ? 0.62 : 0.7) && Math.abs(z) < h.z * 1.02 ? (x < 0 ? C.trL : C.trR) : hull, PM.c1);
     if (B.tur) PM.c2 = pmTint(u, B, B.tur, (x, z) => z < B.pz - Math.max(0.55, h.x * 0.6) && Math.abs(x - B.px) < h.x * 0.35 ? C.gun : C.tur, PM.c2);
   }
   const x = pmEl.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.drawImage(PM.c1, 0, 0); const at = q => [W / 2 + q[0] * h.x * sc, H / 2 + (q[1] * h.z - cz) * sc], s = 11;

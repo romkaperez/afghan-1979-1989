@@ -145,13 +145,14 @@ function damage(u, amount, kind, from, part = 'body', dir = null) {
 // ---- aircraft damage by part, as in War Thunder: each wing, the tail and the engine take their own hits ----
 // A wing loses its tip first (the aircraft rolls towards it and needs more speed to fly), then the whole wing;
 // a hit engine catches fire and loses power; a shot-through tail goes soft and then comes off.
+// what belongs to a wing: a swept one reaches back beside the tail
+function airWing(h, x, z) { const a = Math.abs(x); return a > Math.max(0.9, h.x * 0.13) && (z < h.z * 0.55 || a > h.x * 0.62); }
 function partHit(u, dmg, from, at) {
   const D = u.dmg || (u.dmg = { wl: 0, wr: 0, tail: 0, eng: 0, tipL: 0, tipR: 0, fire: 0, engOut: 0, tailSoft: 0 });
   u.root.updateMatrixWorld(true);
   const p = u.root.worldToLocal(V3().copy(at)), h = u.m.half, plane = u.cls === 'plane', H = u.maxHp, me = u.player || u.isPlayer;
-  const wingX = Math.max(0.9, h.x * 0.13);
   let part;
-  if (plane && Math.abs(p.x) > wingX && p.z < h.z * 0.55) part = p.x < 0 ? 'wl' : 'wr';
+  if (plane && airWing(h, p.x, p.z)) part = p.x < 0 ? 'wl' : 'wr';
   else if (p.z > h.z * (plane ? 0.58 : 0.3)) part = 'tail';
   else part = Math.random() < (plane ? 0.4 : 0.3) ? 'eng' : null;
   if (!part) return;
@@ -160,7 +161,7 @@ function partHit(u, dmg, from, at) {
     const s = part === 'wl' ? -1 : 1, tip = s < 0 ? 'tipL' : 'tipR';
     if (D[part] > H * 0.4) { if (me) HUD.msg(tr('wingLost')); u.shotWing = true; kill(u, from, s < 0 ? 'wingL' : 'wingR'); return; }
     if (D[part] > H * 0.18 && !D[tip]) {
-      D[tip] = 1; const w = tearOff(u, q => q.x * s > h.x * 0.55, 5); if (!w) D[tip] = 0.5;   // a model with no outer wing to lose still flies worse
+      D[tip] = 1; const w = tearOff(u, q => q.x * s > h.x * 0.55 && airWing(h, q.x, q.z), 5); if (!w) D[tip] = 0.5;   // a model with no outer wing to lose still flies worse
       explosionFx(u.root.localToWorld(V3(s * h.x * 0.6, u.m.cy, 0)), 1.2, true);
       if (me) { HUD.msg(tr('tipLost')); SND.beep(420, 0.25); COCKPIT.say('dmg'); }
     }
@@ -216,6 +217,21 @@ function kill(u, from, kind) {
 const WRECKS = [];
 const _bm = new THREE.Matrix4(), _bi = new THREE.Matrix4(), _bp = V3(), _bq = new THREE.Quaternion(), _be = new THREE.Euler();
 // split the triangles of `u`'s model whose centre (in the model's frame) passes `test` off into a piece that flies on by itself
+const _tv = [V3(), V3(), V3()];
+// a triangle the edge of the break runs through is halved until the pieces are small: the break is clean, no long spikes stay on
+function tearSplit(g0, t, M, test, keep, cut) {
+  const names = Object.keys(g0.attributes), vert = i => { const v = {}; for (const k of names) { const a = g0.attributes[k], s = a.itemSize; v[k] = Array.from(a.array.subarray(i * s, (i + 1) * s)); } v.p = V3(...v.position).applyMatrix4(M); v.in = !!test(v.p); return v; };
+  const mid = (a, b) => { const v = {}; for (const k of names) v[k] = a[k].map((q, i) => (q + b[k][i]) / 2); v.p = V3().addVectors(a.p, b.p).multiplyScalar(0.5); v.in = !!test(v.p); return v; };
+  const go = (a, b, c, n) => {
+    const ab = a.p.distanceToSquared(b.p), bc = b.p.distanceToSquared(c.p), ca = c.p.distanceToSquared(a.p), l = Math.max(ab, bc, ca);
+    if (a.in === b.in && b.in === c.in) { (a.in ? cut : keep).push(a, b, c); return; }
+    if (n <= 0 || l < 0.05) { (test(V3().add(a.p).add(b.p).add(c.p).divideScalar(3)) ? cut : keep).push(a, b, c); return; }
+    if (l === ab) { const m = mid(a, b); go(a, m, c, n - 1); go(m, b, c, n - 1); } else if (l === bc) { const m = mid(b, c); go(a, b, m, n - 1); go(a, m, c, n - 1); } else { const m = mid(c, a); go(a, b, m, n - 1); go(m, b, c, n - 1); }
+  };
+  go(vert(t), vert(t + 1), vert(t + 2), 12);
+}
+// repaired: the lost pieces are back on the model
+function airMend(u) { if (!u.torn) return; for (const [o, g, v] of u.torn) { if (o.geometry !== g) o.geometry.dispose(); o.geometry = g; o.visible = v; } u.torn = null; u.m.pts = null; }
 function tearOff(u, test, kick = 6) {
   const root = u.root; root.updateMatrixWorld(true); _bi.copy(root.matrixWorld).invert();
   const g = new THREE.Group(); g.position.setFromMatrixPosition(root.matrixWorld); g.quaternion.setFromRotationMatrix(root.matrixWorld);
@@ -225,25 +241,30 @@ function tearOff(u, test, kick = 6) {
     const g0 = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry, P = g0.attributes.position;
     if (!P || P.count > 90000 || g0.attributes.position.isInterleavedBufferAttribute) continue;
     _bm.multiplyMatrices(_bi, o.matrixWorld);
-    const keep = [], cut = [];
+    const keep = [], cut = [], kx = [], cx = []; let pr = null;   // a propeller goes as a whole or stays as a whole
+    if (u.m.props) for (let q = o; q && q !== root; q = q.parent) if (u.m.props.includes(q)) { pr = !!test(q.getWorldPosition(V3()).applyMatrix4(_bi)); break; }
     for (let t = 0; t + 2 < P.count; t += 3) {
+      if (pr !== null) { if (pr) { cut.push(t); box.expandByPoint(_bp.fromBufferAttribute(P, t).applyMatrix4(_bm)); } else keep.push(t); continue; }
+      let n = 0; for (let j = 0; j < 3; j++) if (test(_tv[j].fromBufferAttribute(P, t + j).applyMatrix4(_bm))) n++; if (n && n < 3) { tearSplit(g0, t, _bm, test, kx, cx); continue; }
       _bp.set((P.getX(t) + P.getX(t + 1) + P.getX(t + 2)) / 3, (P.getY(t) + P.getY(t + 1) + P.getY(t + 2)) / 3, (P.getZ(t) + P.getZ(t + 1) + P.getZ(t + 2)) / 3).applyMatrix4(_bm);
       if (test(_bp)) { cut.push(t); box.expandByPoint(_bp); } else keep.push(t);
     }
-    if (!cut.length) continue;
-    const pick = idx => {
+    for (const v of cx) box.expandByPoint(v.p);
+    if (!cut.length && !cx.length) continue;
+    const pick = (idx, ex) => {
       const ng = new THREE.BufferGeometry();
       for (const k in g0.attributes) {
-        const a = g0.attributes[k], s = a.itemSize, arr = new a.array.constructor(idx.length * 3 * s);
-        for (let j = 0; j < idx.length; j++) arr.set(a.array.subarray(idx[j] * s, (idx[j] + 3) * s), j * 3 * s);
+        const a = g0.attributes[k], s = a.itemSize, arr = new a.array.constructor((idx.length * 3 + ex.length) * s);
+        for (let j = 0; j < idx.length; j++) arr.set(a.array.subarray(idx[j] * s, (idx[j] + 3) * s), j * 3 * s); for (let j = 0; j < ex.length; j++) arr.set(ex[j][k], (idx.length * 3 + j) * s);
         ng.setAttribute(k, new THREE.BufferAttribute(arr, s, a.normalized));
       }
       return ng;
     };
     // the model's geometry may be shared with other aircraft of its type: give this one its own copy, never change the shared one
-    if (keep.length) o.geometry = pick(keep); else o.visible = false;
-    const pm = new THREE.Mesh(pick(cut), o.material); pm.castShadow = true; pm.userData.own = true;
-    pm.matrixAutoUpdate = false; pm.matrix.copy(_bm); g.add(pm); tris += cut.length;
+    if (!u.torn) u.torn = []; if (!u.torn.some(q => q[0] === o)) u.torn.push([o, o.geometry, o.visible]);
+    if (keep.length || kx.length) o.geometry = pick(keep, kx); else o.visible = false;
+    const pm = new THREE.Mesh(pick(cut, cx), o.material); pm.castShadow = true; pm.userData.own = true;
+    pm.matrixAutoUpdate = false; pm.matrix.copy(_bm); g.add(pm); tris += cut.length + cx.length / 3;
   }
   if (!tris) return null;
   // the piece turns about its own middle, not about the middle of the whole aircraft
@@ -358,10 +379,10 @@ function airKill(u, kind) {
   const W = u.wreck = { mode, t: 0, side, eng, lift: plane ? { wing: 0.3, tail: 0.4, engine: 0.85, blowup: 0 }[mode] : 0, boomT: rand(1.5, 4), booms: mode === 'engine' ? 2 : 1, spin: 0 };
   if (!plane && u.vel.lengthSq() < 1) u.vel.set(-Math.sin(u.yaw) * 5, 0, -Math.cos(u.yaw) * 5);
   if (plane) {
-    if (mode === 'wing' || mode === 'blowup') { const w = tearOff(u, p => p.x * side > Math.max(0.9, h.x * 0.13) && p.z < h.z * 0.55, 8); if (tip && w && !u.shotWing) { w.v.multiplyScalar(0.15); w.v.y = Math.abs(w.v.y) + 3; } }
+    if (mode === 'wing' || mode === 'blowup') { const w = tearOff(u, p => p.x * side > 0 && airWing(h, p.x, p.z), 8); if (tip && w && !u.shotWing) { w.v.multiplyScalar(0.15); w.v.y = Math.abs(w.v.y) + 3; } }
     if (tip && !u.shotWing) u.vel.multiplyScalar(0.8);   // the wing digging into the ground drags it round
     if (mode === 'tail' || mode === 'blowup') tearOff(u, p => p.z > h.z * 0.58, 6);
-    if (mode === 'blowup') { tearOff(u, p => p.x * -side > Math.max(0.9, h.x * 0.13) && p.z < h.z * 0.55, 10); explosionFx(u.root.localToWorld(V3(0, m.cy, 0)), 4, true); }
+    if (mode === 'blowup') { tearOff(u, p => p.x * -side > 0 && airWing(h, p.x, p.z), 10); explosionFx(u.root.localToWorld(V3(0, m.cy, 0)), 4, true); }
   } else {
     if (mode === 'tail') tearOff(u, p => p.z > h.z * 0.3, 5);
     if (mode === 'rotor' && m.rotor) { throwPart(m.rotor, V3().copy(u.vel).add(V3(rand(-6, 6), rand(8, 14), rand(-6, 6))), V3(rand(-1.5, 1.5), 0, rand(-1.5, 1.5))); m.rotor = null; if (m.disc) m.disc.visible = false; }
@@ -390,7 +411,7 @@ function airFall(u, dt) {
     // more explosions on the way down: a fuel tank, an engine; it may lose a wing too
     if (W.booms > 0 && (W.boomT -= dt) <= 0) {
       W.booms--; W.boomT = rand(2, 4); explosionFx(u.root.localToWorld(V3(W.side * rand(0, u.m.half.x * 0.3), u.m.cy, rand(-1, 1) * u.m.half.z * 0.4)), 2, true);
-      if (S === 'engine' && Math.random() < 0.5) { W.mode = 'wing'; W.lift = Math.min(W.lift, 0.3); tearOff(u, p => p.x * W.side > Math.max(0.9, u.m.half.x * 0.13) && p.z < u.m.half.z * 0.55, 8); }
+      if (S === 'engine' && Math.random() < 0.5) { W.mode = 'wing'; W.lift = Math.min(W.lift, 0.3); tearOff(u, p => p.x * W.side > 0 && airWing(u.m.half, p.x, p.z), 8); }
     }
   } else {
     const S = W.mode;

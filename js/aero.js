@@ -290,7 +290,7 @@ function aeroService(u, F, dt) {
   const A = ARMS[u.type] && (ARMS[u.type].find(a => a.id === u.armId) || ARMS[u.type][0]), full = !A || u.ammoR >= (A.r || 0) && u.ammoB >= (A.b || 0) && u.ammoA >= (A.a || 0) && (u.ammoM || 0) >= (A.m || 0) && u.ammoG >= (A.g || 0) && u.ammoC >= (A.c || 0), FL = u.flares0 || 0, hurt = u.hp < u.maxHp || u.dmg;
   if (full && !hurt && PL.flares >= FL) { if (u.svc) { u.svc = 0; HUD.radio(tr('svcDone')); } return; }
   if (!u.svc) HUD.msg(tr('svc')); u.svc = (u.svc || 0) + dt;
-  if (u.dmg) u.dmg.fire = 0; u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.09 * dt); if (u.hp >= u.maxHp) u.dmg = null;
+  if (u.dmg) u.dmg.fire = 0; u.hp = Math.min(u.maxHp, u.hp + u.maxHp * 0.09 * dt); if (u.hp >= u.maxHp) { u.dmg = null; airMend(u); }
   if (u.svc > 6 && !(full && PL.flares >= FL)) { if (A) applyArm(u, A.id); PL.flares = Math.max(PL.flares, FL); SND.reload(); COCKPIT.say('full'); }
 }
 // nobody at the controls: it rolls to a stop and stands
