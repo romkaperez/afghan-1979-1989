@@ -88,7 +88,7 @@ startMission = function (def, side, L) {
 // ======================= TOWING =======================
 // where the towing vehicle's hook is: just behind its back
 function towHook(v, out = V3()) { const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), k = v.m.half.z + 0.4; return out.set(v.pos.x - fx * k, v.pos.y, v.pos.z - fz * k); }
-const canTow = v => !!v && v.kind === 'veh' && v.alive && !isAir(v) && v.cls !== 'static' && !v.S.arty && v.type !== 'depot';
+const canTow = v => !!v && v.kind === 'veh' && v.alive && !isAir(v) && v.cls !== 'static' && !v.S.arty && !v.S.spg && v.type !== 'depot';
 const _hk = V3();
 function towFind(v) {
   if (!canTow(v)) return null;
@@ -271,7 +271,7 @@ function artyCan() {
 }
 function artyGuns(p) {
   if (MP.client) return [];
-  return UNITS.filter(u => (HOW[u.type] || u.S && u.S.spg) && u.alive && u.crew && u.side === PL.side && !u.towBy && !u.player && !u.mirror && !u.remote && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) <= u.S.arty.range)
+  return UNITS.filter(u => (HOW[u.type] || u.S && u.S.spg) && u.alive && u.crew && u.side === PL.side && !u.towBy && !u.player && !u.mirror && !u.remote && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) <= (u.S.arty || u.S.how).range)
     .sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p)).slice(0, 3);
 }
 function artyCall(pick) {
@@ -284,10 +284,10 @@ function artyCall(pick) {
   if (guns.length) {   // our own guns on the map take it: they turn, rise and fire
     const per = Math.ceil(ARTY_N / guns.length);
     guns.forEach((u, i) => {
-      const A = u.S.arty, dd = Math.hypot(p.x - u.pos.x, p.z - u.pos.z);
+      const A = u.S.arty || u.S.how, dd = Math.hypot(p.x - u.pos.x, p.z - u.pos.z);
       u.salvo = per; u.salvoT = 1 + i * 0.7; u.salvoAt = p.clone(); u.reload = per * A.rate + A.reload; u.artyShots = (u.artyShots || 0) + 1;
       if (u.m.turret) u.m.turret.rotation.y = wrapA(Math.atan2(-(p.x - u.pos.x), -(p.z - u.pos.z)) - u.yaw);
-      if (u.m.gun) u.m.gun.rotation.x = artyElev(u, dd);
+      if (u.m.gun) u.m.gun.rotation.x = u.S.arty ? artyElev(u, dd) : 0.5;
     });
     const far = Math.max(...guns.map(u => Math.hypot(p.x - u.pos.x, p.z - u.pos.z)));
     HUD.radio(tr('artyGuns').replace('%', guns.length).replace('#', Math.ceil(2.5 + far / 330)));

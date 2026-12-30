@@ -56,7 +56,7 @@ function tchSlots() {
   }
 }
 function tchMore(on) { TCH.more = on; TCH.box.querySelector('#tM').style.display = on ? 'flex' : 'none'; }
-const tchSpecial = { pause: () => { tchFree(); pauseGame(); }, more: () => tchMore(!TCH.more), map: b => { if (PL.veh && PL.veh.S.arty) { tchKey('KeyM', true); tchKey('KeyM', false); return; } const on = !TCH.held.KeyM; tchKey('KeyM', on); b.classList.toggle('on', on); } };
+const tchSpecial = { pause: () => { tchFree(); pauseGame(); }, more: () => tchMore(!TCH.more), map: b => { if (PL.veh && (PL.veh.S.arty || PL.veh.S.spg)) { tchKey('KeyM', true); tchKey('KeyM', false); return; } const on = !TCH.held.KeyM; tchKey('KeyM', on); b.classList.toggle('on', on); } };
 // a finger on a map puts the cursor there: a short touch is the left button, a long one the right
 function tchMap(t) {
   for (const e of [$('bigmap'), typeof rcEl !== 'undefined' && RC.on ? rcEl : null]) {

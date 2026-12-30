@@ -2,8 +2,10 @@
 // ======================= MORE ARMOUR =======================
 // Two tanks, the T-64 and the American M1 Abrams, and two self-propelled guns, the 2S3 Akatsiya (152 mm) and the M109 (155 mm).
 // The tanks have the shells of shells.js. The T-64 loads by itself: a crew of three, and no loader to lose. `front` is how much of a hit the
-// front lets through. The self-propelled guns fire like the other artillery: M is the map sight, the shell falls in an arc. One of them
-// stands behind each side's base (two in the big war), shells what its own soldiers see and answers the calls for artillery (P).
+// front lets through. The self-propelled guns go into battle with the tanks and fire straight at what they see: a heavy splinter shell and a
+// HEAT one, keys 1 and 2. M opens the map for a shot in an arc; a crew of the AI does that too when it stands and sees nobody.
+// The T-64 and the M1 have a laser: it measures the range in the sight, and with the jammer (6) it blinds the missile. The T-64 also fires
+// the Cobra missile through its barrel, key 5: it goes where the crosshair is until it hits.
 // a block with a sloped skin: the outline [x, z] at the bottom and at the top, the same number of corners
 function amPrism(bot, top, y0, y1) {
   const n = bot.length, P = [], tri = (...q) => q.forEach(v => P.push(...v)), B = i => [bot[i % n][0], y0, bot[i % n][1]], T = i => [top[i % n][0], y1, top[i % n][1]];
@@ -118,14 +120,15 @@ function d2BoxPlain(g, x, y, z) { part(g, BOX(1.5, 0.28, 0.5), M.tarp, x, y + 0.
 
 VSPEC.t64 = { cls: 'tank', arm: 3, hp: 1050, build: buildT64, gun: 'shell115', mg: true, maxV: 15, acc: 3.8, turn: 0.62, tr: 0.95, front: 0.55, auto: true, rel: 7, snd: 1.15 };
 VSPEC.m1 = { cls: 'tank', arm: 3, hp: 1150, build: buildM1, gun: 'shell115', mg: true, maxV: 18, acc: 4.6, turn: 0.65, tr: 1.15, front: 0.52, rel: 5.8, snd: 1.45 };
-VSPEC.s2s3 = { cls: 'ifv', arm: 1, hp: 520, build: build2S3, gun: 'arty', arty: { p: 'h152', n: 1, rate: 4, reload: 11, range: 7500, spread: 13, tof: 340 }, maxV: 15, acc: 3.2, turn: 0.6, tr: 0.7, spg: true };
-VSPEC.m109 = { cls: 'ifv', arm: 1, hp: 500, build: buildM109, gun: 'arty', arty: { p: 'h155', n: 1, rate: 4, reload: 11, range: 7500, spread: 13, tof: 340 }, maxV: 14, acc: 3.2, turn: 0.6, tr: 0.7, spg: true };
+const AM_HOW = p => ({ p, n: 1, rate: 4, reload: 11, range: 7500, spread: 13, tof: 340 });
+VSPEC.s2s3 = { cls: 'ifv', arm: 1, hp: 520, build: build2S3, gun: 'how', mg: true, how: AM_HOW('h152'), maxV: 15, acc: 3.2, turn: 0.6, tr: 0.8, spg: true, rel: 9 };
+VSPEC.m109 = { cls: 'ifv', arm: 1, hp: 500, build: buildM109, gun: 'how', mg: true, how: AM_HOW('h155'), maxV: 14, acc: 3.2, turn: 0.6, tr: 0.8, spg: true, rel: 9 };
 PSPEC.h152 = { v: 0, g: 9.8, size: 3.8, r: 18, dmg: 1000, kind: 'blast', life: 45, trail: 0, mesh: () => shellMesh(0.076, 0.68) };
 PSPEC.h155 = { v: 0, g: 9.8, size: 3.8, r: 18, dmg: 1000, kind: 'blast', life: 45, trail: 0, mesh: () => shellMesh(0.078, 0.68) };
-TK_N.t64 = [14, 8, 10, 4]; TK_N.m1 = [22, 14, 15, 4];
+TK_N.t64 = [14, 8, 10, 4, 6]; TK_N.s2s3 = [34, 8]; TK_N.m109 = [24, 6]; TK_N.m1 = [22, 14, 15, 4];
 D2_NUM.t64 = ['turret', 1.6, 0.4, 0.28, 3, D2_W]; D2_NUM.m1 = ['hull', 0.92, 0.6, 0.24, 3, D2_K]; D2_NUM.s2s3 = ['turret', 1.9, -0.1, 0.3, 3, D2_W]; D2_NUM.m109 = ['hull', 1.4, 0.4, 0.26, 3, D2_K];
 // the turret's own zero is put at the ground: the dust of the paint is counted from there
-for (const t of ['t64', 'm1', 's2s3', 'm109']) { const f = VSPEC[t].build; VSPEC[t].build = () => { const m = f(), T = m.turret; for (const o of T.children) if (o.isMesh) o.geometry.translate(0, 1.3, 0); T.position.y -= 1.3; m.gun.position.y += 1.3; try { return detApply(t, m); } catch (e) { console.error('detail ' + t, e); return m; } }; }
+for (const t of ['t64', 'm1', 's2s3', 'm109']) { const f = VSPEC[t].build; VSPEC[t].build = () => { const m = f(), T = m.turret; for (const o of T.children) if (o.isMesh) o.geometry.translate(0, 1.3, 0); T.position.y -= 1.3; m.gun.position.y += 1.3; m.aimGun = true; try { return detApply(t, m); } catch (e) { console.error('detail ' + t, e); return m; } }; }
 { const S = VEH_CHOICE.sov, J = VEH_CHOICE.muj; S.splice(S.indexOf('t62') + 1, 0, 't64'); J.splice(J.indexOf('m60') + 1, 0, 'm1'); S.splice(S.indexOf('grad') + 1, 0, 's2s3'); J.splice(J.indexOf('mlrs') + 1, 0, 'm109'); }
 Object.assign(NUKE_STR.ru, { veh_t64: 'танк Т-64', veh_m1: 'танк M1 «Абрамс»', veh_s2s3: 'САУ 2С3 «Акация»', veh_m109: 'САУ M109' });
 Object.assign(NUKE_STR.uk, { veh_t64: 'танк Т-64', veh_m1: 'танк M1 «Абрамс»', veh_s2s3: 'САУ 2С3 «Акація»', veh_m109: 'САУ M109' });
@@ -137,10 +140,54 @@ const amMix = t => t === 't62' && Math.random() < 0.35 ? 't64' : t === 'm60' && 
 const _amStep = artyStep; artyStep = function (u, dt) {
   const n = u.salvo; _amStep(u, dt); if (!u.S.spg || !(n > u.salvo)) return; const o = muzzleWorld(u); u.recoil = 1; SND.cannon(o); flashLight(o, 34, 34, 0.09); if (u.player) CAM.shake = Math.max(CAM.shake, 0.6);
 };
-const _amStart = startMission; startMission = function (def, side, L) {
-  _amStart(def, side, L); if (MP.client) return;
-  for (const s of ['sov', 'muj']) {
-    const b = MAP.bases[s], eb = MAP.bases[other(s)]; if (!b || !eb) continue; const r = def.war ? warRear(s, 1900) : null, cx = r ? r.x : b.x, cz = r ? r.z : b.z;
-    for (let i = 0; i < (def.war ? 2 : 1); i++) { let q = null, ok = false; for (let k = 0; k < 40 && !ok; k++) { q = freeSpot(cx + rand(-80, 80), cz + rand(-80, 80), 25); ok = waterAt(q.x, q.z) - heightAt(q.x, q.z) < -0.5 && normalAt(q.x, q.z, V3()).y > 0.93; } if (ok) addVeh(s === 'sov' ? 's2s3' : 'm109', s, q.x, q.z, Math.atan2(-(eb.x - q.x), -(eb.z - q.z))); }
-  }
+// ---- the self-propelled guns ----
+Object.assign(PSPEC, {
+  tk_hhe: { v: 655, g: 9.8, size: 3.9, r: 18, dmg: 1000, bl: 900, kind: 'blast', life: 6, trail: 0, tk: 1, mesh: tkMesh(0.076, 0.5, 0x5a5f3e, 0.22) },
+  tk_hheat: { v: 676, g: 9.8, size: 2.9, r: 7, dmg: 1500, bl: 520, kind: 'heat', life: 5, trail: 0, tk: 1, mesh: tkMesh(0.07, 0.45, 0x4a5238, 0.26) },
+  tk_cobra: { v: 400, g: 0, size: 2.5, r: 5, dmg: 1500, bl: 420, kind: 'heat', life: 11, trail: 1, tk: 1, guided: 'los', mesh: tkMesh(0.06, 0.9, 0x4a5238, 0.2, true) },
+});
+PHP.tk_cobra = 40;   // it can be shot down like the other missiles
+TK_TX.hhe = [{ ru: 'Осколочно-фугасный', uk: 'Осколково-фугасний', en: 'High explosive' }, { ru: 'накрывает 18 метров', uk: 'накриває 18 метрів', en: 'covers 18 metres' }]; TK_TX.hheat = [{ ru: 'Кумулятивный', uk: 'Кумулятивний', en: 'HEAT' }, { ru: 'против танков', uk: 'проти танків', en: 'against tanks' }];
+TK_TX.cobra = [{ ru: 'Ракета «Кобра»', uk: 'Ракета «Кобра»', en: 'Cobra missile' }, { ru: 'держи прицел на цели до попадания', uk: 'тримай приціл на цілі до влучання', en: 'keep the sight on the target until it hits' }];
+TK_S.hhe = TK_S.he; TK_S.hheat = TK_S.heat; TK_S.cobra = { ru: '«Кобра»', uk: '«Кобра»', en: 'Cobra' };
+const amHow = (u, f) => { const a = u.S.arty; u.S.arty = u.S.how; try { return f(); } finally { u.S.arty = a; } };
+const _amVeh = addVeh; addVeh = function (type, ...a) { const u = _amVeh(type, ...a); if (u.S.spg) u.S = Object.assign({}, u.S); return u; };   // its own copy: the map sight is switched for one machine
+const _amUpd = updateVeh; updateVeh = function (u, dt) {
+  if (u.S.spg && u.S.arty && !(u === PL.veh && PL.artyMap)) u.S.arty = null;   // the map is closed: straight fire again
+  _amUpd(u, dt); if (!u.S.spg || !u.alive || u.S.arty || u.mirror || u.remote) return;
+  if (u.salvo > 0) amHow(u, () => artyStep(u, dt)); else if (!u.player && u.crew && !u.ai.target && Math.abs(u.speed) < 0.7) amHow(u, () => artyAI(u, dt));
 };
+const _amKey = playerKey; playerKey = function (code) { const u = PL.veh; if (code === 'KeyM' && GAME.state === 'play' && u && u.S.spg && !PL.ride && !PL.artyMap) u.S.arty = u.S.how; return _amKey(code); };
+const _amStart = startMission; startMission = function (def, side, L) {   // the army sends them like its other machines
+  _amStart(def, side, L); if (MP.client || !MISSION || !MISSION.slots) return;
+  for (const s of ['sov', 'muj']) for (let i = 0; i < (def.war ? 2 : 1); i++) MISSION.slots[s].push({ type: s === 'sov' ? 's2s3' : 'm109', kind: 'veh', u: null, t: 12 + i * 25 });
+};
+const _amChoose = tkChoose; tkChoose = function (u) {
+  const T = u.ai && u.ai.target, veh = T && T.alive && T.kind !== 'man'; if (u.S.spg) return veh && !isAir(T) && T.arm > 0 ? 1 : 0;
+  if (u.type === 't64' && veh && !((u.cobT || 0) > (GAME.t || 0)) && (isAir(T) || T.arm > 1 && T.pos.distanceTo(u.pos) > 350)) { u.cobT = (GAME.t || 0) + 45; return 4; } return _amChoose(u);
+};
+
+// ---- the Cobra: it follows the crosshair of the man who fired it ----
+function amGuide(p, u) {
+  const T = !u.player && u.ai && u.ai.target, last = V3().copy(p.pos).addScaledVector(p.vel, 10); p.player = u === PL.veh;
+  p.aim = () => { if (u.alive) { if (T) { if (T.alive) unitCenter(T, last); } else if (u === PL.veh && PL.body.alive) last.copy(vehAimPoint()); } return last; };
+}
+
+// ---- the laser: the range in the sight, and a beam into the eye of a missile ----
+for (const t of ['t64', 'm1']) { VSPEC[t].rf = true; JAM_VEH.add(t); }
+const AML = { t: 0, el: document.createElement('div'), txt: '', beams: [], mat: new THREE.MeshBasicMaterial({ color: 0xff3018, transparent: true, opacity: 0.8, depthWrite: false }), geo: null };
+AML.el.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(56px,-58px);display:none;font:700 18px Consolas,monospace;color:#ff5a3c;text-shadow:0 0 4px #000,0 0 2px #000;white-space:nowrap;pointer-events:none'; $('hud').appendChild(AML.el);
+function amRange(dt) {
+  const u = PL.veh, on = !!(u && u.S.rf && u.alive && GAME.state === 'play' && MOUSE.r && !PL.ride && !PL.fiber); AML.el.style.display = on ? 'block' : 'none'; if (!on || (AML.t -= dt) > 0) return; AML.t = 0.2;
+  const d = vehAimPoint().distanceTo(camera.position); AML.d = d < 1490 ? Math.round(d / 5) * 5 : 0; AML.el.textContent = Lx({ ru: 'ЛАЗЕР ', uk: 'ЛАЗЕР ', en: 'LASER ' }) + (AML.d ? AML.d + ' ' + tr('u_m') : '- - - -');
+}
+function amBeams() {
+  let n = 0; for (const u of UNITS) {
+    if (!(u.jamT > 0) || !u.S.rf || !u.alive || !u.jamG) continue; let b = null, bd = JAM.R;
+    for (const p of PROJ) { if (!p.S.guided && !p.rep || p.owner && p.owner.side === u.side) continue; const d = p.pos.distanceTo(u.pos); if (d < bd && (p.blind && p.blind.t < 1.2 || jamRep(p, u)) && jamSees(u, p)) { b = p; bd = d; } } if (!b) continue;
+    let m = AML.beams[n]; if (!m) { AML.geo = AML.geo || new THREE.CylinderGeometry(0.06, 0.06, 1, 6, 1, true).rotateX(Math.PI / 2); m = AML.beams[n] = new THREE.Mesh(AML.geo, AML.mat); m.frustumCulled = false; } n++;
+    if (m.parent !== scene) scene.add(m); const o = u.jamG[0].getWorldPosition(_v1); m.position.copy(o).add(b.pos).multiplyScalar(0.5); m.lookAt(b.pos); m.scale.set(1, 1, o.distanceTo(b.pos)); m.visible = true;
+  }
+  for (let i = n; i < AML.beams.length; i++) AML.beams[i].visible = false;
+}
+const _amSonic = updateSonic; updateSonic = function (dt) { _amSonic(dt); amRange(dt); amBeams(); };

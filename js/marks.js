@@ -6,7 +6,7 @@
 const MARK_MAX = 5;
 const MARKS = { own: [], net: new Map(), on: false, l: false, r: false, els: [] };
 
-function markMode() { return !!(KEY.KeyM && GAME.state === 'play' && PL.body && PL.body.alive && !PL.artyMap && !PL.callMap && !PL.evacMap && !(PL.veh && PL.veh.S.arty)); }
+function markMode() { return !!(KEY.KeyM && GAME.state === 'play' && PL.body && PL.body.alive && !PL.artyMap && !PL.callMap && !PL.evacMap && !(PL.veh && (PL.veh.S.arty || PL.veh.S.spg))); }
 const markSc = () => 640 / (WORLD.play * 2.1);
 function markSend() {
   if (typeof netLive !== 'function' || !netLive() || !NET.peer) return;

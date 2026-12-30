@@ -175,7 +175,7 @@ function driveVeh(u, thr, steer, dt) {
 // turn the turret and gun towards a world point; true when on target
 function aimTurret(u, p, dt) {
   const m = u.m; if (!m.turret) return false;
-  const base = V3(); m.turret.getWorldPosition(base);
+  const base = V3(); m.turret.getWorldPosition(base); if (m.aimGun) base.y = m.gun.getWorldPosition(V3()).y;   // the barrel's own height, not the turret's zero
   // a radar-laid gun is stabilised: it allows for the tilt of the hull both ways, or on a slope it would miss an aircraft by a tenth of the range
   const lv = u.S.radar && m.gun ? m.gun.getWorldPosition(V3()).sub(p).negate().applyQuaternion(u.root.quaternion.clone().invert()) : null;
   const yawW = Math.atan2(-(p.x - base.x), -(p.z - base.z)), local = lv ? Math.atan2(-lv.x, -lv.z) : wrapA(yawW - u.yaw);
