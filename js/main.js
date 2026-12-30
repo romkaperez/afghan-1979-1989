@@ -84,7 +84,7 @@ const HUD = {
     // health, suppression, pain
     const hp = B.hp / (B.maxHp || 100) * 100;
     $('hpBar').style.width = Math.max(0, hp) + '%'; $('hpBar').style.background = hp > 50 ? '#c9c2a3' : hp > 25 ? '#d9a441' : '#c3402f';
-    $('blood').style.opacity = clamp((60 - hp) / 60, 0, 0.75) + PL.hurtT * 0.3;
+    $('blood').style.opacity = clamp((60 - hp) / 60, 0, wdFx(B).bleed > 0 ? 0.75 : 0.28) + PL.hurtT * 0.3;
     $('supp').style.opacity = clamp(PL.supp, 0, 1) * 0.8;
     $('hurt').style.opacity = PL.hurtT; $('hurt').style.transform = `translate(-50%,-50%) rotate(${-PL.hurtDir + Math.PI}rad)`;
     // the weapon or vehicle panel

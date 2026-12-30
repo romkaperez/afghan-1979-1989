@@ -457,6 +457,17 @@ function updateArmor(dt) {
   updateOnFoot(dt, V3(_ar.x, _ar.y + 0.95 + Math.sin(t * 11) * 0.02 * bump, _ar.z));
 }
 // ======================= ON FOOT =======================
+// a machine is solid all round: the body is pushed out of its hull by the shortest way (a circle as wide as the hull let you walk in from the nose or the tail)
+function hullOut(p, r = 0.45) {
+  for (const u of UNITS) {
+    if (u.kind !== 'veh' || !u.root.visible || !u.m.half) continue; const dx = p.x - u.pos.x, dz = p.z - u.pos.z; if (Math.abs(dx) > 14 || Math.abs(dz) > 14) continue; const h = u.m.half;
+    if (u.cls === 'static') { const R = h.x + 0.6, d2 = dx * dx + dz * dz; if (d2 < R * R && d2 > 0.001) { const d = Math.sqrt(d2); p.x = u.pos.x + dx / d * R; p.z = u.pos.z + dz / d * R; } continue; }
+    if (p.y > u.pos.y + h.y * 1.6 || u.pos.y > p.y + 1.8) continue;   // over it, or it hangs on a sling overhead
+    let hx = h.x, hz = h.z; if (isAir(u)) { if (hz > 12 || Math.abs(u.speed) > 3 || u.falling) continue; hx = Math.min(hx, 1.1); hz *= 0.8; }   // of an aircraft only the body: you walk under the wings
+    const s = Math.sin(u.yaw), c = Math.cos(u.yaw), x = dx * c - dz * s, z = dx * s + dz * c, ex = hx + r - Math.abs(x), ez = hz + r - Math.abs(z); if (ex <= 0 || ez <= 0) continue;
+    const X = ex < ez ? (x < 0 ? -1 : 1) * (hx + r) : x, Z = ex < ez ? z : (z < 0 ? -1 : 1) * (hz + r); p.x = u.pos.x + X * c + Z * s; p.z = u.pos.z - X * s + Z * c;
+  }
+}
 function updateOnFoot(dt, seat = null) {
   const B = PL.body;
   const zs = PL.zoom ? Math.min(0.55, camera.fov / 70) : 1;   // finer with a stronger sight
@@ -490,7 +501,7 @@ function updateOnFoot(dt, seat = null) {
   const n = normalAt(B.pos.x, B.pos.z, _v1);
   if (n.y < 0.62 && B.pos.y - heightAt(ox, oz) < 1.5 && heightAt(B.pos.x, B.pos.z) > heightAt(ox, oz)) { B.pos.x = ox + n.x * dt * 2; B.pos.z = oz + n.z * dt * 2; }
   COL_IN = true; collideCircle(B.pos, 0.35, crouch ? 1.2 : 1.75); COL_IN = false;
-  for (const u of UNITS) if (u.kind === 'veh' && !isAir(u) && u.alive !== undefined && u.root.visible) { const dx = B.pos.x - u.pos.x, dz = B.pos.z - u.pos.z, r = u.m.half.x + 0.6, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 0.001) { const d = Math.sqrt(d2); B.pos.x = u.pos.x + dx / d * r; B.pos.z = u.pos.z + dz / d * r; } }
+  hullOut(B.pos);
   inWorld(B.pos);
   if (PIT.list.length) pitStep(B, ox, oz);   // the walls of a trench or a dugout (dig.js)
   const gy = vlFloor(B.pos.x, B.pos.z, PIT.roofs.length ? pitGround(B.pos.x, B.pos.z, B.pos.y) : heightAt(B.pos.x, B.pos.z)), ws = waterAt(B.pos.x, B.pos.z);
@@ -628,7 +639,7 @@ function updateInVeh(dt) {
   const u = PL.veh;
   if (!u.alive) {   // the vehicle burns: the player gets out if still alive
     // flown into the ground: a plane's pilot does not live through it, a helicopter's is badly hurt
-    if (PL.body.alive) { if (u.crash && u.cls === 'plane') damage(PL.body, 999, 'blast', null); else { exitVeh(); damage(PL.body, u.crash ? 60 : 35, 'blast', null); } } return;
+    if (PL.body.alive) { if (u.crash && u.cls === 'plane') damage(PL.body, 999, 'blast', null); else { exitVeh(); damage(PL.body, u.crash ? 60 : 28, u.crash ? 'blast' : 'fire', null); } } return;
   }
   const plane = u.cls === 'plane';
   const fb = PL.fiber && PROJ.includes(PL.fiber) ? PL.fiber : null; if (!fb) PL.fiber = null;

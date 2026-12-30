@@ -27,7 +27,7 @@ function crHit(u, P, v, from) {
   const L = crOf(u, P), live = L.filter(m => m.h > 0); if (!live.length) return; const n = v > 0.7 && live.length > 1 && Math.random() < 0.35 ? 2 : 1;
   for (let i = 0; i < n; i++) {
     const m = live.splice(Math.floor(Math.random() * live.length), 1)[0], k = clamp(v * rand(0.45, 1.15), 0.1, 0.88) * (i ? 0.5 : 1), was = m.h;
-    if (crYou(u, m)) { const B = PL.body, d = Math.min(12 + k * 42, B.hp - 9); if (d > 1) damage(B, d, 'blast', from); continue; }   // you are hurt too, but you live
+    if (crYou(u, m)) { const B = PL.body, d = Math.min(12 + k * 42, B.hp - 24); if (d > 1) damage(B, d, 'blast', from); continue; }   // you are hurt too, but you live
     m.h = was > 0.06 ? Math.max(0.16, Math.min(was, was - k)) : 0; if (was < 0.16 && was > 0.06) m.h = was * 0.7; m.ok = false; m.t = 0; if (m.h <= 0) crDead(u, P, m, from); else if (u === PL.veh && was >= 0.6 && m.h < 0.6) HUD.msg(Lx(CR_N[m.r]) + ': ' + Lx(CR_T.hit));
   }
 }
@@ -141,7 +141,7 @@ partHit = function (u, dmg, from, at) {
   _pmPart(u, dmg, from, at); if (!u.alive) return; u.root.updateMatrixWorld(true); const p = u.root.worldToLocal(_pmP.copy(at)), h = u.m.half, plane = u.cls === 'plane'; let k = null;
   if (!plane && p.y > u.m.cy + h.y * 0.45 && Math.random() < 0.6) k = 'rot'; else if (Math.abs(p.x) < Math.max(1.4, h.x * 0.3) && p.z < h.z * (pmLay(u).pil[0][1] + 0.18) && Math.random() < 0.55) k = 'pil'; else if (Math.abs(p.z) < h.z * 0.4 && Math.random() < 0.3) k = 'fuel'; if (!k) return;
   const D = u.dmg || (u.dmg = { wl: 0, wr: 0, tail: 0, eng: 0, tipL: 0, tipR: 0, fire: 0, engOut: 0, tailSoft: 0 }), was = D[k] || 0; D[k] = Math.min(1, was + dmg / (u.maxHp * 0.22)); if (was >= 1 || D[k] < 1) return;
-  if (k === 'fuel') D.fire = Math.max(D.fire, rand(8, 16)); if (u === PL.veh) { HUD.msg(Lx(PM_T.broke) + pmName(u, k)); if (k === 'pil' && PL.body.hp > 12) damage(PL.body, Math.min(rand(22, 40), PL.body.hp - 9), 'bullet', from); } else if (k === 'pil' && !u.player) D.pilT = rand(20, 45);   // the pilot of the AI holds out for a while
+  if (k === 'fuel') D.fire = Math.max(D.fire, rand(8, 16)); if (u === PL.veh) { HUD.msg(Lx(PM_T.broke) + pmName(u, k)); if (k === 'pil' && PL.body.hp > 26) damage(PL.body, Math.min(rand(22, 40), PL.body.hp - 24), 'bullet', from); } else if (k === 'pil' && !u.player) D.pilT = rand(20, 45);   // the pilot of the AI holds out for a while
 };
 const _pmFrame = partFrame;
 partFrame = function (u, dt) {
