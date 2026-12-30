@@ -345,7 +345,8 @@ function trHints() {
       if (trDigs(V)) { if (TRP.dig) add('Z', 'бросить окоп', 'покинути окоп', 'stop digging'); else if (!trPitAt(V.pos)) add('Z', 'окопаться: корпус уйдёт под землю', 'окопатися: корпус сховається під землю', 'dig in: the hull goes below the ground'); else add('S', 'выехать из окопа назад по спуску', 'виїхати з окопу назад спуском', 'back out of the pit up the ramp'); }
       if (tkIs(V)) { const q = Lx(TK_TX.hint) + tkName(V, tkOf(V).k).toLowerCase(); add('1–' + tkL(V).length, q, q, q); }
       if (V.S.fiber) add('G', `ракета по проводу (${V.ammoF})`, `ракета по дроту (${V.ammoF})`, `wire-guided missile (${V.ammoF})`);
-      if (V.S.spg) add('M', 'карта: навесной огонь до 7,5 км', 'карта: навісний вогонь до 7,5 км', 'map: fire in an arc up to 7.5 km'); else if (V.S.arty) add('M', 'карта: куда бить залпом', 'карта: куди бити залпом', 'map: where to fire the salvo');
+      if (V.S.arc) add('A D', 'пушка ходит на 15°, дальше целься корпусом', 'гармата ходить на 15°, далі цілься корпусом', 'the gun swings 15°, beyond that aim with the hull');
+      if (V.S.how) add('M', 'карта: навесной огонь до 7,5 км', 'карта: навісний вогонь до 7,5 км', 'map: fire in an arc up to 7.5 km'); else if (V.S.arty) add('M', 'карта: куда бить залпом', 'карта: куди бити залпом', 'map: where to fire the salvo');
       if (V.cls !== 'static') add('I', 'вертолёт перенесёт твою машину', 'вертоліт перенесе твою машину', 'a helicopter carries your machine');
       if (canTow(V)) add('H', towOf(V) ? 'отцепить пушку' : 'прицепить пушку рядом', towOf(V) ? 'відчепити гармату' : 'причепити гармату поруч', towOf(V) ? 'unhitch the gun' : 'hitch a gun near by');
       if (V.S.gun) add('ПКМ', 'прицел', 'приціл', 'gun sight');

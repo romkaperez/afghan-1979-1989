@@ -179,12 +179,12 @@ function aimTurret(u, p, dt) {
   // a radar-laid gun is stabilised: it allows for the tilt of the hull both ways, or on a slope it would miss an aircraft by a tenth of the range
   const lv = u.S.radar && m.gun ? m.gun.getWorldPosition(V3()).sub(p).negate().applyQuaternion(u.root.quaternion.clone().invert()) : null;
   const yawW = Math.atan2(-(p.x - base.x), -(p.z - base.z)), local = lv ? Math.atan2(-lv.x, -lv.z) : wrapA(yawW - u.yaw);
-  const dy = wrapA(local - u.tYaw), tr = (u.S.tr || 1) * dt;
+  const lim = u.S.arc, dy = wrapA((lim ? clamp(local, -lim, lim) : local) - u.tYaw), tr = (u.S.tr || 1) * dt; u.arcOff = lim ? Math.max(0, Math.abs(local) - lim) : 0;   // a gun in the front plate swings only a little
   u.tYaw += clamp(dy, -tr, tr);
   const pitch = lv ? Math.atan2(lv.y, Math.hypot(lv.x, lv.z)) : Math.atan2(p.y - base.y, Math.hypot(p.x - base.x, p.z - base.z)) - u.pitch * Math.cos(u.tYaw);
   u.gPitch += clamp(clamp(pitch, -0.12, u.S.aa ? 1.57 : u.cls === 'static' ? 1.3 : 0.35) - u.gPitch, -tr * 0.6, tr * 0.6);
   m.turret.rotation.y = u.tYaw; if (m.gun) m.gun.rotation.x = u.gPitch;
-  return Math.abs(dy) < 0.04;
+  return Math.abs(dy) < 0.04 && !(u.arcOff > 0.02);
 }
 function muzzleWorld(u, out = V3()) { return u.m.muz ? u.m.muz.getWorldPosition(out) : unitEye(u, out); }
 function muzzleDir(u, out = V3()) { u.m.muz.getWorldQuaternion(_q1); return out.set(0, 0, -1).applyQuaternion(_q1); }
@@ -264,8 +264,9 @@ function updateVeh(u, dt) {
   if (u.player) return;   // the player's vehicle is driven in player.js
   if (u.S.arty) { artyAI(u, dt); if (u.cls !== 'static') { driveVeh(u, 0, 0, dt); engineSound(u, 0.1); } return; }
   if (u.cls !== 'static') {
-    const A = u.ai;
-    if (A.path && A.go && u.crew) {   // nobody at the wheel: it stays where it was left
+    const A = u.ai, arc = u.S.arc && u.crew ? amArc(u, dt) : null;
+    if (arc !== null) driveVeh(u, 0, arc, dt);   // no turret: it stops and lays the gun with the whole hull (armour.js)
+    else if (A.path && A.go && u.crew) {   // nobody at the wheel: it stays where it was left
       let tgt = A.path[A.pi]; if (!tgt) { driveVeh(u, 0, 0, dt); }
       else {
         let lx = tgt.x + (A.off || 0) * Math.cos(u.yaw), lz = tgt.z - (A.off || 0) * Math.sin(u.yaw);

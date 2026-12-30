@@ -1,6 +1,6 @@
 'use strict';
 // ======================= MORE ARMOUR =======================
-// Two tanks, the T-64 and the American M1 Abrams, and two self-propelled guns, the 2S3 Akatsiya (152 mm) and the M109 (155 mm).
+// Two tanks, the T-64 and the American M1 Abrams, and two self-propelled guns, the ASU-85 (no turret) and the M109 (155 mm).
 // The tanks have the shells of shells.js. The T-64 loads by itself: a crew of three, and no loader to lose. `front` is how much of a hit the
 // front lets through. The self-propelled guns go into battle with the tanks and fire straight at what they see: a heavy splinter shell and a
 // HEAT one, keys 1 and 2. M opens the map for a shot in an arc; a crew of the AI does that too when it stands and sees nobody.
@@ -94,16 +94,28 @@ function amSpg(L, W, h, paint, dark, n, r, rollers) {
   part(hull, CYL(0.3, 0.31, 0.07, 18), dark, -W * 0.24, h + 0.06, -e + 2.2); for (const x of [-0.18, 0, 0.18]) part(hull, BOX(0.14, 0.1, 0.06), M.glass, -W * 0.24 + x, h + 0.08, -e + 1.86);
   return { root, hull, e };
 }
-function build2S3() {
-  const G = M.green, D = M.greenD, St = M.steel, { root, hull, e } = amSpg(7.0, 3.2, 1.72, G, D, 6, 0.36, 4);
-  part(hull, BOX(1.2, 0.62, 0.05), D, 0, 1.28, e + 0.05); for (const s of [-1, 1]) { tubeZ(hull, 0.19, 0.06, D, s * 0.95, 1.35, e + 0.05, 16); tubeZ(hull, 0.05, 0.1, St, s * 0.95, 1.35, e + 0.08, 8); part(hull, BOX(0.36, 0.24, 1.0), D, s * 1.38, 1.84, -0.9); }   // the ports the shells are handed through
-  barTo(hull, [-0.35, 1.3, -e + 0.8], [0, 1.95, -e + 1.0], 0.04, St); barTo(hull, [0.35, 1.3, -e + 0.8], [0, 1.95, -e + 1.0], 0.04, St); bake(hull);
-  const turret = grp(root, 0, 1.76, 1.35), a = amMir([[0.7, -1.6], [1.3, -1.25], [1.55, -0.3], [1.55, 1.35], [1.3, 1.85]]), b = amMir([[0.55, -1.15], [1.0, -0.95], [1.2, -0.2], [1.2, 1.2], [1.05, 1.6]]); part(turret, amPrism(a, b, 0.02, 1.16), G); part(turret, CYL(1.2, 1.25, 0.1, 26), D, 0, 0, 0);
-  amCupola(turret, D, -0.55, 1.16, 0.15, 0.4); amMG(turret, -0.55, 1.52, -0.1, 0.6, D); part(turret, CYL(0.33, 0.34, 0.06, 18), D, 0.55, 1.19, 0.3); part(turret, BOX(0.3, 0.26, 0.34), D, -0.62, 1.2, -0.62); part(turret, BOX(0.2, 0.13, 0.02), M.glass, -0.62, 1.24, -0.8);
-  part(turret, BOX(0.03, 0.75, 0.62), D, 1.43, 0.55, 0.45, 0, 0, 0.3); part(turret, BOX(0.9, 0.7, 0.03), D, 0, 0.55, 1.78, -0.2); for (const s of [-1, 1]) { for (const z of [-0.1, 0.5, 1.0]) dBar(turret, s * 1.36, 0.86, z); part(turret, BOX(0.28, 0.4, 0.7), D, s * 1.62, 0.28, 0.95); } tubeX(turret, 0.14, 1.9, M.tarp, 0, 1.3, 1.3, 12); part(turret, CYL(0.008, 0.012, 2.2, 5), M.black, 0.9, 2.2, 1.1); bake(turret);
-  const gun = grp(turret, 0, 0.52, -1.45); part(gun, BOX(0.72, 0.66, 0.5), G, 0, 0, 0.1); tubeZ(gun, 0.2, 0.5, D, 0, 0, -0.35, 18, 0.26); tubeZ(gun, 0.1, 4.0, D, 0, 0, -2.4, 16, 0.135); tubeZ(gun, 0.175, 0.75, D, 0, 0, -3.0, 18); tubeZ(gun, 0.185, 0.05, St, 0, 0, -3.4, 16); tubeZ(gun, 0.185, 0.05, St, 0, 0, -2.6, 16);
-  tubeZ(gun, 0.175, 0.62, D, 0, 0, -4.6, 18); for (const s of [-1, 1]) for (const z of [-4.45, -4.72]) part(gun, BOX(0.02, 0.2, 0.15), M.black, s * 0.17, 0, z); tubeZ(gun, 0.077, 0.01, M.black, 0, 0, -4.915, 14); bake(gun);
-  return { root, turret, gun, muz: mark(gun, 'muzzle', 0, 0, -5.0), half: V3(1.62, 1.45, 3.5), cy: 1.45, eye: V3(-0.55, 3.35, 1.4) };
+// ASU-85 of the airborne troops: no turret, the 85 mm gun sits in the front plate and swings 15 degrees each way, the hull does the rest
+function buildASU85() {
+  const root = new THREE.Group(), hull = grp(root), G = M.green, D = M.greenD, St = M.steel;
+  hull.add(new THREE.Mesh(profileGeo([[2.95, 0.45], [3.05, 1.05], [-2.75, 1.05], [-3.0, 0.8], [-2.55, 0.42]], 1.85), G));                          // the hull between the tracks
+  const a = amMir([[0.9, -2.95], [1.4, -2.7], [1.42, 0.75], [1.36, 0.95]]), b = amMir([[0.72, -1.55], [1.02, -1.5], [1.08, 0.45], [1.05, 0.6]]); part(hull, amPrism(a, b, 0.98, 1.98), G);   // the fighting room with its long sloping front
+  hull.add(new THREE.Mesh(profileGeo([[3.05, 1.0], [2.95, 1.38], [0.7, 1.42], [0.7, 1.0]], 2.7), G));
+  amRun(hull, 1.21, 5.95, 0.38, 0.33, 6, -2.0, 1.95, D, true, 0);
+  for (const s of [-1, 1]) {
+    part(hull, BOX(0.46, 0.035, 5.9), G, s * 1.21, 0.99, 0.02); part(hull, BOX(0.44, 0.03, 0.42), G, s * 1.21, 0.9, -3.05, -0.5); part(hull, BOX(0.44, 0.3, 0.03), M.rubber, s * 1.21, 0.8, 3.0);
+    part(hull, BOX(0.2, 0.17, 0.08), M.light, s * 1.12, 1.14, -2.86); part(hull, BOX(0.28, 0.03, 0.14), St, s * 1.12, 1.26, -2.86); for (const k of [-0.13, 0.13]) part(hull, BOX(0.02, 0.24, 0.12), St, s * 1.12 + k, 1.14, -2.88);
+    part(hull, BOX(0.3, 0.24, 0.95), D, s * 1.24, 1.13, 1.55); part(hull, BOX(0.3, 0.24, 0.7), D, s * 1.24, 1.13, 2.5); tubeZ(hull, 0.045, 1.9, M.wood, s * 1.34, 1.3, -0.5, 8);
+    tubeX(hull, 0.24, 0.8, G, s * 0.58, 1.36, 3.22, 16); for (const k of [-0.25, 0.25]) tubeX(hull, 0.25, 0.035, St, s * 0.58 + k, 1.36, 3.22, 16);                       // the fuel drums at the back
+    part(hull, BOX(0.09, 0.09, 0.2), St, s * 0.62, 0.72, -2.98); for (const z of [-0.9, 0.1]) dBar(hull, s * 1.27, 1.62, z);
+  }
+  for (let i = 0; i < 9; i++) part(hull, BOX(1.5, 0.03, 0.07), M.black, 0, 1.43, 1.15 + i * 0.17); part(hull, BOX(0.4, 0.14, 0.7), St, 0.95, 1.46, 1.9); for (let i = 0; i < 3; i++) part(hull, BOX(0.5, 0.025, 0.12), D, -0.55, 1.36, -2.35 + i * 0.16, -0.62);
+  part(hull, CYL(0.29, 0.3, 0.07, 18), D, 0.6, 2.01, -0.95); amCupola(hull, D, 0.55, 1.98, -0.1, 0.33); part(hull, CYL(0.29, 0.3, 0.07, 18), D, -0.55, 2.01, 0.05); part(hull, BOX(0.26, 0.2, 0.32), D, -0.62, 2.06, -0.85); part(hull, BOX(0.18, 0.1, 0.02), M.glass, -0.62, 2.09, -1.02);
+  for (const x of [0.44, 0.62, 0.8]) part(hull, BOX(0.14, 0.1, 0.06), M.glass, x, 1.86, -1.72); tubeZ(hull, 0.15, 0.2, D, 0.12, 2.16, -1.2, 18); tubeZ(hull, 0.13, 0.02, M.light, 0.12, 2.16, -1.31, 18); part(hull, BOX(0.05, 0.16, 0.05), St, 0.12, 2.03, -1.2);
+  tubeX(hull, 0.13, 1.7, M.tarp, 0, 2.1, 0.5, 12); part(hull, CYL(0.008, 0.012, 2.1, 5), M.black, -0.9, 2.95, 0.4); bake(hull);
+  const turret = grp(root, -0.28, 1.36, -2.2), ball = new THREE.SphereGeometry(0.42, 22, 16); ball.scale(1.12, 0.85, 0.8); part(turret, ball, D, 0, 0, 0); part(turret, BOX(0.62, 0.5, 0.42), G, 0, 0, 0.22); bake(turret);                       // the mantlet
+  const gun = grp(turret, 0, 0, -0.2); tubeZ(gun, 0.17, 0.42, D, 0, 0, -0.28, 18, 0.27); tubeZ(gun, 0.066, 3.5, D, 0, 0, -2.1, 16, 0.09); tubeZ(gun, 0.105, 0.5, D, 0, 0, -2.75, 16); for (const z of [-0.85, -1.5]) tubeZ(gun, 0.094, 0.04, St, 0, 0, z, 14);
+  tubeZ(gun, 0.12, 0.46, D, 0, 0, -3.95, 16); for (const s of [-1, 1]) for (const z of [-3.86, -4.05]) part(gun, BOX(0.02, 0.15, 0.11), M.black, s * 0.117, 0, z); tubeZ(gun, 0.044, 0.01, M.black, 0, 0, -4.185, 12); tubeZ(gun, 0.025, 0.3, M.black, 0.3, 0.04, -0.3, 8); bake(gun);
+  return { root, turret, gun, muz: mark(gun, 'muzzle', 0, 0, -4.25), half: V3(1.42, 1.05, 3.1), cy: 1.05, eye: V3(-0.6, 2.35, -0.8) };
 }
 function buildM109() {
   const O = M.wolive, D = M.black, St = M.steel, { root, hull, e } = amSpg(6.2, 3.12, 1.78, O, O, 7, 0.3, 0);
@@ -121,18 +133,17 @@ function d2BoxPlain(g, x, y, z) { part(g, BOX(1.5, 0.28, 0.5), M.tarp, x, y + 0.
 VSPEC.t64 = { cls: 'tank', arm: 3, hp: 1050, build: buildT64, gun: 'shell115', mg: true, maxV: 15, acc: 3.8, turn: 0.62, tr: 0.95, front: 0.55, auto: true, rel: 7, snd: 1.15 };
 VSPEC.m1 = { cls: 'tank', arm: 3, hp: 1150, build: buildM1, gun: 'shell115', mg: true, maxV: 18, acc: 4.6, turn: 0.65, tr: 1.15, front: 0.52, rel: 5.8, snd: 1.45 };
 const AM_HOW = p => ({ p, n: 1, rate: 4, reload: 11, range: 7500, spread: 13, tof: 340 });
-VSPEC.s2s3 = { cls: 'ifv', arm: 1, hp: 520, build: build2S3, gun: 'how', mg: true, how: AM_HOW('h152'), maxV: 15, acc: 3.2, turn: 0.6, tr: 0.8, spg: true, rel: 9 };
+VSPEC.asu85 = { cls: 'ifv', arm: 1, hp: 480, build: buildASU85, gun: 'how', mg: true, maxV: 14, acc: 3.6, turn: 0.75, tr: 0.5, spg: true, arc: 0.26, rel: 5.5 };
 VSPEC.m109 = { cls: 'ifv', arm: 1, hp: 500, build: buildM109, gun: 'how', mg: true, how: AM_HOW('h155'), maxV: 14, acc: 3.2, turn: 0.6, tr: 0.8, spg: true, rel: 9 };
-PSPEC.h152 = { v: 0, g: 9.8, size: 3.8, r: 18, dmg: 1000, kind: 'blast', life: 45, trail: 0, mesh: () => shellMesh(0.076, 0.68) };
 PSPEC.h155 = { v: 0, g: 9.8, size: 3.8, r: 18, dmg: 1000, kind: 'blast', life: 45, trail: 0, mesh: () => shellMesh(0.078, 0.68) };
-TK_N.t64 = [14, 8, 10, 4, 6]; TK_N.s2s3 = [34, 8]; TK_N.m109 = [24, 6]; TK_N.m1 = [22, 14, 15, 4];
-D2_NUM.t64 = ['turret', 1.6, 0.4, 0.28, 3, D2_W]; D2_NUM.m1 = ['hull', 0.92, 0.6, 0.24, 3, D2_K]; D2_NUM.s2s3 = ['turret', 1.9, -0.1, 0.3, 3, D2_W]; D2_NUM.m109 = ['hull', 1.4, 0.4, 0.26, 3, D2_K];
+TK_N.t64 = [14, 8, 10, 4, 6]; TK_N.asu85 = [16, 9, 20]; TK_N.m109 = [24, 6]; TK_N.m1 = [22, 14, 15, 4];
+D2_NUM.t64 = ['turret', 1.6, 0.4, 0.28, 3, D2_W]; D2_NUM.m1 = ['hull', 0.92, 0.6, 0.24, 3, D2_K]; D2_NUM.asu85 = ['hull', 1.6, -0.35, 0.26, 3, D2_W]; D2_NUM.m109 = ['hull', 1.4, 0.4, 0.26, 3, D2_K];
 // the turret's own zero is put at the ground: the dust of the paint is counted from there
-for (const t of ['t64', 'm1', 's2s3', 'm109']) { const f = VSPEC[t].build; VSPEC[t].build = () => { const m = f(), T = m.turret; for (const o of T.children) if (o.isMesh) o.geometry.translate(0, 1.3, 0); T.position.y -= 1.3; m.gun.position.y += 1.3; m.aimGun = true; try { return detApply(t, m); } catch (e) { console.error('detail ' + t, e); return m; } }; }
-{ const S = VEH_CHOICE.sov, J = VEH_CHOICE.muj; S.splice(S.indexOf('t62') + 1, 0, 't64'); J.splice(J.indexOf('m60') + 1, 0, 'm1'); S.splice(S.indexOf('grad') + 1, 0, 's2s3'); J.splice(J.indexOf('mlrs') + 1, 0, 'm109'); }
-Object.assign(NUKE_STR.ru, { veh_t64: 'танк Т-64', veh_m1: 'танк M1 «Абрамс»', veh_s2s3: 'САУ 2С3 «Акация»', veh_m109: 'САУ M109' });
-Object.assign(NUKE_STR.uk, { veh_t64: 'танк Т-64', veh_m1: 'танк M1 «Абрамс»', veh_s2s3: 'САУ 2С3 «Акація»', veh_m109: 'САУ M109' });
-Object.assign(NUKE_STR.en, { veh_t64: 'T-64 tank', veh_m1: 'M1 Abrams tank', veh_s2s3: '2S3 Akatsiya howitzer', veh_m109: 'M109 howitzer' });
+for (const t of ['t64', 'm1', 'asu85', 'm109']) { const f = VSPEC[t].build; VSPEC[t].build = () => { const m = f(), T = m.turret; for (const o of T.children) if (o.isMesh) o.geometry.translate(0, 1.3, 0); T.position.y -= 1.3; m.gun.position.y += 1.3; m.aimGun = true; try { return detApply(t, m); } catch (e) { console.error('detail ' + t, e); return m; } }; }
+{ const S = VEH_CHOICE.sov, J = VEH_CHOICE.muj; S.splice(S.indexOf('t62') + 1, 0, 't64'); J.splice(J.indexOf('m60') + 1, 0, 'm1'); S.splice(S.indexOf('grad') + 1, 0, 'asu85'); J.splice(J.indexOf('mlrs') + 1, 0, 'm109'); }
+Object.assign(NUKE_STR.ru, { veh_t64: 'танк Т-64', veh_m1: 'танк M1 «Абрамс»', veh_asu85: 'САУ АСУ-85', veh_m109: 'САУ M109' });
+Object.assign(NUKE_STR.uk, { veh_t64: 'танк Т-64', veh_m1: 'танк M1 «Абрамс»', veh_asu85: 'САУ АСУ-85', veh_m109: 'САУ M109' });
+Object.assign(NUKE_STR.en, { veh_t64: 'T-64 tank', veh_m1: 'M1 Abrams tank', veh_asu85: 'ASU-85 assault gun', veh_m109: 'M109 howitzer' });
 
 // about one tank in three of the armies is the newer one
 const amMix = t => t === 't62' && Math.random() < 0.35 ? 't64' : t === 'm60' && Math.random() < 0.35 ? 'm1' : t;
@@ -144,27 +155,40 @@ const _amStep = artyStep; artyStep = function (u, dt) {
 Object.assign(PSPEC, {
   tk_hhe: { v: 655, g: 9.8, size: 3.9, r: 18, dmg: 1000, bl: 900, kind: 'blast', life: 6, trail: 0, tk: 1, mesh: tkMesh(0.076, 0.5, 0x5a5f3e, 0.22) },
   tk_hheat: { v: 676, g: 9.8, size: 2.9, r: 7, dmg: 1500, bl: 520, kind: 'heat', life: 5, trail: 0, tk: 1, mesh: tkMesh(0.07, 0.45, 0x4a5238, 0.26) },
+  tk_aap: { v: 1005, g: 9.8, size: 1.1, r: 2.5, dmg: 600, bl: 60, kind: 'ap', life: 4, trail: 0, tk: 1, thru: 1, mesh: tkMesh(0.04, 0.3, 0x55585c, 0.12) },
+  tk_aheat: { v: 925, g: 9.8, size: 2.1, r: 5, dmg: 900, bl: 320, kind: 'heat', life: 4, trail: 0, tk: 1, mesh: tkMesh(0.04, 0.3, 0x4a5238, 0.18, true) },
+  tk_ahe: { v: 795, g: 9.8, size: 2.8, r: 11, dmg: 560, bl: 520, kind: 'blast', life: 5, trail: 0, tk: 1, mesh: tkMesh(0.042, 0.3, 0x5a5f3e, 0.14) },
   tk_cobra: { v: 400, g: 0, size: 2.5, r: 5, dmg: 1500, bl: 420, kind: 'heat', life: 11, trail: 1, tk: 1, guided: 'los', mesh: tkMesh(0.06, 0.9, 0x4a5238, 0.2, true) },
 });
 PHP.tk_cobra = 40;   // it can be shot down like the other missiles
 TK_TX.hhe = [{ ru: 'Осколочно-фугасный', uk: 'Осколково-фугасний', en: 'High explosive' }, { ru: 'накрывает 18 метров', uk: 'накриває 18 метрів', en: 'covers 18 metres' }]; TK_TX.hheat = [{ ru: 'Кумулятивный', uk: 'Кумулятивний', en: 'HEAT' }, { ru: 'против танков', uk: 'проти танків', en: 'against tanks' }];
 TK_TX.cobra = [{ ru: 'Ракета «Кобра»', uk: 'Ракета «Кобра»', en: 'Cobra missile' }, { ru: 'держи прицел на цели до попадания', uk: 'тримай приціл на цілі до влучання', en: 'keep the sight on the target until it hits' }];
+TK_TX.aap = [{ ru: 'Бронебойный', uk: 'Бронебійний', en: 'Armour-piercing' }, { ru: 'против танков, бей в борт', uk: 'проти танків, бий у борт', en: 'against tanks, hit the side' }]; TK_TX.aheat = TK_TX.heat; TK_TX.ahe = TK_TX.he; TK_S.aap = { ru: 'Броня', uk: 'Броня', en: 'AP' }; TK_S.aheat = TK_S.heat; TK_S.ahe = TK_S.he;
 TK_S.hhe = TK_S.he; TK_S.hheat = TK_S.heat; TK_S.cobra = { ru: '«Кобра»', uk: '«Кобра»', en: 'Cobra' };
 const amHow = (u, f) => { const a = u.S.arty; u.S.arty = u.S.how; try { return f(); } finally { u.S.arty = a; } };
 const _amVeh = addVeh; addVeh = function (type, ...a) { const u = _amVeh(type, ...a); if (u.S.spg) u.S = Object.assign({}, u.S); return u; };   // its own copy: the map sight is switched for one machine
 const _amUpd = updateVeh; updateVeh = function (u, dt) {
   if (u.S.spg && u.S.arty && !(u === PL.veh && PL.artyMap)) u.S.arty = null;   // the map is closed: straight fire again
   _amUpd(u, dt); if (!u.S.spg || !u.alive || u.S.arty || u.mirror || u.remote) return;
-  if (u.salvo > 0) amHow(u, () => artyStep(u, dt)); else if (!u.player && u.crew && !u.ai.target && Math.abs(u.speed) < 0.7) amHow(u, () => artyAI(u, dt));
+  if (!u.S.how) return; if (u.salvo > 0) amHow(u, () => artyStep(u, dt)); else if (!u.player && u.crew && !u.ai.target && Math.abs(u.speed) < 0.7) amHow(u, () => artyAI(u, dt));
 };
-const _amKey = playerKey; playerKey = function (code) { const u = PL.veh; if (code === 'KeyM' && GAME.state === 'play' && u && u.S.spg && !PL.ride && !PL.artyMap) u.S.arty = u.S.how; return _amKey(code); };
+const _amKey = playerKey; playerKey = function (code) { const u = PL.veh; if (code === 'KeyM' && GAME.state === 'play' && u && u.S.how && !PL.ride && !PL.artyMap) u.S.arty = u.S.how; return _amKey(code); };
 const _amStart = startMission; startMission = function (def, side, L) {   // the army sends them like its other machines
   _amStart(def, side, L); if (MP.client || !MISSION || !MISSION.slots) return;
-  for (const s of ['sov', 'muj']) for (let i = 0; i < (def.war ? 2 : 1); i++) MISSION.slots[s].push({ type: s === 'sov' ? 's2s3' : 'm109', kind: 'veh', u: null, t: 12 + i * 25 });
+  for (const s of ['sov', 'muj']) for (let i = 0; i < (def.war ? 2 : 1); i++) MISSION.slots[s].push({ type: s === 'sov' ? 'asu85' : 'm109', kind: 'veh', u: null, t: 12 + i * 25 });
 };
 const _amChoose = tkChoose; tkChoose = function (u) {
-  const T = u.ai && u.ai.target, veh = T && T.alive && T.kind !== 'man'; if (u.S.spg) return veh && !isAir(T) && T.arm > 0 ? 1 : 0;
+  const T = u.ai && u.ai.target, veh = T && T.alive && T.kind !== 'man'; if (u.S.arc) return !veh ? 2 : isAir(T) ? 1 : T.arm > 1 ? Math.random() < 0.5 ? 0 : 1 : T.arm > 0 ? 0 : 2; if (u.S.spg) return veh && !isAir(T) && T.arm > 0 ? 1 : 0;
   if (u.type === 't64' && veh && !((u.cobT || 0) > (GAME.t || 0)) && (isAir(T) || T.arm > 1 && T.pos.distanceTo(u.pos) > 350)) { u.cobT = (GAME.t || 0) + 45; return 4; } return _amChoose(u);
+};
+
+// ---- no turret: the crew stops for a target and turns the hull; after a while it drives on, or it would never get anywhere ----
+function amArc(u, dt) {
+  const A = u.ai, T = A.target && A.target.alive ? A.target : null; if (!T) { A.arcT = 0; return null; } if ((A.arcT = (A.arcT || 0) + dt) > 14) { if (A.arcT > 20) A.arcT = 0; return null; }
+  const e = wrapA(Math.atan2(-(T.pos.x - u.pos.x), -(T.pos.z - u.pos.z)) - u.yaw); return Math.abs(e) < u.S.arc * 0.6 ? 0 : clamp(-e * 2.5, -1, 1);
+}
+const _amFire = vehFire; vehFire = function (u, which = 'main') {   // the player's gun is against its stop
+  if (u.player && which === 'main' && u.arcOff > 0.03 && (GAME.t || 0) > (u.arcSay || 0)) { u.arcSay = (GAME.t || 0) + 4; HUD.msg(Lx({ ru: 'Пушка до упора: поверни корпус (A D)', uk: 'Гармата до упору: поверни корпус (A D)', en: 'The gun is at its stop: turn the hull (A D)' })); } return _amFire(u, which);
 };
 
 // ---- the Cobra: it follows the crosshair of the man who fired it ----

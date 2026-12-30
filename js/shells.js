@@ -6,7 +6,7 @@
 // men ahead. Changing the shell in the barrel takes time. The rack is filled beside an ammunition truck (F), slowly at one's own base.
 // The crews of the AI choose for themselves and do not count. The BMP-1 has two, keys 1 and 2: a HEAT
 // grenade and a slow splinter one that flies in a high arc. (Loaded before mp.js: the network knows a shell by its number in PSPEC.)
-const TK_K = { tank: ['apds', 'heat', 'he', 'shr'], bmp: ['bheat', 'bhe'], t64: ['apds', 'heat', 'he', 'shr', 'cobra'], spg: ['hhe', 'hheat'] }, TK = { swap: 4, arm: 30, far: 80, cone: 0.93, gap: 2.5, fill: 0, say: 0 };
+const TK_K = { tank: ['apds', 'heat', 'he', 'shr'], bmp: ['bheat', 'bhe'], t64: ['apds', 'heat', 'he', 'shr', 'cobra'], spg: ['hhe', 'hheat'], asu: ['aap', 'aheat', 'ahe'] }, TK = { swap: 4, arm: 30, far: 80, cone: 0.93, gap: 2.5, fill: 0, say: 0 };
 const TK_N = { t62: [12, 8, 16, 4], m60: [18, 13, 24, 8], bmp: [24, 16] };
 const tkMesh = (r, len, col, nose, fins) => () => { const g = new THREE.Group(), m = smat(col); tubeZ(g, r, len, m, 0, 0, 0, 8); part(g, new THREE.ConeGeometry(r, nose, 8), m, 0, 0, -len / 2 - nose / 2, -Math.PI / 2); if (fins) for (let i = 0; i < 2; i++) part(g, BOX(0.012, r * 5, 0.09), m, 0, 0, len / 2, 0, 0, i * Math.PI / 2); return g; };
 // bl: what the blast itself does, dmg: the hit; thru: branches do not stop it
@@ -31,7 +31,7 @@ const TK_TX = {
 const TK_S = { apds: { ru: 'Подкал.', uk: 'Підкал.', en: 'Sabot' }, heat: { ru: 'Кумул.', uk: 'Кумул.', en: 'HEAT' }, he: { ru: 'Фугас', uk: 'Фугас', en: 'HE' }, shr: { ru: 'Шрапн.', uk: 'Шрапн.', en: 'Shrap.' } };   // for the buttons of a phone
 TK_S.bheat = TK_S.heat; TK_S.bhe = { ru: 'Оскол.', uk: 'Оскол.', en: 'HE' };
 const tkIs = u => !!(u && u.S && (u.S.gun === 'shell115' || u.S.gun === 'he73' || u.S.spg));
-const tkL = u => u.S.gun === 'he73' ? TK_K.bmp : u.S.spg ? TK_K.spg : u.type === 't64' ? TK_K.t64 : TK_K.tank, tkNum = u => TK_N[u.type] || (u.S.gun === 'he73' ? TK_N.bmp : TK_N.t62);
+const tkL = u => u.S.gun === 'he73' ? TK_K.bmp : u.S.arc ? TK_K.asu : u.S.spg ? TK_K.spg : u.type === 't64' ? TK_K.t64 : TK_K.tank, tkNum = u => TK_N[u.type] || (u.S.gun === 'he73' ? TK_N.bmp : TK_N.t62);
 const tkOf = u => u.tk || (u.tk = { k: 0, n: tkNum(u).slice() });
 const tkName = (u, i) => Lx(TK_TX[tkL(u)[i]][0]);
 const tkSpec = u => PSPEC['tk_' + tkL(u)[tkOf(u).k]];

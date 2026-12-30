@@ -271,7 +271,7 @@ function artyCan() {
 }
 function artyGuns(p) {
   if (MP.client) return [];
-  return UNITS.filter(u => (HOW[u.type] || u.S && u.S.spg) && u.alive && u.crew && u.side === PL.side && !u.towBy && !u.player && !u.mirror && !u.remote && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) <= (u.S.arty || u.S.how).range)
+  return UNITS.filter(u => (HOW[u.type] || u.S && u.S.how) && u.alive && u.crew && u.side === PL.side && !u.towBy && !u.player && !u.mirror && !u.remote && Math.hypot(u.pos.x - p.x, u.pos.z - p.z) <= (u.S.arty || u.S.how).range)
     .sort((a, b) => a.pos.distanceToSquared(p) - b.pos.distanceToSquared(p)).slice(0, 3);
 }
 function artyCall(pick) {
