@@ -319,6 +319,7 @@ function netEvent(e, c) {
   } else if (t === 'nx') { if (c) cxAim(e[1], +e[2], +e[3]);   // a guest's Kh-102: where it goes
   } else if (t === 'dq' && c) {   // a guest came in: everything dug before him
     for (const f of FELL) NET.direct.push([c, ['tf', +f.q.x.toFixed(2), +f.q.z.toFixed(2), +f.a.toFixed(2), 1]]);
+    for (const o of CRT.L) NET.direct.push([c, ['cr', +o.x.toFixed(2), +o.z.toFixed(2), +o.R.toFixed(2)]]);
     for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(4), D.yy || 0, +D.z.toFixed(4), +D.yaw.toFixed(4)]]);
     for (const C of CH.list) NET.direct.push([c, chEv(C)]);
     for (const t of TRAPS) if (t.bot && t.armed) NET.direct.push([c, tpEv(t)]);
@@ -330,6 +331,7 @@ function netEvent(e, c) {
   } else if (t === 'rd') {   // somebody climbed into or onto a machine another player drives: tell the driver
     if (c) { const u = netUnit(e[1]); if (u && PL.veh === u) HUD.radio(tr(e[2] ? 'friendTop' : 'friendIn')); else if (u && u.remote) { const o = NET.conns.find(q => q.peer === u.owner); if (o) NET.direct.push([o, ['rd', u.lid, e[2]]]); } }
     else if (PL.veh && PL.veh.id === e[1]) HUD.radio(tr(e[2] ? 'friendTop' : 'friendIn'));
+  } else if (t === 'cr' && !c) { crAdd(+e[1], +e[2], +e[3]);   // a crater made before he came in
   } else if (t === 'tf') { treeNet(e, c);   // a tree was knocked down
   } else if (t === 'mk') {   // a player's map markers
     markNet(c, e);
