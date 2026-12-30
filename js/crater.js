@@ -89,7 +89,7 @@ const crRedo = c => { for (const o of CRT.L) if (Math.hypot(o.x - c.x, o.z - c.z
 function crRoom(x, z, R) {   // not in water, not on a runway, not under a house, not over a trench
   const g = _crH(x, z), A = MAP.airfield; if (waterAt(x, z) > g - 0.5 || aeroAt(x, z, 1) || A && Math.abs(x - A.x - 50) < 34 && Math.abs(z - A.z) < A.len / 2) return false;
   for (let i = 0; i < 6; i++) { const X = x + Math.cos(i * 1.05) * R, Z = z + Math.sin(i * 1.05) * R; if (waterAt(X, Z) > _crH(X, Z) - 0.3) return false; }
-  const e = R * 1.15; for (let X = x - e; X <= x + e + 0.01; X += Math.max(e, 0.5)) for (let Z = z - e; Z <= z + e + 0.01; Z += Math.max(e, 0.5)) for (const b of bldNear(X, Z)) if (x + e > b.x0 && x - e < b.x1 && z + e > b.z0 && z - e < b.z1 && b.y0 < g + 1.5 && b.y1 > g - 0.5) return false;
+  const e = R * 1.15; for (let X = x - e; X <= x + e + 0.01; X += Math.max(e, 0.5)) for (let Z = z - e; Z <= z + e + 0.01; Z += Math.max(e, 0.5)) for (const b of bldNear(X, Z)) if (x + e > b.x0 && x - e < b.x1 && z + e > b.z0 && z - e < b.z1 && b.y0 < g + 1.5 && b.y1 > g + 0.45) return false;
   for (const p of PIT.list) if (Math.hypot(p.cx - x, p.cz - z) < e + Math.hypot(p.hl, p.hw)) return false; return true;
 }
 function crAdd(x, z, R, s = (Math.abs(x * 7.13 + z * 3.71)) % 6.28) {

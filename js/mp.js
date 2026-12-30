@@ -318,7 +318,7 @@ function netEvent(e, c) {
   } else if (t === 'nk') { if (!c) nkSay(e[1], e[2], e[3], e[4]);   // nuclear escalation: the host's news
   } else if (t === 'nx') { if (c) cxAim(e[1], +e[2], +e[3]);   // a guest's Kh-102: where it goes
   } else if (t === 'dq' && c) {   // a guest came in: everything dug before him
-    for (const f of FELL) NET.direct.push([c, ['tf', +f.q.x.toFixed(2), +f.q.z.toFixed(2), +f.a.toFixed(2), 1]]);
+    for (const f of FELL) if (!f.ru) NET.direct.push([c, ['tf', +f.q.x.toFixed(2), +f.q.z.toFixed(2), +f.a.toFixed(2), 1]]);
     for (const o of CRT.L) NET.direct.push([c, ['cr', +o.x.toFixed(2), +o.z.toFixed(2), +o.R.toFixed(2)]]);
     for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(4), D.yy || 0, +D.z.toFixed(4), +D.yaw.toFixed(4)]]);
     for (const C of CH.list) NET.direct.push([c, chEv(C)]);
