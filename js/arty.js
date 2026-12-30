@@ -199,7 +199,7 @@ function towCall(pick) {
   let s = null;
   for (const k of [320, 240, 420, 180, 120]) { const kk = Math.min(k, L * 0.9), q = freeSpot(p.x + ux * kk, p.z + uz * kk, 25); if (!evacWet(q.x, q.z)) { s = q; break; } }
   if (!s) s = freeSpot(p.x + ux * 150, p.z + uz * 150, 40);
-  const u = addVeh(side === 'muj' ? 'tech' : 'zil', side, s.x, s.z, Math.atan2(ux, uz));
+  const u = addVeh(truckOf('zil', side), side, s.x, s.z, Math.atan2(ux, uz));
   u.evac = true; u.crew = true;
   Object.assign(TC, { u, g, stage: 'come', t: 0, dest: D, end: null, best: 1e9, bestT: 0, k: 0, cd: (GAME.t || 0) + TC_CD });
   const P = tcPose(g, 10), A = u.ai; A.path = [V3(P.x, 0, P.z)]; A.pi = 0; A.go = true; A.spd = 0.9; A.bt = 999; A.halt = false;
@@ -326,7 +326,7 @@ const ARTY_STR = {
     emap_arty: 'Мышь — куда бить · ЛКМ — огонь · ПКМ или P — отмена', artyCd: 'Артиллерия занята: ещё % с',
     artyClose: 'Слишком близко — ближе 80 м накроет и тебя', artyCalled: 'Батарея Д-30 приняла цель. Снаряды в пути — держись подальше от дыма',
     artyCalledM: 'Наши пушки приняли цель. Снаряды в пути — держись подальше от дыма', artyGuns: 'Орудий у цели: %. Выстрел! Подлёт # с',
-    towCallKey: 'вызвать тягач', towStopKey: 'отцепить здесь', towCancelKey: 'отменить тягач', towZil: 'ЗИЛ-131', towPick: 'Пикап',
+    towCallKey: 'вызвать тягач', towStopKey: 'отцепить здесь', towCancelKey: 'отменить тягач', towZil: 'ЗИЛ-131', towPick: 'Грузовик M35',
     towMap: 'ТЯГАЧ: мышь — куда везти · ЛКМ — туда · ПКМ — к ближайшим своим · U — отмена',
     towComing: '% едет за пушкой — жди на месте', towHooking: '% сдаёт задом и цепляет пушку', towGo: 'Пушка на крюке — везём: %',
     towThere: 'Приехали. Пушка отцеплена — к бою!', towStop: 'Пушку отцепили здесь', towLost: 'Тягач уничтожен', towLeft: 'Тягач не смог доехать',
@@ -340,7 +340,7 @@ const ARTY_STR = {
     emap_arty: 'Миша — куди бити · ЛКМ — вогонь · ПКМ або P — скасувати', artyCd: 'Артилерія зайнята: ще % с',
     artyClose: 'Занадто близько — ближче 80 м накриє і тебе', artyCalled: 'Батарея Д-30 прийняла ціль. Снаряди в дорозі — тримайся подалі від диму',
     artyCalledM: 'Наші гармати прийняли ціль. Снаряди в дорозі — тримайся подалі від диму', artyGuns: 'Гармат по цілі: %. Постріл! Підліт # с',
-    towCallKey: 'викликати тягач', towStopKey: 'відчепити тут', towCancelKey: 'скасувати тягач', towZil: 'ЗІЛ-131', towPick: 'Пікап',
+    towCallKey: 'викликати тягач', towStopKey: 'відчепити тут', towCancelKey: 'скасувати тягач', towZil: 'ЗІЛ-131', towPick: 'Вантажівка M35',
     towMap: 'ТЯГАЧ: миша — куди везти · ЛКМ — туди · ПКМ — до найближчих своїх · U — скасувати',
     towComing: '% їде по гармату — чекай на місці', towHooking: '% здає задом і чіпляє гармату', towGo: 'Гармата на гаку — веземо: %',
     towThere: 'Приїхали. Гармату відчеплено — до бою!', towStop: 'Гармату відчепили тут', towLost: 'Тягач знищено', towLeft: 'Тягач не зміг доїхати',
@@ -354,7 +354,7 @@ const ARTY_STR = {
     emap_arty: 'Mouse — where to hit · LMB — fire · RMB or P — cancel', artyCd: 'Artillery busy: % s more',
     artyClose: 'Too close — under 80 m it hits you too', artyCalled: 'D-30 battery has the target. Shells on the way — keep clear of the smoke',
     artyCalledM: 'Our guns have the target. Shells on the way — keep clear of the smoke', artyGuns: 'Guns on target: %. Shot out! Impact in # s',
-    towCallKey: 'call a tractor', towStopKey: 'unhitch here', towCancelKey: 'cancel the tractor', towZil: 'ZIL-131', towPick: 'Pickup',
+    towCallKey: 'call a tractor', towStopKey: 'unhitch here', towCancelKey: 'cancel the tractor', towZil: 'ZIL-131', towPick: 'The M35 truck',
     towMap: 'TRACTOR: mouse — where to · LMB — there · RMB — to the nearest friendlies · U — cancel',
     towComing: '% is coming for the gun — wait here', towHooking: '% backs up and hooks the gun', towGo: 'Gun on the hook — moving out: %',
     towThere: 'We are there. Gun unhitched — fight!', towStop: 'Gun unhitched here', towLost: 'Tractor destroyed', towLeft: 'The tractor could not get through',

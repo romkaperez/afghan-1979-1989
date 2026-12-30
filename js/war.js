@@ -362,11 +362,11 @@ function warModel(m, dz) {
 function warNearMeshes() {
   if (WAR.near) return;
   const mk = (g, n) => { const m = new THREE.InstancedMesh(g, FARM, n); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; scene.add(m); return m; };
-  WAR.near = [mk(warModel(buildSoldier('sov', 'ak'), 0), 150), mk(warModel(buildSoldier('muj', 'ak'), 0), 150), mk(warModel(VSPEC.zil.build(), 1.9), 40)];
+  WAR.near = [mk(warModel(buildSoldier('sov', 'ak'), 0), 150), mk(warModel(buildSoldier('muj', 'ak'), 0), 150), mk(warModel(VSPEC.zil.build(), 1.9), 40), mk(warModel(VSPEC.m35.build(), 1.9), 40)];
 }
 const _wO = new THREE.Object3D();
 function warFrame(dt) {
-  const m = WAR.imp; if (!m) return; warNearMeshes(); const N = WAR.near, nk = [0, 0, 0], zm = (Math.tan(camera.fov * Math.PI / 360) / 0.7) ** 2;
+  const m = WAR.imp; if (!m) return; warNearMeshes(); const N = WAR.near, nk = [0, 0, 0, 0], zm = (Math.tan(camera.fov * Math.PI / 360) / 0.7) ** 2;
   if (!WAR.on || (GAME.state !== 'play' && GAME.state !== 'pause' && GAME.state !== 'respawn' && GAME.state !== 'end')) { m.count = 0; WAR.truck.count = 0; for (const o of N) o.count = 0; return; }
   let k = 0, kt = 0; const cam = camera.position, t = GAME.t, kl = Math.min(1, dt * 3);
   for (const q of WAR.sq) {
@@ -377,7 +377,7 @@ function warFrame(dt) {
     if (q.truck && q.mv) {
       if (kt >= 300) continue;
       _wO.position.set(q.rx, heightAt(q.rx, q.rz), q.rz); _wO.rotation.set(0, q.yaw, 0); _wO.scale.set(1, 1, 1); _wO.updateMatrix();
-      if (d2 * zm < 400 * 400 && nk[2] < 40) { N[2].setMatrixAt(nk[2]++, _wO.matrix); continue; }
+      const tk = q.side === 'muj' ? 3 : 2; if (d2 * zm < 400 * 400 && nk[tk] < 40) { N[tk].setMatrixAt(nk[tk]++, _wO.matrix); continue; }
       WAR.truck.setMatrixAt(kt, _wO.matrix); WAR.truck.setColorAt(kt++, WAR.col[q.side]); continue;
     }
     const line = q.fight > 0 || !q.mv, s = q.side === 'sov' ? 0 : 1, near = d2 * zm < 170 * 170;
@@ -389,7 +389,7 @@ function warFrame(dt) {
       m.setMatrixAt(k, _wO.matrix); m.setColorAt(k++, WAR.col[q.side]);
     }
   }
-  for (let i = 0; i < 3; i++) { N[i].count = nk[i]; if (nk[i]) N[i].instanceMatrix.needsUpdate = true; }
+  for (let i = 0; i < 4; i++) { N[i].count = nk[i]; if (nk[i]) N[i].instanceMatrix.needsUpdate = true; }
   m.count = k; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true;
   WAR.truck.count = kt; WAR.truck.instanceMatrix.needsUpdate = true; if (WAR.truck.instanceColor) WAR.truck.instanceColor.needsUpdate = true;
 }

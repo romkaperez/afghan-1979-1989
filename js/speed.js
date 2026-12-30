@@ -41,7 +41,7 @@ function spdMen(war) {
 // the first machine of a kind takes a moment too (its small parts are made and kept): one of each is made here and thrown away
 function spdVeh(def) {
   const t = performance.now(), L = new Set(); for (const s of ['sov', 'muj']) { const F = def.force[s]; for (const k of ['veh', 'air', 'aa']) for (const q of F[k] || []) L.add(q); }
-  for (const q of ['tu22', 'b52', 'zil', 'fuel', 'il76', 'c130']) L.add(q); let n = 0;
+  for (const q of ['tu22', 'b52', 'zil', 'm35', 'fuel', 'il76', 'c130']) L.add(q); let n = 0;
   for (const q of L) if (VSPEC[q] && !DET.cache[q] && performance.now() - t < 2500) guard('veh ' + q, () => { const k = LODS.length; VSPEC[q].build(); LODS.length = k; n++; });
   return n;
 }

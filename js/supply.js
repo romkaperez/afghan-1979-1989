@@ -103,7 +103,7 @@ function supCall(pick) {
   } else {
     let s = null; for (const q0 of [420, 320, 520, 240, 180]) { const q = freeSpot(c.x + ux * Math.min(q0, Math.max(120, L * 0.9)), c.z + uz * Math.min(q0, Math.max(120, L * 0.9)), 25); if (!evacWet(q.x, q.z)) { s = q; break; } }
     if (!s) s = freeSpot(c.x + ux * 200, c.z + uz * 200, 40);
-    const u = addVeh(k, side, s.x, s.z, yaw), A = u.ai; u.evac = true; u.crew = true; if (MP.client) u.own = true;
+    const u = addVeh(truckOf(k, side), side, s.x, s.z, yaw), A = u.ai; u.evac = true; u.crew = true; if (MP.client) u.own = true;
     A.path = [V3(c.x, 0, c.z)]; A.pi = 0; A.go = true; A.spd = 0.95; A.bt = 999;
     SUP.list.push({ u, c: pick ? V3(pick.x, 0, pick.z) : null, home: V3(b.x, 0, b.z), stage: 'come', t: 0, re: 0, best: 1e9, bestT: 0 });
     HUD.radio(tr('supGo_' + k));
@@ -119,7 +119,7 @@ function supTrucks(dt) {
     if (!u.alive || !UNITS.includes(u)) { if (R.stage !== 'home') HUD.radio(tr('supLost')); SUP.list.splice(i, 1); continue; }
     if (u.player) { u.evac = false; SUP.list.splice(i, 1); continue; }   // you took the wheel: it is yours now
     if (R.stage === 'come') {
-      const c0 = R.c || (B && B.alive ? B.pos : R.last || u.pos), c = V3(c0.x + (u.type === 'zila' ? 5 : -5), 0, c0.z), d = Math.hypot(c.x - u.pos.x, c.z - u.pos.z); R.last = V3(c0.x, 0, c0.z);
+      const c0 = R.c || (B && B.alive ? B.pos : R.last || u.pos), c = V3(c0.x + (u.S.sup === 'ammo' ? 5 : -5), 0, c0.z), d = Math.hypot(c.x - u.pos.x, c.z - u.pos.z); R.last = V3(c0.x, 0, c0.z);
       if ((R.re -= dt) <= 0) { R.re = 1.5; A.path = [V3(c.x, 0, c.z)]; A.pi = 0; A.go = true; }
       if (d < R.best - 5) { R.best = d; R.bestT = R.t; }
       else if (R.t - R.bestT > 20 && d > 45) {   // stuck in the hills: it finds another way round

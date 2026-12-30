@@ -91,7 +91,7 @@ function fdTrucks(dt) {
     if (!T.back && T.p.owner !== T.side) { const p = FEED.M.pts.filter(p => p.owner === T.side).sort((a, b) => Math.hypot(a.x - T.x, a.z - T.z) - Math.hypot(b.x - T.x, b.z - T.z))[0]; if (p) { T.p = p; T.best = 1e9; T.bestT = T.t; if (u) fdRoute(T, p.x, p.z); } else { T.back = true; T.bt = 0; if (u) fdRoute(T, T.hx, T.hz); } }
     const near = !WAR.on || fdSeen(T.x, T.z, u ? 1200 : 900), gx = T.back ? T.hx : T.p.x, gz = T.back ? T.hz : T.p.z, d = Math.hypot(gx - T.x, gz - T.z);
     if (T.back && (T.bt += dt) > 25 && (!u || !fdSeen(T.x, T.z, 220) || T.bt > 150)) { if (u) u.gone = true; FEED.tr.splice(i, 1); continue; }
-    if (near && !u) { u = T.u = addVeh(T.k === 'food' ? 'zilf' : 'zila', T.side, T.x, T.z, Math.atan2(T.x - gx, T.z - gz)); u.evac = true; u.crew = true; fdRoute(T, gx, gz); T.best = 1e9; T.bestT = T.t; }
+    if (near && !u) { u = T.u = addVeh(truckOf(T.k === 'food' ? 'zilf' : 'zila', T.side), T.side, T.x, T.z, Math.atan2(T.x - gx, T.z - gz)); u.evac = true; u.crew = true; fdRoute(T, gx, gz); T.best = 1e9; T.bestT = T.t; }
     else if (!near && u) { u.gone = true; T.u = u = null; }
     if (!u) {   // a spot on the map: straight there, unless enemy squads lie across the way
       const s = Math.min(d, 11 * dt); T.x += (gx - T.x) / (d || 1) * s; T.z += (gz - T.z) / (d || 1) * s;
