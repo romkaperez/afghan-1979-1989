@@ -210,8 +210,8 @@ function spot(pos, vol = 1, maxD = 2000) {
   if (AU.busy > 60 && gv < 0.02 * (AU.busy - 60)) return null;
   AU.busy++;
   const g = C.createGain(), f = C.createBiquadFilter(), p = C.createStereoPanner ? C.createStereoPanner() : null;
-  f.type = 'lowpass'; f.frequency.value = clamp(18000 / (1 + d / 60), 500, 18000);
-  g.gain.value = gv;
+  f.type = 'lowpass'; f.frequency.value = clamp(18000 / (1 + d / 60), 500, 18000) * (AU.loud > 0.5 ? 0.3 : AU.loud ? 0.5 : 1);   // loud bangs are duller (echo.js)
+  g.gain.value = gv * (AU.loud > 0.5 ? 0.72 : AU.loud ? 0.85 : 1);
   _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y);
   const side = d > 0.5 ? (_v1.x * rx + _v1.z * rz) / d : 0;
   g.connect(f); if (p) { p.pan.value = clamp(side * 0.8 * lrSign(), -0.8, 0.8); f.connect(p); p.connect(AU.master); } else f.connect(AU.master);

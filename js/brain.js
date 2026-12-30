@@ -279,7 +279,7 @@ nkCloud = function (C, dt) {
       const i = C[key] = (C[key] || 0) + 1, a = rand(0, 6.28), R = (K.R + K.gr * Math.min(8, t1)) * k, q = K.donut ? 0.55 + 0.45 * Math.sqrt(Math.random()) : Math.sqrt(Math.random()), r = R * q;
       const h = h0 + (K.donut ? Math.sin(rand(0, 6.28)) * R * 0.3 : rand(-K.under, K.dome) * R * Math.sqrt(1.05 - q * q)), z = R / 330;
       SMOKE.add(p.x + Math.cos(a) * r, p.y + h, p.z + Math.sin(a) * r, Math.cos(a) * rand(4, 12), rand(1, 7), Math.sin(a) * rand(4, 12), rand(30, 42), 110 * Math.max(0.7, z), rand(190, 240) * Math.max(0.65, z), t1 < 3 ? 0x9a5a30 : K.c[0], K.c[1], 0.9, 0, 0.1, 0);
-      if (t1 < (K.fire ? 6.5 : 4) && i % (K.fire ? 2 : 4) === 0) FIRE.add(p.x + Math.cos(a) * r * 0.7, p.y + h0 + rand(-50, 40), p.z + Math.sin(a) * r * 0.7, 0, rand(5, 15), 0, rand(1.5, 3) * (K.fire || 1), 70, 140, 0xffc070, 0xa83808, 0.8, 0, 0.2, 0);
+      if (t1 < (K.fire ? 6.5 : 4) && i % (K.fire ? 2 : 4) === 0) FIRE.add(p.x + Math.cos(a) * r * 0.7, p.y + h0 + rand(-50, 40), p.z + Math.sin(a) * r * 0.7, 0, rand(5, 15), 0, rand(1.5, 3) * (K.fire || 1), 70, 140, 0xffc070, 0xb8601c, 0.8, 0, 0.2, 0);
     }
   };
   cap(top, 1, K.n, 'm'); if (K.two) cap(top * K.two.h, K.two.R, K.two.n, 'm2');

@@ -283,7 +283,7 @@ function nkCloud(C, dt) {
   while (t1 > 0 && (C.m || 0) < Math.min(420, t1 * 60)) {   // the cap: a ring that rolls outwards, domed on top
     C.m = (C.m || 0) + 1; const a = rand(0, 6.28), R = 130 + 26 * Math.min(8, t1), q = Math.sqrt(Math.random()), r = R * q, h = top + rand(-0.25, 0.6) * R * Math.sqrt(1.05 - q * q);
     SMOKE.add(p.x + Math.cos(a) * r, p.y + h, p.z + Math.sin(a) * r, Math.cos(a) * rand(4, 12), rand(1, 7), Math.sin(a) * rand(4, 12), rand(30, 42), 110, rand(190, 240), t1 < 3 ? 0x9a5a30 : 0x51463e, 0xaca092, 0.9, 0, 0.1, 0);
-    if (t1 < 4 && C.m % 4 === 0) FIRE.add(p.x + Math.cos(a) * r * 0.7, p.y + top + rand(-50, 40), p.z + Math.sin(a) * r * 0.7, 0, rand(5, 15), 0, rand(1.5, 3), 70, 140, 0xffc070, 0xa83808, 0.8, 0, 0.2, 0);
+    if (t1 < 4 && C.m % 4 === 0) FIRE.add(p.x + Math.cos(a) * r * 0.7, p.y + top + rand(-50, 40), p.z + Math.sin(a) * r * 0.7, 0, rand(5, 15), 0, rand(1.5, 3), 70, 140, 0xffc070, 0xb8601c, 0.8, 0, 0.2, 0);
   }
   return C.t < 16;
 }

@@ -358,7 +358,7 @@ function airFire(u, what, aimP, target = null) {
   const dir = aimP ? V3().copy(aimP).sub(o).normalize() : fwd;
   if (what === 'gun') {
     if (u.reload > 0) return; if (u.S.gun === 'gau8') return hogFire(u, o, dir); u.reload = u.S.gun === 'gsh30' ? 0.05 : 0.07;
-    fireBullet(o, dir, u.S.gun, u, u.S.gun === 'yakb' ? 0.008 : 0.006); muzzleFx(o, dir); SND.shot(o, 'mg');
+    fireBullet(o, dir, u.S.gun, u, u.S.gun === 'yakb' ? 0.008 : 0.006); airFlash(u, u.S.gun === 'gsh30' ? 2.6 : u.cls === 'heli' ? 1.5 : 1.9); SND.shot(o, 'mg');
   } else if (what === 'rocket') {
     if (u.ammoR <= 0 || u.mgT > 0) return; u.mgT = 0.09; u.ammoR--;
     const pod = u.m.podL ? (u.ammoR % 2 ? u.m.podL : u.m.podR).getWorldPosition(V3()) : o.clone().add(_v1.set(u.ammoR % 2 ? -3 : 3, -0.5, 0).applyEuler(u.root.rotation));
@@ -475,7 +475,7 @@ function updateAir(u, dt) {
   if (u.hp < u.maxHp * 0.45 && Math.random() < dt * (u.hp < u.maxHp * 0.2 ? 35 : 14)) {
     const pl = u.cls === 'plane', e = u.root.localToWorld(_dmgE.set(0, u.m.cy + (pl ? 0 : u.m.half.y * 0.5), pl ? u.m.half.z * 0.75 : 0)), burn = u.hp < u.maxHp * 0.2;
     SMOKE.add(e.x, e.y, e.z, 0, 0.5, 0, rand(3, 6), burn ? 1.4 : 0.9, burn ? 6 : 4, burn ? 0x1d1a17 : 0x4a4640, 0x6a655c, burn ? 0.8 : 0.55, 0, 0.3, -0.1);
-    if (burn && Math.random() < 0.6) FIRE.add(e.x, e.y, e.z, 0, 0, 0, rand(0.15, 0.35), 1.1, 0.4, 0xffd080, 0xd03a08, 0.9, 0, 1, 0);
+    if (burn && Math.random() < 0.6) FIRE.add(e.x, e.y, e.z, u.vel.x * 0.98, u.vel.y * 0.98, u.vel.z * 0.98, rand(0.15, 0.35), 1.1, 0.4, 0xffd080, 0xe07a20, 0.9, 0, 1, 0);
   }
   if (u.onGear) { if (u.player) placeVeh(u, dt); else aeroRest(u, dt); return; }   // standing or rolling on its wheels (aero.js)
   engineSound(u, clamp(u.speed / u.S.maxV, 0, 1));
@@ -685,9 +685,9 @@ function callRockets(p, side, owner = null, n = 16) {
   for (let i = 0; i < n; i++) setTimeout(() => {
     if (GAME.state !== 'play' && GAME.state !== 'pause' && GAME.state !== 'respawn') return;
     const tx = p.x + rand(-45, 45), tz = p.z + rand(-45, 45), ty = heightAt(tx, tz);
-    const s = V3(tx - dx / L * 700, ty + 260, tz - dz / L * 700), v = V3(tx, ty, tz).sub(s).normalize().multiplyScalar(230);
+    const s = V3(tx - dx / L * 1300, ty + 560, tz - dz / L * 1300), v = V3(tx, ty, tz).sub(s).normalize().multiplyScalar(230); v.y += 6.15;   // six seconds of flight: the whistle leaves time to hide (whistle.js)
     launch('r107', s, v, o); SND.whoosh(s);
-  }, 2500 + i * rand(120, 260));
+  }, 800 + i * rand(120, 260));
 }
 function callAirstrike(p, side) {
   const a = rand(0, Math.PI * 2);

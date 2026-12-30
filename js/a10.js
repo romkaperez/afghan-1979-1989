@@ -19,7 +19,7 @@ ARMS.a10 = [
 ];
 VEH_CHOICE.muj.splice(VEH_CHOICE.muj.indexOf('f4'), 0, 'a10');
 { let k = 0; for (const b of [...BATTLES, ...WAR_BATTLES, ...NUKE_BATTLES]) { const A = b.force && b.force.muj && b.force.muj.air; if (!A) continue; const i = A.lastIndexOf('f4'); if (i >= 0 && (A.indexOf('f4') !== i || k++ % 2 === 0)) A[i] = 'a10'; } }   // the AI flies it too
-Object.assign(NUKE_STR.ru, { veh_a10: 'А-10 «Тандерболт II»' }); Object.assign(NUKE_STR.uk, { veh_a10: 'А-10 «Тандерболт II»' }); Object.assign(NUKE_STR.en, { veh_a10: 'A-10 «Thunderbolt II»' });
+Object.assign(STR.ru, { veh_a10: 'А-10 «Тандерболт II»' }); Object.assign(STR.uk, { veh_a10: 'А-10 «Тандерболт II»' }); Object.assign(STR.en, { veh_a10: 'A-10 «Thunderbolt II»' });
 
 // ---- the model ----
 BSKIN.hog = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0.03, map: canvasTex(512, 512, (c, w, h) => {   // dark greens and grey, as in the eighties
@@ -89,7 +89,7 @@ updateSonic = function (dt) {   // what is still under the wings
 function hogFire(u, o, dir) {
   u.reload = 0.033; if (u.player) CAM.shake = Math.max(CAM.shake, 0.14); fireBullet(o, dir, 'gau8', u, 0.0045); hogSound(u);
   if (camera.position.distanceToSquared(o) > 1e6) return; const v = u.vel;
-  FIRE.add(o.x + dir.x, o.y + dir.y, o.z + dir.z, v.x, v.y, v.z, 0.09, 2.2, 1.0, 0xfff0c0, 0xff8a28, 1, 0.3); for (let i = 0; i < 2; i++) flame(o.x + dir.x * 0.6, o.y + dir.y * 0.6, o.z + dir.z * 0.6, v.x + dir.x * rand(8, 40), v.y + dir.y * 25, v.z + dir.z * rand(8, 40), 0.1, 0.45, 1.3, 1, 0.35, 0.4, 1, 0.3, 6, 0);
+  airFlash(u, 3.4);
   if (Math.random() < 0.35) SMOKE.add(o.x, o.y - 0.3, o.z, v.x * 0.55, v.y * 0.5 - 1, v.z * 0.55, rand(0.7, 1.5), 0.6, 3, 0xa9a398, 0xd0cbc0, 0.3, 0, 1.6, -0.1);
 }
 // seventy shots a second are one tone: a saw at 70 Hz torn by noise. One voice for each gun that is firing, late by the time the sound flies

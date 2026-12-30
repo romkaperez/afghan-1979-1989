@@ -59,7 +59,7 @@ function bwSound(w, d, P) {
   const C = AU.ctx; if (!C || !AU.out || P < 0.03) return;
   bwBus(C);
   const t = anow(), k = Math.cbrt(w.W), v = clamp(1.15 * P ** 0.62, 0.04, 3.2), T = clamp(1.6 + k * 0.05 + d / 1500, 2, 14);   // the farther, the longer it rolls
-  const g = C.createGain(), pn = C.createStereoPanner ? C.createStereoPanner() : null; g.gain.value = v;
+  const g = C.createGain(), pn = C.createStereoPanner ? C.createStereoPanner() : null; g.gain.value = v * 0.8;
   if (pn) { const x = w.p.x - camera.position.x, z = w.p.z - camera.position.z, q = d > 1 ? (x * Math.cos(camera.rotation.y) - z * Math.sin(camera.rotation.y)) / d : 0; pn.pan.value = clamp(q * 0.5 * lrSign(), -0.5, 0.5); g.connect(pn); pn.connect(BW.bus); } else g.connect(BW.bus);
   setTimeout(() => { g.disconnect(); if (pn) pn.disconnect(); }, (T * 1.5 + 6) * 1000);
   if (v > 0.6) bwDuck(Math.min(0.65, v * 0.25), Math.min(3.5, T * 0.3));

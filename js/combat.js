@@ -180,7 +180,7 @@ function partFrame(u, dt) {
   if (D.fire > 0) {
     D.fire -= dt; u.hp -= u.maxHp * 0.012 * dt; if (u.hp <= 0) { kill(u, u.lastHit, 'fire'); return null; }
     const e = u.root.localToWorld(_pf.set(0, u.m.cy + (u.cls === 'plane' ? 0 : u.m.half.y * 0.5), u.cls === 'plane' ? u.m.half.z * 0.7 : 0));
-    if (Math.random() < dt * 40) FIRE.add(e.x, e.y, e.z, 0, 0, 0, rand(0.2, 0.45), 1.6, 0.5, 0xffd080, 0xd03a08, 0.95, 0, 1, 0);
+    if (Math.random() < dt * 40) FIRE.add(e.x, e.y, e.z, u.vel.x * 0.98, u.vel.y * 0.98, u.vel.z * 0.98, rand(0.2, 0.45), 1.6, 0.5, 0xffd080, 0xe07a20, 0.95, 0, 1, 0);
     if (Math.random() < dt * 25) SMOKE.add(e.x, e.y, e.z, 0, 0.5, 0, rand(4, 8), 1.5, 6, 0x1d1a17, 0x55504a, 0.85, 0, 0.3, -0.1);
     if (D.fire <= 0 && (u.player || u.isPlayer) && u.alive) { HUD.msg(tr('fireOut')); COCKPIT.say('fireOut'); }
   }
@@ -321,7 +321,7 @@ function updateWrecks(dt) {
       else w.v.y = 0;
     }
     if (w.smoke && w.t < 14 && Math.random() < dt * 18) SMOKE.add(P.x, P.y, P.z, 0, 0.5, 0, rand(3, 6), 1, 4, 0x1d1a17, 0x55504a, 0.7, 0, 0.3, -0.1);
-    if (w.smoke && !w.hit && w.t < 4 && Math.random() < dt * 25) FIRE.add(P.x, P.y, P.z, 0, 0, 0, rand(0.2, 0.5), 1.2, 0.4, 0xffd080, 0xd03a08, 0.9, 0, 1, 0);
+    if (w.smoke && !w.hit && w.t < 4 && Math.random() < dt * 25) FIRE.add(P.x, P.y, P.z, 0, 0, 0, rand(0.2, 0.5), 1.2, 0.4, 0xffd080, 0xe07a20, 0.9, 0, 1, 0);
     if (w.t > 60) { w.rest = true; w.t = 0; }   // never left moving for ever
   }
 }
@@ -369,7 +369,7 @@ function airKill(u, kind) {
   if (kind === 'wingL') side = -1; else if (kind === 'wingR') side = 1;
   // flown into the ground or a mountain: it breaks up right there, nothing left to fly on
   const crash = kind === 'crash', tip = kind === 'wingL' ? -1 : kind === 'wingR' ? 1 : 0;   // a wing tip caught the ground or a house, or a wing was shot off
-  const mode = kind === 'tailX' ? 'tail' : tip ? 'wing' : crash ? 'blowup' : plane ? (heavy && r < 0.15 ? 'blowup' : r < 0.45 ? 'wing' : r < 0.62 ? 'tail' : 'engine') : (r < 0.4 ? 'tail' : r < 0.6 ? 'rotor' : 'engine');
+  const mode = kind === 'tailX' ? 'tail' : kind === 'rotorX' && !plane ? 'rotor' : tip ? 'wing' : crash ? 'blowup' : plane ? (heavy && r < 0.15 ? 'blowup' : r < 0.45 ? 'wing' : r < 0.62 ? 'tail' : 'engine') : (r < 0.4 ? 'tail' : r < 0.6 ? 'rotor' : 'engine');
   if (crash) { u.crash = true; u.vel.multiplyScalar(0.12); u.vel.y = Math.abs(u.vel.y) * 0.3; }
   // where the engines are: jets and turboprops by their props or at the back, helicopters on top
   const eng = plane ? (m.props && m.props.length ? m.props[Math.floor(Math.random() * m.props.length)].getWorldPosition(V3()).applyMatrix4(_bi.copy(u.root.matrixWorld).invert()) : V3(side * Math.min(1.2, h.x * 0.08), m.cy, h.z * 0.7)) : V3(0, m.cy + h.y * 0.5, h.z * 0.05);

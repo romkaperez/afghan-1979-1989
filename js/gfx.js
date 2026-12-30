@@ -192,7 +192,7 @@ function megaCloud(at) {
       const a = rand(0, 6.28), sp = rand(4, 14);
       SMOKE.add(at.x + Math.cos(a) * rand(0, 30), at.y + h + rand(-15, 15), at.z + Math.sin(a) * rand(0, 30), Math.cos(a) * sp, rand(0, 4), Math.sin(a) * sp, rand(16, 26), 50, rand(110, 160), 0x3a2e24, 0xa59a88, 0.85, 0, 0.25, -0.05);
     }
-    if (k < 6) for (let i = 0; i < 6; i++) FIRE.add(at.x + rand(-15, 15), at.y + rand(0, 40) + k * 8, at.z + rand(-15, 15), rand(-4, 4), rand(10, 25), rand(-4, 4), rand(1, 2), 30, 60, 0xfff0b0, 0xc2400c, 1, 0, 1, -2);
+    if (k < 6) for (let i = 0; i < 6; i++) FIRE.add(at.x + rand(-15, 15), at.y + rand(0, 40) + k * 8, at.z + rand(-15, 15), rand(-4, 4), rand(10, 25), rand(-4, 4), rand(1, 2), 30, 60, 0xfff0b0, 0xd86a1c, 1, 0, 1, -2);
   }, k * 180);
   for (let i = 0; i < 160; i++) {   // the dust wall racing out along the ground
     const a = rand(0, 6.28), sp = rand(30, 75);

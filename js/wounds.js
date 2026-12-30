@@ -323,7 +323,7 @@ updatePlayer = function (dt) {
   }
   if (kon) wdKonDown(B, dt); wdEye.style.opacity = F.head >= 1 ? 1 : 0;
   if (GAME.state === 'play' || MP.on) {
-    if (F.bleed && !PL.veh && !PL.ride) { B.hp -= F.bleed * 0.42 * (PL.bandT > 0 ? 0.4 : 1) * dt; if (Math.random() < dt * F.bleed && camera.position.distanceTo(B.pos) < 3) SMOKE.add(B.pos.x + rand(-0.2, 0.2), B.pos.y + 0.5, B.pos.z + rand(-0.2, 0.2), 0, -0.5, 0, 0.5, 0.03, 0.05, 0x6a0d0a, 0x4a0a08, 0.9, 0, 0, 9); if (B.hp <= 0) kill(B, B.lastHit || null, 'bullet'); }
+    // the bleeding itself: bleed.js
     // health does not come back by itself: a medic, the medic's bag or a field bed
   }
   if (B.brH > 0 && WD.t - B.brT > 4) { const k = Math.min(B.brH, dt * 0.6 * (B.brQ || 1)); B.brH -= k; B.hp = Math.min(B.maxHp || 100, B.hp + k); if (B.brH <= 0) { B.brs = (B.brs || []).filter(q => q.k !== 'bruise'); WD.rev++; } }
@@ -433,7 +433,7 @@ const _wdUnits = updateUnits;
 updateUnits = function (dt) {
   WD.t += dt; _wdUnits(dt);
   if ((WD.tick -= dt) <= 0) { WD.tick = 0.5; if (WD.beds.length) wdBeds(); if (!MP.client) wdMedics(); for (const u of UNITS) if (u.wdB && u.alive && !u.mirror && !u.remote) wdKnit(u, 0.5);
-    for (const u of UNITS) if (u.wd && (u.wd.length || u.wdB && u.wdB.head) && !u.isPlayer && u.alive) { if (u.mirror || u.remote) { if (wdOpen(u) && WD.t - u.wd[u.wd.length - 1].t > 12) wdDress(u); continue; } const F = wdFx(u); u.wdLeg = Math.max(F.leg, F.head >= 2 ? 1 : 0); if ((F.armR >= 1 || F.head >= 2) && u.ai) u.ai.cool = Math.max(u.ai.cool || 0, 0.7); if (F.bleed && u.hp > 12) u.hp = Math.max(12, u.hp - F.bleed * 0.12); } }
+    for (const u of UNITS) if (u.wd && (u.wd.length || u.wdB && u.wdB.head) && !u.isPlayer && u.alive) { if (u.mirror || u.remote) { if (wdOpen(u) && WD.t - u.wd[u.wd.length - 1].t > 12) wdDress(u); continue; } const F = wdFx(u); u.wdLeg = Math.max(F.leg, F.head >= 2 ? 1 : 0); if ((F.armR >= 1 || F.head >= 2) && u.ai) u.ai.cool = Math.max(u.ai.cool || 0, 0.7); blMan(u, F, 0.5); } }
   if ((WD.cul -= dt) <= 0) { WD.cul = 0.4; const c = camera.position; let n = 0; for (const q of WD.L) if (q.w.o === q.o && UNITS.includes(q.u)) { q.o.visible = c.distanceToSquared(q.u.pos) < 3600; WD.L[n++] = q; } else if (q.w.o !== q.o && q.o.parent) q.o.parent.remove(q.o); WD.L.length = n; }
 };
 // ---- you fell: while help is on the way the choice of a new man waits ----

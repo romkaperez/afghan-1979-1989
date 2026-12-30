@@ -29,7 +29,7 @@ const BOOM_FRAG = `uniform sampler2D map; uniform vec3 fogC; varying vec4 vC; va
   void main(){ vec2 q = gl_PointCoord - 0.5; float an = vC.g * 43.0, s = sin(an), c = cos(an); vec2 w = vec2(q.x * c - q.y * s, q.x * s + q.y * c); if (dot(w, w) > 0.25) discard;
     float k = floor(fract(vC.g * 7.3) * 4.0); vec2 o = vec2(mod(k, 2.0), floor(k * 0.5)) * 0.5; vec4 t = texture2D(map, o + (w + 0.5) * 0.5); float e = 1.0 - vC.a, a = smoothstep(e * 0.8, e * 0.8 + 0.3 + 0.35 * e, t.r); a *= min(1.0, vC.a * 3.5); if (a < 0.01) discard;
     float h = vC.r * 2.0 - 0.32 - (1.0 - t.g) * 0.75 - (1.0 - t.r) * 0.45, f = smoothstep(0.02, 0.3, h) * step(0.004, vC.r);
-    vec3 fire = vec3(smoothstep(-0.05, 0.4, h), smoothstep(0.12, 1.5, h) * 0.68, smoothstep(0.85, 1.65, h) * 0.5) * 1.12;
+    vec3 fire = vec3(smoothstep(-0.05, 0.4, h), smoothstep(-0.05, 1.4, h) * 0.55, smoothstep(0.65, 1.65, h) * 0.36) * 1.12;
     vec3 soot = vC.b * mix(vec3(1.0, 0.8, 0.58), vec3(1.0, 0.94, 0.86), step(0.004, vC.r)) * (0.6 + 0.75 * t.g) * (1.05 - q.y * 0.9);
     gl_FragColor = vec4(mix(mix(soot, fogC, vF), fire * (1.0 - vF * 0.7), f) * a, a * mix(1.0, 0.85, f)); }`;
 const boomC = (heat, seed, soot) => Math.round(heat * 255) << 16 | seed << 8 | Math.round(soot * 255);
@@ -203,6 +203,25 @@ function muzzleFx(p, dir, big = false) {
   for (let i = 0; i < (gun ? 9 : 6) * Q; i++) { const v = rand(3, 16) * (gun || i % 2 ? 1 : -1) * k; SMOKE.add(x, y, z, X * v + rand(-1, 1), Y * v + rand(0, 0.8), Z * v + rand(-1, 1), rand(0.9, 2.2), 0.4 * k, rand(2, 3.4) * k, 0x9d968a, 0xcfc8bb, 0.42, 0, 3, -0.25); }
   if (low) for (let i = 0; i < (gun ? 16 : 8) * Q; i++) { const a = rand(0, 6.28), v = rand(4, 13) * k; SMOKE.add(x + X * 1.5, g + 0.25, z + Z * 1.5, Math.cos(a) * v + X * 4, rand(0, 0.8), Math.sin(a) * v + Z * 4, rand(0.9, 2), 0.5, 2.8, 0xb8a585, 0xc8b89c, 0.42, 0, 3, 0); }   // the blast lifts dust off the ground
 }
+// ---- the flash of an aircraft's gun ----
+// It sits on the muzzle itself: loose particles tear off a barrel that flies at 200 m/s and hang in the air by themselves.
+const GFL = { L: [], tex: null, geo: null, mats: null };
+function airFlash(u, k) {
+  const at = u.m && u.m.muz; if (!at || camera.position.distanceToSquared(u.pos) > 1.5e6) return; let F = u.afl;
+  if (!F) {
+    if (!GFL.tex) {
+      GFL.tex = [0, 1].map(q => { const t = canvasTex(64, 128, (c, w, h) => { c.globalCompositeOperation = 'lighter'; const blob = (x, y, r, a, s) => { const g = c.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, `rgba(255,236,170,${a})`); g.addColorStop(0.35, `rgba(255,170,60,${a * 0.6})`); g.addColorStop(1, 'rgba(255,110,20,0)'); c.save(); c.translate(x, y); c.scale(1, s); c.fillStyle = g; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); };
+        blob(32, 104, 22, 1, 1); blob(32, 88, 17, 0.9, 1.7); for (let i = 0; i < 9; i++) blob(32 + rand(-7, 7), 100 - i * 9, 15 - i * 1.1, 0.5, 1.4); }); t.encoding = THREE.LinearEncoding; return t; });
+      GFL.geo = new THREE.PlaneGeometry(1, 1); GFL.geo.rotateX(-Math.PI / 2); GFL.geo.translate(0, 0, -0.32);   // the root of the tongue is on the muzzle, its end points forward
+      const o = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }; GFL.mats = GFL.tex.map(map => new THREE.MeshBasicMaterial({ map, color: 0xffa050, opacity: 0.75, ...o })); GFL.glow = new THREE.SpriteMaterial({ map: puffTex, color: 0xff9038, opacity: 0.35, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+    }
+    F = u.afl = { g: new THREE.Group(), t: 0, k }; F.p = [0, 1, 2].map(i => { const m = new THREE.Mesh(GFL.geo, GFL.mats[0]); m.rotation.z = i * Math.PI / 3; F.g.add(m); return m; }); F.s = new THREE.Sprite(GFL.glow); F.g.add(F.s); F.g.traverse(o => { o.castShadow = false; o.renderOrder = 3; o.userData.keep = true; }); at.add(F.g);
+  }
+  F.k = k; F.t = 0.075; if (!GFL.L.includes(F)) GFL.L.push(F);
+}
+function updateAirFlash(dt) {
+  for (let i = GFL.L.length - 1; i >= 0; i--) { const F = GFL.L[i]; F.t -= dt; F.g.visible = F.t > 0; for (const p of F.p) p.visible = F.g.visible; if (F.t <= 0) { GFL.L.splice(i, 1); continue; } const m = GFL.mats[Math.random() * 2 | 0], l = F.k * rand(0.75, 1.25), w = F.k * rand(0.5, 0.72); F.g.rotation.z = rand(0, 6.28); for (const p of F.p) { p.material = m; p.scale.set(w, 1, l); } F.s.scale.setScalar(F.k * rand(0.55, 0.8)); }
+}
 // a lasting fire on a wreck: flames and a tall column of black smoke
 const FIRES = [];
 function addFire(obj, off, size, dur) { FIRES.push({ obj, off: off.clone(), size, t: dur }); }
@@ -210,9 +229,10 @@ function updateFires(dt) {
   for (let i = FIRES.length - 1; i >= 0; i--) {
     const f = FIRES[i]; f.t -= dt; if (f.t <= 0) { FIRES.splice(i, 1); continue; }
     const p = _v1.copy(f.off); if (f.obj) f.obj.localToWorld(p);
+    let mx = 0, my = 0, mz = 0; if (f.obj && dt > 0) { if (f.lp) { const q = 0.97 / dt; mx = (p.x - f.lp.x) * q; my = (p.y - f.lp.y) * q; mz = (p.z - f.lp.z) * q; if (mx * mx + my * my + mz * mz > 1e6) mx = my = mz = 0; } else f.lp = V3(); f.lp.copy(p); }   // the flames fly on with a burning aircraft
     if (camera.position.distanceToSquared(p) > 1500 * 1500) continue;
     const k = Math.min(1, f.t / 10);
-    if (Math.random() < dt * 24 * k) flame(p.x + rand(-0.6, 0.6) * f.size, p.y + 0.1, p.z + rand(-0.6, 0.6) * f.size, rand(-0.4, 0.4) + 0.3, rand(1.6, 3.4), rand(-0.4, 0.4), rand(0.5, 1.1), 0.9 * f.size, 1.3 * f.size, rand(0.75, 1), 0.12, 0.1, 0.95, 0.05, 0.8, -1.6);
+    if (Math.random() < dt * 24 * k) flame(p.x + rand(-0.6, 0.6) * f.size, p.y + 0.1, p.z + rand(-0.6, 0.6) * f.size, mx + rand(-0.4, 0.4) + 0.3, my + rand(1.6, 3.4), mz + rand(-0.4, 0.4), rand(0.5, 1.1), 0.9 * f.size, 1.3 * f.size, rand(0.75, 1), 0.12, 0.1, 0.95, 0.05, 0.8, -1.6);
     if (Math.random() < dt * 5 * k) FIRE.add(p.x, p.y + 0.5, p.z, rand(-1, 1), rand(2, 6), rand(-1, 1), rand(0.6, 1.6), 0.1, 0.04, 0xffc060, 0xff4a08, 1, 0.2, 0.6, -0.5);
     if (Math.random() < dt * 9) SMOKE.add(p.x, p.y + 1, p.z, rand(-0.5, 0.5) + 1.2, rand(2, 3.5), rand(-0.5, 0.5) + 0.6, rand(6, 12), 1.2 * f.size, 9 * f.size, 0x1d1a17, 0x5b564e, 0.75 * k, 0, 0.2, -0.05);
   }
@@ -244,6 +264,6 @@ function updateTracers(dt) {
   TRC.lines.geometry.setDrawRange(0, n * 2); TRC.pos.needsUpdate = true;
 }
 function updateFx(dt) {
-  FIRE.update(dt); BOOM.update(dt); SMOKE.update(dt); updateDebris(dt); updateFires(dt); updateTracers(dt); updateWrecks(dt);
+  FIRE.update(dt); BOOM.update(dt); SMOKE.update(dt); updateDebris(dt); updateAirFlash(dt); updateFires(dt); updateTracers(dt); updateWrecks(dt);
   for (const f of FLASHES) { if (f.t > 0) { f.t -= dt; f.l.intensity = f.i0 * Math.max(0, f.t / f.dur); } else f.l.intensity = 0; }
 }
