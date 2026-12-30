@@ -357,7 +357,7 @@ function airFire(u, what, aimP, target = null) {
   const o = muzzleWorld(u), fwd = V3(0, 0, -1).applyEuler(u.root.rotation);
   const dir = aimP ? V3().copy(aimP).sub(o).normalize() : fwd;
   if (what === 'gun') {
-    if (u.reload > 0) return; u.reload = u.S.gun === 'gsh30' ? 0.05 : 0.07;
+    if (u.reload > 0) return; if (u.S.gun === 'gau8') return hogFire(u, o, dir); u.reload = u.S.gun === 'gsh30' ? 0.05 : 0.07;
     fireBullet(o, dir, u.S.gun, u, u.S.gun === 'yakb' ? 0.008 : 0.006); muzzleFx(o, dir); SND.shot(o, 'mg');
   } else if (what === 'rocket') {
     if (u.ammoR <= 0 || u.mgT > 0) return; u.mgT = 0.09; u.ammoR--;
@@ -581,7 +581,12 @@ function transportHeli(u, dt, ground) {
   else { airMove(u, dt, V3(A.home.x, g + 120, A.home.z), u.S.maxV, 1); if (Math.hypot(A.home.x - u.pos.x, A.home.z - u.pos.z) < 150) u.gone = true; }
 }
 function battleJet(u, dt, ground) {
-  const A = u.ai;
+  const A = u.ai, fx = -Math.sin(u.yaw), fz = -Math.cos(u.yaw);
+  if ((A.wt2 = (A.wt2 || 0) - dt) <= 0) {   // the slope ahead, seen in time: what has to be cleared, less what it can still climb on the way; and which side is lower
+    A.wt2 = 0.12; A.wall = -1e9; const h = (d, s) => heightAt(u.pos.x + (fx - fz * s) * d, u.pos.z + (fz + fx * s) * d);
+    for (const d of [80, 200, 350, 550, 800]) for (const s of [-0.25, 0, 0.25]) A.wall = Math.max(A.wall, h(d, s) - d * 0.22); A.low = h(450, -1) < h(450, 1) ? -1 : 1;
+  }
+  if (u.pos.y < A.wall + 55) { airMove(u, dt, V3(u.pos.x + (fx - fz * A.low * 0.8) * 900, Math.max(u.pos.y, A.wall) + 260, u.pos.z + (fz + fx * A.low * 0.8) * 900), u.S.maxV * 0.8, 1.2); return; }
   A.t2 = (A.t2 || 0) - dt; A.aamT = (A.aamT || 0) - dt; A.runT = (A.runT || 0) + dt;
   if (A.t2 <= 0) {
     A.t2 = 1.2;
@@ -618,6 +623,7 @@ function battleJet(u, dt, ground) {
     airMove(u, dt, V3(tp.x, heightAt(tp.x, tp.z) + alt, tp.z), u.S.maxV * 0.8, 1);
     const dot = fwd.dot(V3().copy(tp).sub(u.pos).normalize());
     if (d < 1000 && d > 300 && dot > 0.96) { if (u.ammoR > 0 && (A.gt.kind === 'veh' || Math.random() < 0.3)) airFire(u, 'rocket', tp); airFire(u, 'gun', tp); }
+    if (u.type === 'a10' && u.ammoG > 0 && A.gt.kind === 'veh' && d < 2600 && d > 900 && dot > 0.88 && Math.random() < dt * 0.6) airFire(u, 'agm', tp, A.gt);
     if (u.ammoC > 0 && d < 4000 && d > 1200 && dot > 0.8 && Math.random() < dt * 0.5) airFire(u, 'cm', tp, A.gt);
     const kab = PSPEC[u.bombK || 'bomb'].guided;   // a guided bomb is dropped further out and steers itself in
     if (d < (PSPEC[u.bombK || 'bomb'].glide ? 4500 : kab ? 1600 : 420) && u.ammoB > 0 && (kab || A.gt.kind === 'veh') && Math.random() < dt * 3) airFire(u, 'bomb', tp, A.gt);
@@ -687,7 +693,7 @@ function callAirstrike(p, side) {
   const a = rand(0, Math.PI * 2);
   for (let k = 0; k < 2; k++) {
     const sx = p.x + Math.sin(a) * (1900 + k * 120), sz = p.z + Math.cos(a) * (1900 + k * 120);
-    const u = addVeh(side === 'sov' ? 'su25' : 'f4', side, sx + k * 40, sz, a, { alt: 330, crew: true }); u.speed = 180; u.ai.strike = V3(p.x + k * 25, p.y, p.z + rand(-15, 15)); u.god = false;
+    const u = addVeh(side === 'sov' ? 'su25' : 'a10', side, sx + k * 40, sz, a, { alt: 330, crew: true }); u.speed = 180; u.ai.strike = V3(p.x + k * 25, p.y, p.z + rand(-15, 15)); u.god = false;
   }
 }
 

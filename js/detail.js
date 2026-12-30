@@ -201,7 +201,7 @@ function detAir(t, m, A) {
   const k = big ? 1.9 : 1; blade(0, e.z + L * 0.12, true, k); blade(0, e.z + L * 0.2, false, k); blade(0, e.z + L * 0.36, false, k); if (big) blade(0, e.z + L * 0.25, true, k);
   for (const z of [e.z + L * 0.28, e.z + L * 0.05]) { const y = S.bot(0, z); if (y !== null) part(a, new THREE.SphereGeometry(0.06 * k, 8, 6), z > e.z + L * 0.1 ? DET.red : M.light, 0, y - 0.02, z); }
   if (!heli) {
-    const nz = b.min.z, ny = S.hit(0, 60, nz + 0.4, 0, -1, 0), by = S.bot(0, nz + 0.4); if (ny && by !== null) tubeZ(a, 0.022 * k, 1.3 * k, M.steel, 0, (ny.y + by) / 2, nz - 0.45 * k, 6);
+    const nz = b.min.z, ny = S.hit(0, 60, nz + 0.4, 0, -1, 0), by = S.bot(0, nz + 0.4); if (ny && by !== null && t !== 'a10') tubeZ(a, 0.022 * k, 1.3 * k, M.steel, 0, (ny.y + by) / 2, nz - 0.45 * k, 6);
     if (!m.wings) for (const s of [-1, 1]) for (let x = h.x * 1.02; x > h.x * 0.7; x -= 0.15) { let hz = null; for (let z = b.min.z; z < b.max.z; z += 0.25) if (S.top(s * x, z) !== null) { hz = z; break; } if (hz === null) continue; const y = S.top(s * x, hz); part(a, new THREE.SphereGeometry(0.07 * k, 8, 6), s < 0 ? DET.red : DET.grn, s * x, y - 0.03, hz + 0.1); let te = hz; for (let z = hz; z < hz + 9; z += 0.2) { const q = S.top(s * x, z); if (q === null) break; te = z; } for (let i = 0; i < 3; i++) { const xx = s * (x - 0.1 - i * 0.45); tubeZ(a, 0.008 * k, 0.35 * k, M.black, xx, S.top(xx, te - 0.05) ?? y, te + 0.15 * k, 4); } break; }
     if (m.nozzles) for (const [x, y, z] of m.nozzles) for (let i = 0; i < 16; i++) { const q = i / 16 * Math.PI * 2, r = 0.6; part(a, BOX(0.2, 0.03, 0.55), M.steel, x + Math.cos(q) * r, y + Math.sin(q) * r, z - 0.35, 0, 0, q + Math.PI / 2); }
   } else {

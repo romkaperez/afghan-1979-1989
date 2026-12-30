@@ -276,7 +276,7 @@ function netEvent(e, c) {
   const t = e[0];
   if (t === 'b') {
     const sh = netFrom(e[1], c), o = V3(e[2], e[3], e[4]), d = V3(e[5], e[6], e[7]), cal = CALS[e[8]] || 'ak';
-    fireBullet(o, d, cal, sh, 0); muzzleFx(o, d); SND.shot(o, HEAVY[cal] ? 'mg' : 'ak');
+    fireBullet(o, d, cal, sh, 0); muzzleFx(o, d); if (cal === 'gau8' && sh && sh.type === 'a10') hogSound(sh); else SND.shot(o, HEAVY[cal] ? 'mg' : 'ak');
     if (c) NET.rel.push([c, ['b', sh ? sh.id : 0, e[2], e[3], e[4], e[5], e[6], e[7], e[8]]]);
   } else if (t === 'p') {
     const sh = netFrom(e[1], c), type = PTYPES[e[2]]; if (!type) return;
