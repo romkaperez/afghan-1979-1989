@@ -31,7 +31,7 @@ const STR_EN = {
   veh_f4: "F-4 «Phantom»", veh_il76: "Il-76 (paratroopers)", veh_c141: "C-141 «Starlifter» (paratroopers)", veh_b52: "B-52 bomber", veh_c130: "C-130 «Hercules» (paratroopers)", veh_ah1: "AH-1 «Cobra»", veh_uh1: "UH-1 «Huey» (troops)",
   bombs3M: "B-52", airCalledM: "Target marked with smoke. Wait for the «Phantoms»", airInM: "«Phantoms» on the attack run!", bombCalledM: "Square marked. Three B-52s inbound, carpet in half a minute — everyone take cover!",
   ourBombersM: "Our B-52s are heading for point % — stay clear!", mortS: "mortar", rocketsS: "rockets", mortCalled: "Target marked with smoke. The mortar is ranging in", mortIn: "Mortar, fire on the smoke!",
-  rocketsCalled: "Rockets away — get away from the smoke!", ourRockets: "The brothers fired a rocket salvo at point %", enemyRockets: "The dukhs are firing rockets at point %!", rocketsWarn: "INCOMING!",
+  rocketsCalled: "Rockets away — get away from the smoke!", ourRockets: "The brothers fired a rocket salvo at point %", enemyRockets: "The dukhs are firing rockets at point %!",
   vol: "Volume", veh_an12: "An-12 (paratroopers)", ourDrop: "Our An-12 with paratroopers is heading for point %", enemyDrop: "Enemy paratroopers over point %!", arrivedAir: "Green light! Over the point — go! Press E!",
   lzHereAir: "Over the point! X — drop the troops", tooLowJump: "Too low for parachutes — climb above 60 m", paraOut: "Troops away!", jumpChute: "jump with a parachute", fireDoor: "fire from the door",
   chuteJump: "Go! The canopy opens by itself (or Space)", landed: "Landed! Into battle!", lzSet: "Landing zone near point % — yellow smoke. Deliver the troops!", lzHere: "Landing zone! Stop and press X",

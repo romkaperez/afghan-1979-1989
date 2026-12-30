@@ -2,7 +2,7 @@
 // ======================= THE WHISTLE OF THE KATYUSHA =======================
 // A rocket of a Grad, an MLRS or a 107 mm battery is heard before it lands: a howl that falls in pitch and grows louder for the last seconds.
 // Where and when it lands is worked out once, in advance, from its flight. Close by it means: run for cover. The nearest five are voiced.
-const WH = { types: { r122: 1, r227: 0.8, r107: 1.12 }, T: 6.5, far: 260, near: 85, max: 5, t: 0, warn: -99, V: [], _p: V3() };
+const WH = { types: { r122: 1, r227: 0.8, r107: 1.12 }, T: 6.5, far: 260, max: 5, t: 0, V: [], _p: V3() };
 function whAim(p) {   // the point of impact and the time to it
   const q = p.pos.clone(), v = p.vel.clone(), g = p.S.g || 0, dt = 0.05; let t = 0; while (t < 40) { v.y -= g * dt; q.addScaledVector(v, dt); t += dt; if (q.y < heightAt(q.x, q.z)) break; } p.whP = q; p.whT = p.t + t;
 }
@@ -16,7 +16,6 @@ function whTick(dt) {
   if ((WH.t -= dt) > 0) return; WH.t = 0.05; const cam = camera.position, L = [];
   for (const p of PROJ) {
     if (!WH.types[p.type]) continue; if (!p.whP) whAim(p); const left = p.whT - p.t, d = Math.hypot(p.whP.x - cam.x, p.whP.z - cam.z); if (left > WH.T || left < 0 || d > WH.far) continue; L.push([d + left * 12, p, left, d]);
-    const B = PL.body; if (d < WH.near && B && B.alive && left > 0.8 && GAME.t - WH.warn > 14 && !(PL.veh && isAir(PL.veh)) && !PL.ride && GAME.state === 'play') { WH.warn = GAME.t; HUD.warn(tr('rocketsWarn')); }
   }
   if (!AU.ctx) return; L.sort((a, b) => a[0] - b[0]); L.length = Math.min(L.length, WH.max);
   for (let i = WH.V.length - 1; i >= 0; i--) if (!L.some(l => l[1] === WH.V[i].p)) { whStop(WH.V[i]); WH.V.splice(i, 1); }
