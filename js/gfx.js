@@ -175,8 +175,8 @@ function updateShocks(dt) {
     s.t += dt; const k = s.t / s.life;
     if (k >= 1) { s.on = false; s.wave.visible = s.core.visible = false; continue; }
     const r = s.R * (1 - (1 - k) ** 3);
-    s.wave.scale.set(r, s.air ? r : r * 0.55, r); s.wave.material.uniforms.a.value = (1 - k) ** 1.5 * 1.3;
-    const kc = Math.min(1, s.t / (0.25 + s.size * 0.02)), cr = Math.sqrt(s.size) * (1.3 + kc * 1.6);
+    s.wave.scale.set(r, s.air ? r : r * 0.55, r); s.wave.material.uniforms.a.value = (1 - k) ** 1.5 * (s.size > 9 ? 1.3 : 0.16);
+    const kc = Math.min(1, s.t / (0.25 + s.size * 0.02)), cr = Math.sqrt(s.size) * (s.size > 9 ? 1.3 + kc * 1.6 : 0.5 + kc * 0.7);
     s.core.scale.setScalar(cr); s.core.material.opacity = (1 - kc) ** 2 * 0.95; s.core.visible = kc < 1;
   }
 }

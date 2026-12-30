@@ -200,7 +200,7 @@ function vehFire(u, which = 'main') {
   if (S.gun === 'shell115' || S.gun === 'he73') {
     u.reload = S.gun === 'shell115' ? 6.5 : 3.5;
     launch(S.gun, o.clone().addScaledVector(dir, 0.3), dir.clone().multiplyScalar(PSPEC[S.gun].v), u);
-    muzzleFx(o, dir, true); SND.cannon(o); flashLight(o, 30, 30, 0.08);
+    muzzleFx(o, dir, 2); SND.cannon(o); flashLight(o, 30, 30, 0.08);
     u.recoil = 1; if (u.player) CAM.shake = Math.max(CAM.shake, 0.5);
     return true;
   }

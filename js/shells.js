@@ -64,7 +64,7 @@ vehFire = function (u, which = 'main') {
   }
   const type = 'tk_' + tkL(u)[T.k], o = muzzleWorld(u), d = muzzleDir(u); u.reload = u.S.gun === 'he73' ? 3.5 : u.S.rel || 6.5;
   if (u.player) { if (!CHEAT.ammo) T.n[T.k]--; } else { const e = 0.003 / DIFF.acc; d.x += rand(-e, e); d.y += rand(-e, e); d.z += rand(-e, e); d.normalize(); }
-  const sh = launch(type, o.clone().addScaledVector(d, 0.3), d.clone().multiplyScalar(PSPEC[type].v), u); if (sh.S.guided) amGuide(sh, u); muzzleFx(o, d, true); SND.cannon(o); flashLight(o, 30, 30, 0.08); u.recoil = 1; if (u.player) CAM.shake = Math.max(CAM.shake, 0.5); return true;
+  const sh = launch(type, o.clone().addScaledVector(d, 0.3), d.clone().multiplyScalar(PSPEC[type].v), u); if (sh.S.guided) amGuide(sh, u); muzzleFx(o, d, 2); SND.cannon(o); flashLight(o, 30, 30, 0.08); u.recoil = 1; if (u.player) CAM.shake = Math.max(CAM.shake, 0.5); return true;
 };
 const _tkAim = aimTurret; aimTurret = function (u, p, dt) { if (tkIs(u)) p = V3(p.x, p.y - (!u.player && u.ai && u.ai.target && u.ai.target.kind === 'man' && tkFeet(u) ? 0.8 : 0) + tkDrop(u, Math.min(2500, p.distanceTo(u.pos))), p.z); return _tkAim(u, p, dt); };
 // what the hit itself does: the dart depends on where it strikes, and flies clean through thin armour

@@ -14,10 +14,28 @@ const smokeTex = canvasTex(128, 128, (c) => {
     c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
   }
 });
-puffTex.encoding = smokeTex.encoding = THREE.LinearEncoding;
+// four boiling puffs of fire: red is how thick, green the fine folds in which the flame lives longest
+const boomTex = canvasTex(256, 256, c => {
+  const N = 64, R = new Float32Array(N * N).map(() => Math.random()), nz = (x, y) => { const X = Math.floor(x), Y = Math.floor(y), a = x - X, b = y - Y, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), g = (i, j) => R[((j % N + N) % N) * N + (i % N + N) % N]; return (g(X, Y) * (1 - u) + g(X + 1, Y) * u) * (1 - v) + (g(X, Y + 1) * (1 - u) + g(X + 1, Y + 1) * u) * v; };
+  const im = c.createImageData(256, 256), D = im.data;
+  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+    const px = (x & 127) / 64 - 1, py = (y & 127) / 64 - 1, ox = (x >> 7) * 17 + 3, oy = (y >> 7) * 23 + 5; let b = 0, am = 0.5, f = 2.2; for (let o = 0; o < 4; o++) { b += am * (1 - Math.abs(nz(px * f + ox * (o + 1), py * f + oy * (o + 1)) * 2 - 1)); am *= 0.5; f *= 2.1; }
+    const l = Math.hypot(px, py), d = Math.max(0, Math.min(1, (1 - l) * 1.9 + (b - 0.62) * 1.5)) * Math.min(1, Math.max(0, (0.98 - l) * 8)), i = (y * 256 + x) * 4; D[i] = d * 255; D[i + 1] = Math.min(1, b * b * 1.5) * 255; D[i + 2] = 0; D[i + 3] = 255;
+  } c.putImageData(im, 0, 0);
+});
+puffTex.encoding = smokeTex.encoding = boomTex.encoding = THREE.LinearEncoding;
+// BOOM: a puff that is first a flame and then its own soot. col: heat, seed, how light the soot is, how much of it is left
+const BOOM_FRAG = `uniform sampler2D map; uniform vec3 fogC; varying vec4 vC; varying float vF;
+  void main(){ vec2 q = gl_PointCoord - 0.5; float an = vC.g * 43.0, s = sin(an), c = cos(an); vec2 w = vec2(q.x * c - q.y * s, q.x * s + q.y * c); if (dot(w, w) > 0.25) discard;
+    float k = floor(fract(vC.g * 7.3) * 4.0); vec2 o = vec2(mod(k, 2.0), floor(k * 0.5)) * 0.5; vec4 t = texture2D(map, o + (w + 0.5) * 0.5); float e = 1.0 - vC.a, a = smoothstep(e * 0.8, e * 0.8 + 0.3 + 0.35 * e, t.r); a *= min(1.0, vC.a * 3.5); if (a < 0.01) discard;
+    float h = vC.r * 2.0 - 0.32 - (1.0 - t.g) * 0.75 - (1.0 - t.r) * 0.45, f = smoothstep(0.02, 0.3, h) * step(0.004, vC.r);
+    vec3 fire = vec3(smoothstep(-0.05, 0.4, h), smoothstep(0.12, 1.5, h) * 0.68, smoothstep(0.85, 1.65, h) * 0.5) * 1.12;
+    vec3 soot = vC.b * mix(vec3(1.0, 0.8, 0.58), vec3(1.0, 0.94, 0.86), step(0.004, vC.r)) * (0.6 + 0.75 * t.g) * (1.05 - q.y * 0.9);
+    gl_FragColor = vec4(mix(mix(soot, fogC, vF), fire * (1.0 - vF * 0.7), f) * a, a * mix(1.0, 0.85, f)); }`;
+const boomC = (heat, seed, soot) => Math.round(heat * 255) << 16 | seed << 8 | Math.round(soot * 255);
 class PSys {
   constructor(max, map, additive) {
-    this.max = max; this.n = 0;
+    this.max = max; this.n = 0; this.fin = additive === 'boom' ? 60 : 12;
     this.d = { p: new Float32Array(max * 3), v: new Float32Array(max * 3), life: new Float32Array(max), max: new Float32Array(max), s0: new Float32Array(max), s1: new Float32Array(max), c0: new Float32Array(max * 3), c1: new Float32Array(max * 3), a0: new Float32Array(max), a1: new Float32Array(max), drag: new Float32Array(max), grav: new Float32Array(max) };
     const g = new THREE.BufferGeometry();
     this.pos = new THREE.BufferAttribute(new Float32Array(max * 3), 3).setUsage(THREE.DynamicDrawUsage);
@@ -29,11 +47,11 @@ class PSys {
       vertexShader: `attribute float size; attribute vec4 col; varying vec4 vC; varying float vF; uniform float scale, fogD;
         void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); gl_Position = projectionMatrix * mv; gl_PointSize = min(size * scale / -mv.z, 512.0);
           vC = col; float d = -mv.z * fogD; vF = 1.0 - exp(-d*d); }`,
-      fragmentShader: `uniform sampler2D map; uniform vec3 fogC; varying vec4 vC; varying float vF;
+      fragmentShader: additive === 'boom' ? BOOM_FRAG : `uniform sampler2D map; uniform vec3 fogC; varying vec4 vC; varying float vF;
         void main(){ vec4 t = texture2D(map, gl_PointCoord); vec3 c = vC.rgb * t.rgb; ${additive ? 'gl_FragColor = vec4(c * (1.0 - vF), vC.a * t.a * (1.0 - vF));' : 'gl_FragColor = vec4(mix(c, fogC, vF), vC.a * t.a);'} }`,
-      transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      transparent: true, depthWrite: false, ...(additive === 'boom' ? { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : { blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }),
     });
-    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = additive ? 3 : 2; scene.add(this.pts);
+    this.pts = new THREE.Points(g, this.mat); this.pts.frustumCulled = false; this.pts.renderOrder = additive === 'boom' ? 2.5 : additive ? 3 : 2; scene.add(this.pts);
     addEventListener('resize', () => { this.mat.uniforms.scale.value = innerHeight * 0.6; });
   }
   // o: {p, v, life, s0, s1, c0, c1, a0, a1, drag, grav}
@@ -64,7 +82,7 @@ class PSys {
       P[w * 3] = d.p[w * 3]; P[w * 3 + 1] = d.p[w * 3 + 1]; P[w * 3 + 2] = d.p[w * 3 + 2];
       S[w] = d.s0[w] + (d.s1[w] - d.s0[w]) * Math.sqrt(t);
       C[w * 4] = d.c0[w * 3] + (d.c1[w * 3] - d.c0[w * 3]) * t; C[w * 4 + 1] = d.c0[w * 3 + 1] + (d.c1[w * 3 + 1] - d.c0[w * 3 + 1]) * t; C[w * 4 + 2] = d.c0[w * 3 + 2] + (d.c1[w * 3 + 2] - d.c0[w * 3 + 2]) * t;
-      C[w * 4 + 3] = (d.a0[w] + (d.a1[w] - d.a0[w]) * t) * Math.min(1, l * 12);
+      C[w * 4 + 3] = (d.a0[w] + (d.a1[w] - d.a0[w]) * t) * Math.min(1, l * this.fin);
       w++;
     }
     this.n = w;
@@ -74,7 +92,8 @@ class PSys {
     this.pos.needsUpdate = this.col.needsUpdate = this.siz.needsUpdate = true;
   }
 }
-const FIRE = new PSys(4000, puffTex, true), SMOKE = new PSys(5000, smokeTex, false);
+const FIRE = new PSys(4000, puffTex, true), SMOKE = new PSys(5000, smokeTex, false), BOOM = new PSys(2600, boomTex, 'boom');
+function flame(x, y, z, vx, vy, vz, life, s0, s1, h0, h1, soot, a0 = 1, a1 = 0, drag = 3, grav = -1.5) { const s = Math.random() * 256 | 0; BOOM.add(x, y, z, vx, vy, vz, life, s0, s1, boomC(h0, s, soot), boomC(h1, s, soot), a0, a1, drag, grav); }
 
 // ---- flashes of light ----
 const FLASHES = [];
@@ -92,7 +111,7 @@ DEB.mesh.castShadow = true; DEB.mesh.frustumCulled = false; scene.add(DEB.mesh);
 function debris(p, n, speed, size = 1) {
   for (let k = 0; k < n; k++) {
     const d = DEB.list[DEB.i]; DEB.i = (DEB.i + 1) % DEB.n;
-    d.p.copy(p); d.v.set(rand(-1, 1), rand(0.4, 1.4), rand(-1, 1)).multiplyScalar(speed * rand(0.4, 1)); d.r.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)); d.s = size * rand(0.5, 2.2); d.t = rand(3, 6);
+    d.p.copy(p); d.v.set(rand(-1, 1), rand(0.4, 1.4), rand(-1, 1)).multiplyScalar(speed * rand(0.4, 1)); d.r.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)); d.s = size * rand(0.5, 2.2); d.t = rand(3, 6); d.hot = 0;
   }
 }
 const _dO = new THREE.Object3D();
@@ -103,6 +122,7 @@ function updateDebris(dt) {
     d.v.y -= 9.8 * dt; d.p.addScaledVector(d.v, dt);
     const g = heightAt(d.p.x, d.p.z);
     if (d.p.y < g + 0.05) { d.p.y = g + 0.05; if (d.v.y < -2) { d.v.y *= -0.3; d.v.x *= 0.5; d.v.z *= 0.5; } else d.v.set(0, 0, 0), d.r.set(0, 0, 0); }
+    if (d.hot > 0 && (d.hot -= dt) > 0 && Math.random() < dt * 45) flame(d.p.x, d.p.y, d.p.z, rand(-0.3, 0.3), 0.5, rand(-0.3, 0.3), rand(0.35, 0.9), 0.35, 1.1, 0.8, 0, 0.16, 0.9, 0, 1, -0.6);
     _dO.position.copy(d.p); _dO.rotation.x += d.r.x * dt; _dO.rotation.y += d.r.y * dt; _dO.scale.setScalar(d.t > 0 ? d.s * Math.min(1, d.t) : 0); _dO.updateMatrix();
     DEB.mesh.setMatrixAt(i, _dO.matrix);
   });
@@ -131,28 +151,34 @@ const CAM = { shake: 0 };
 // a slow computer gets fewer, a little larger puffs: many big clouds one over another are what costs the most
 const fxCut = () => { const f = typeof SPD === 'undefined' ? 60 : SPD.fps, n = SMOKE.n / SMOKE.max; return (f > 55 ? 1 : f > 40 ? 0.75 : f > 25 ? 0.5 : 0.35) * (n > 0.5 ? 0.6 : 1); };
 function explosionFx(p, size, air = false) {
-  const s = Math.sqrt(size), Q = fxCut(), B = Q < 0.6 ? 1.2 : 1;
-  flashLight(p, 40 * size, 25 + 20 * s, 0.15 + 0.05 * s);
-  for (let i = 0; i < 18 * size * Math.max(0.5, Q); i++) {   // fireball
-    const a = rand(0, 6.28), u = rand(-0.2, 1), sp = rand(2, 9) * s;
-    FIRE.add(p.x, p.y + 0.5, p.z, Math.cos(a) * sp * (1 - u * u) ** 0.5, u * sp + 2, Math.sin(a) * sp * (1 - u * u) ** 0.5, rand(0.25, 0.7) * (0.7 + s * 0.2), 1.5 * s, 4.5 * s, 0xfff2b0, 0xc2400c, 1, 0, 3.5, -1.5);
+  const s = Math.sqrt(size), far = camera.position.distanceTo(p), Q = fxCut() * (far > 900 ? 0.5 : 1), B = Q < 0.6 ? 1.25 : 1, n = Math.min(size, 7), fuel = air || size >= 3.5, x = p.x, y = p.y, z = p.z;
+  flashLight(p, 22 * size, 30 + 24 * s, 0.2 + 0.09 * s);
+  FIRE.add(x, y + 0.6 * s, z, 0, 0, 0, 0.07, 5 * s, 3 * s, 0xfff4d8, 0xffb050, 0.9, 0); FIRE.add(x, y + 0.8 * s, z, 0, 1, 0, 0.3 + 0.1 * s, 5 * s, 8 * s, 0xff8a30, 0x7a2004, 0.3, 0);   // the flash and its glow
+  if (!air) for (let i = 0, k = Math.round((fuel ? 4 + 0.8 * n : 5 + 1.4 * n) * Math.max(0.5, Q)); i < k; i++) {   // jets of earth: they shoot up, lean out and fall back
+      const a = rand(0, 6.28), l = rand(0.12, 0.6), v = rand(15, 27) * s, hx = Math.cos(a) * l * v, hz = Math.sin(a) * l * v, m = 8; for (let j = 0; j < m; j++) { const f = (1 - j * 0.085) * rand(0.9, 1.08); flame(x, y + 0.2, z, hx * f + rand(-0.9, 0.9) * s, v * f, hz * f + rand(-0.9, 0.9) * s, rand(0.8, 1.2) * (1 + j * 0.09) * (0.7 + s * 0.25), (0.4 + j * 0.18) * s * rand(0.7, 1.3), (0.9 + j * 0.5) * s * rand(0.7, 1.3), 0, 0, rand(0.2, 0.32), 1, 0.08, 1.1, 11); }
+    }
+  for (let i = 0, k = (fuel ? 15 + 5 * n : 10 + 4 * n) * Math.max(0.45, Q); i < k; i++) {   // the fireball: it bursts out, boils up and cools into black soot by itself
+    const a = rand(0, 6.28), u = air ? rand(-1, 1) : rand(-0.05, 1), h = Math.sqrt(1 - u * u), sp = rand(3, 15) * s, r = 0.5 * s;
+    flame(x + Math.cos(a) * h * r, y + (0.5 + u * 0.5) * s, z + Math.sin(a) * h * r, Math.cos(a) * h * sp, u * sp + 2 * s, Math.sin(a) * h * sp, rand(0.8, 1.9) * (0.7 + s * (fuel ? 0.42 : 0.25)), rand(1, 1.8) * s * B, rand(3, 5.2) * s * B, 1, 0, rand(0.09, 0.17), 1, 0.12, 4.2, fuel ? -4 : -2);
   }
-  for (let i = 0; i < 26 * size * Q; i++) {   // sparks and burning bits
-    const v = _v1.set(rand(-1, 1), rand(0.2, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(8, 30) * s);
-    FIRE.add(p.x, p.y + 0.3, p.z, v.x, v.y, v.z, rand(0.4, 1.4), 0.25, 0.1, 0xffd27a, 0xff6a10, 1, 0.2, 0.6, 9.8);
+  for (let i = 0, k = Math.round((4 + 1.5 * n) * Q); i < k; i++) {   // tongues of flame shot out of it
+    const v = _v1.set(rand(-1, 1), air ? rand(-0.8, 1) : rand(0.15, 1.1), rand(-1, 1)).normalize().multiplyScalar(rand(20, 34) * s);
+    for (let j = 0; j < 4; j++) { const f = 1 - j * 0.2; flame(x, y + 0.5, z, v.x * f, v.y * f, v.z * f, rand(0.3, 0.55) * (0.8 + s * 0.2), (0.5 + j * 0.2) * s, (0.9 + j * 0.5) * s, 0.95, 0, 0.14, 1, 0, 4.5, 2); }
   }
-  for (let i = 0; i < 22 * size * Q; i++) {   // the column of dark smoke and dust
-    const a = rand(0, 6.28), r = rand(0, 1.5) * s;
-    SMOKE.add(p.x + Math.cos(a) * r, p.y + rand(0, 2) * s, p.z + Math.sin(a) * r, rand(-1.5, 1.5), rand(1, 5) * s, rand(-1.5, 1.5), rand(3, 9) * (0.6 + s * 0.25), 2 * s * B, rand(7, 12) * s, air ? 0x2a2622 : 0x3a3129, 0x8a7d6a, 0.85, 0, 0.9, -0.15);
+  for (let i = 0; i < 18 * n * Q; i++) {   // sparks and burning bits
+    const v = _v1.set(rand(-1, 1), rand(0.1, 1.3), rand(-1, 1)).normalize().multiplyScalar(rand(12, 42) * s);
+    FIRE.add(x, y + 0.3, z, v.x, v.y, v.z, rand(0.4, 1.7), 0.2, 0.07, 0xffe2a0, 0xff5a08, 1, 0.3, 0.9, 9.8);
+  }
+  for (let i = 0; i < (fuel ? 6 : 4) * n * Q; i++) {   // what is left hanging in the air: thin, dark, and only after the flame
+    const a = rand(0, 6.28), r = rand(0, 1.2) * s; SMOKE.add(x + Math.cos(a) * r, y + rand(0.5, 2.5) * s, z + Math.sin(a) * r, rand(-1, 1) + 0.6, rand(1.5, 4) * s, rand(-1, 1), rand(3, 6.5) * (0.6 + s * 0.25), 1.2 * s, rand(5, 8) * s, 0x241f1b, 0x6e6558, fuel ? 0.5 : 0.36, 0, 0.8, -0.2);
   }
   if (!air) {
-    for (let i = 0; i < 16 * size * Q; i++) {   // the ring of dust pushed out along the ground
-      const a = rand(0, 6.28), sp = rand(6, 16) * s;
-      SMOKE.add(p.x, p.y + 0.4, p.z, Math.cos(a) * sp, rand(0, 1.5), Math.sin(a) * sp, rand(2, 5), 1.5 * s * B, 6 * s * B, 0xb09a7a, 0xc8b89c, 0.7, 0, 1.6, 0);
+    for (let i = 0; i < 9 * n * Q; i++) {   // the dust runs out along the ground
+      const a = rand(0, 6.28), sp = rand(9, 24) * s; SMOKE.add(x, y + 0.3, z, Math.cos(a) * sp, rand(0, 1.2), Math.sin(a) * sp, rand(1.2, 3), 0.9 * s * B, 4.2 * s * B, 0x8f7a5c, 0xc0ae8e, 0.6, 0, 2.6, 0);
     }
-    debris(p, Math.round(8 * size), 9 * s, Math.min(2, 0.6 + s * 0.3));
     scorch(p, 1.2 * s);
   }
+  if (!air || size > 2) { const i0 = DEB.i, k = Math.round((air ? 3 : 8) * n); debris(p, k, 10 * s, Math.min(2, 0.6 + s * 0.3)); if (far < 700) for (let i = 0; i < Math.min(k, fuel ? 7 : 3); i++) DEB.list[(i0 + i) % DEB.n].hot = rand(0.8, 2.2); }   // some of the pieces burn as they fly
   blastWave(p, size);   // the noise and the shaking come with the wave (shock.js)
 }
 // small bursts where bullets land
@@ -162,11 +188,20 @@ function impactFx(p, kind, n) {
   else if (kind === 'flesh') { for (let i = 0; i < 5; i++) SMOKE.add(p.x, p.y, p.z, rand(-1, 1), rand(-0.5, 1), rand(-1, 1), rand(0.2, 0.5), 0.1, 0.45, 0x6a0d0a, 0x4a0a08, 0.9, 0, 3, 4); SND.hit(p); }
   else { for (let i = 0; i < 6; i++) SMOKE.add(p.x, p.y, p.z, rand(-1, 1) + n.x * 2, rand(-0.5, 1.5), rand(-1, 1) + n.z * 2, rand(0.5, 1.2), 0.15, 0.8, 0xcdb898, 0xd8c8ac, 0.8, 0, 2, 2); }
 }
+// big: true a rocket out of its tube (the flame goes backwards too), 2 a cannon
 function muzzleFx(p, dir, big = false) {
-  const s = big ? 3 : 1;
-  for (let i = 0; i < 3; i++) FIRE.add(p.x + dir.x * 0.1 * i * s, p.y + dir.y * 0.1 * i * s, p.z + dir.z * 0.1 * i * s, dir.x * 3, dir.y * 3, dir.z * 3, 0.05, 0.35 * s, 0.15 * s, 0xfff1c0, 0xff9a30, 1, 0);
-  SMOKE.add(p.x, p.y, p.z, dir.x * 2 + rand(-0.3, 0.3), 0.6, dir.z * 2 + rand(-0.3, 0.3), big ? 3 : 0.8, 0.2 * s, 1.2 * s, 0xb9b2a5, 0xd0c8ba, big ? 0.6 : 0.25, 0, 1.5, -0.2);
-  if (big) for (let i = 0; i < 20; i++) SMOKE.add(p.x, p.y - 1, p.z, rand(-4, 4), rand(0, 1), rand(-4, 4), rand(1.5, 3), 1, 4, 0xb8a585, 0xc8b89c, 0.6, 0, 1.5, 0);   // the blast lifts dust off the ground
+  const x = p.x, y = p.y, z = p.z, X = dir.x, Y = dir.y, Z = dir.z;
+  if (!big) {
+    const l = rand(0.8, 1.3); for (let i = 0; i < 4; i++) FIRE.add(x + X * 0.11 * i * l, y + Y * 0.11 * i * l, z + Z * 0.11 * i * l, X * 3, Y * 3, Z * 3, 0.045, 0.34 - i * 0.06, 0.14, 0xfff1c0, 0xff8a28, 1, 0);
+    SMOKE.add(x, y, z, X * 2 + rand(-0.3, 0.3), 0.6, Z * 2 + rand(-0.3, 0.3), 0.8, 0.2, 1.2, 0xb9b2a5, 0xd0c8ba, 0.2, 0, 1.5, -0.2); return;
+  }
+  const gun = big === 2, k = gun ? 1 : 0.5, Q = Math.max(0.5, fxCut()), sd = Math.hypot(X, Z) || 1, rx = Z / sd, rz = -X / sd, g = Math.max(heightAt(x, z), waterAt(x, z)), low = y - g < 5;
+  FIRE.add(x + X * 0.4, y + Y * 0.4, z + Z * 0.4, X * 4, Y * 4, Z * 4, 0.08, 3.4 * k, 1.6 * k, 0xfffae0, 0xffa040, 1, 0); FIRE.add(x + X * k, y + Y * k, z + Z * k, 0, 0, 0, 0.16, 5 * k, 6.5 * k, 0xff9038, 0x701c02, 0.45, 0);
+  const jet = (a, b, c, n, v0, v1, w, s0, s1, life) => { for (let i = 0; i < n * Q; i++) { const v = lerp(v0, v1, i / n), q = w * v; flame(x + a * 0.2, y + b * 0.2, z + c * 0.2, a * v + rand(-q, q), b * v + rand(-q, q), c * v + rand(-q, q), life * rand(0.75, 1.25), s0, lerp(s1, s1 * 0.55, i / n), 1, 0, rand(0.3, 0.42), 1, 0, 9, -0.5); } };
+  if (gun) { jet(X, Y, Z, 22, 1, 52, 0.07, 0.7, 2.4, 0.34); for (const s of [-1, 1]) jet(rx * s * 0.85 - X * 0.3, 0.05, rz * s * 0.85 - Z * 0.3, 6, 6, 26, 0.12, 0.35, 1.3, 0.2); }   // the long tongue and the two side jets of the muzzle brake
+  else { jet(X, Y, Z, 4, 4, 14, 0.1, 0.2, 0.7, 0.14); jet(-X, -Y, -Z, 9, 10, 40, 0.12, 0.3, 1.5, 0.22); }
+  for (let i = 0; i < (gun ? 9 : 6) * Q; i++) { const v = rand(3, 16) * (gun || i % 2 ? 1 : -1) * k; SMOKE.add(x, y, z, X * v + rand(-1, 1), Y * v + rand(0, 0.8), Z * v + rand(-1, 1), rand(0.9, 2.2), 0.4 * k, rand(2, 3.4) * k, 0x9d968a, 0xcfc8bb, 0.42, 0, 3, -0.25); }
+  if (low) for (let i = 0; i < (gun ? 16 : 8) * Q; i++) { const a = rand(0, 6.28), v = rand(4, 13) * k; SMOKE.add(x + X * 1.5, g + 0.25, z + Z * 1.5, Math.cos(a) * v + X * 4, rand(0, 0.8), Math.sin(a) * v + Z * 4, rand(0.9, 2), 0.5, 2.8, 0xb8a585, 0xc8b89c, 0.42, 0, 3, 0); }   // the blast lifts dust off the ground
 }
 // a lasting fire on a wreck: flames and a tall column of black smoke
 const FIRES = [];
@@ -177,7 +212,8 @@ function updateFires(dt) {
     const p = _v1.copy(f.off); if (f.obj) f.obj.localToWorld(p);
     if (camera.position.distanceToSquared(p) > 1500 * 1500) continue;
     const k = Math.min(1, f.t / 10);
-    if (Math.random() < dt * 30 * k) FIRE.add(p.x + rand(-0.6, 0.6) * f.size, p.y, p.z + rand(-0.6, 0.6) * f.size, rand(-0.3, 0.3), rand(1.5, 3), rand(-0.3, 0.3), rand(0.4, 0.9), 0.8 * f.size, 0.3 * f.size, 0xffd080, 0xd03a08, 0.9, 0, 1, -1);
+    if (Math.random() < dt * 24 * k) flame(p.x + rand(-0.6, 0.6) * f.size, p.y + 0.1, p.z + rand(-0.6, 0.6) * f.size, rand(-0.4, 0.4) + 0.3, rand(1.6, 3.4), rand(-0.4, 0.4), rand(0.5, 1.1), 0.9 * f.size, 1.3 * f.size, rand(0.75, 1), 0.12, 0.1, 0.95, 0.05, 0.8, -1.6);
+    if (Math.random() < dt * 5 * k) FIRE.add(p.x, p.y + 0.5, p.z, rand(-1, 1), rand(2, 6), rand(-1, 1), rand(0.6, 1.6), 0.1, 0.04, 0xffc060, 0xff4a08, 1, 0.2, 0.6, -0.5);
     if (Math.random() < dt * 9) SMOKE.add(p.x, p.y + 1, p.z, rand(-0.5, 0.5) + 1.2, rand(2, 3.5), rand(-0.5, 0.5) + 0.6, rand(6, 12), 1.2 * f.size, 9 * f.size, 0x1d1a17, 0x5b564e, 0.75 * k, 0, 0.2, -0.05);
   }
 }
@@ -208,6 +244,6 @@ function updateTracers(dt) {
   TRC.lines.geometry.setDrawRange(0, n * 2); TRC.pos.needsUpdate = true;
 }
 function updateFx(dt) {
-  FIRE.update(dt); SMOKE.update(dt); updateDebris(dt); updateFires(dt); updateTracers(dt); updateWrecks(dt);
+  FIRE.update(dt); BOOM.update(dt); SMOKE.update(dt); updateDebris(dt); updateFires(dt); updateTracers(dt); updateWrecks(dt);
   for (const f of FLASHES) { if (f.t > 0) { f.t -= dt; f.l.intensity = f.i0 * Math.max(0, f.t / f.dur); } else f.l.intensity = 0; }
 }

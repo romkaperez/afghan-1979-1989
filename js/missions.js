@@ -691,7 +691,7 @@ function clearWorld() {
   for (const u of [...UNITS]) { if (u.chute && u.chute.g) scene.remove(u.chute.g); removeUnit(u); }
   for (const p of PROJ) scene.remove(p.mesh); PROJ.length = 0; BUL.list.length = 0;
   for (const t of TRAPS) scene.remove(t.mesh); TRAPS.length = 0;
-  FIRES.length = 0; FIRE.n = SMOKE.n = 0; TRC.list.length = 0;
+  FIRES.length = 0; FIRE.n = BOOM.n = SMOKE.n = 0; TRC.list.length = 0;
   for (const m of SCORCH.list) if (m) m.scale.set(0.001, 0.001, 1);
   PL.body = null; PL.veh = null; ridePurge(); clearLZ(); PL.smoke = null; GAME.kills = 0;
 }
