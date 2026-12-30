@@ -62,15 +62,15 @@ vehFire = function (u, which = 'main') {
   else if (!(T.n[T.k] > 0)) {   // the last one of its kind is gone: the next kind, if there is any
     const i = T.n.findIndex(n => n > 0); if (i >= 0) tkPick(u, i); else if ((GAME.t || 0) > TK.say || TK.say > (GAME.t || 0) + 5) { TK.say = (GAME.t || 0) + 3; HUD.msg(Lx(TK_TX.empty)); } return false;
   }
-  const type = 'tk_' + tkL(u)[T.k], o = muzzleWorld(u), d = muzzleDir(u); u.reload = u.S.gun === 'he73' ? 3.5 : 6.5;
+  const type = 'tk_' + tkL(u)[T.k], o = muzzleWorld(u), d = muzzleDir(u); u.reload = u.S.gun === 'he73' ? 3.5 : u.S.rel || 6.5;
   if (u.player) { if (!CHEAT.ammo) T.n[T.k]--; } else { const e = 0.003 / DIFF.acc; d.x += rand(-e, e); d.y += rand(-e, e); d.z += rand(-e, e); d.normalize(); }
   launch(type, o.clone().addScaledVector(d, 0.3), d.clone().multiplyScalar(PSPEC[type].v), u); muzzleFx(o, d, true); SND.cannon(o); flashLight(o, 30, 30, 0.08); u.recoil = 1; if (u.player) CAM.shake = Math.max(CAM.shake, 0.5); return true;
 };
 const _tkAim = aimTurret; aimTurret = function (u, p, dt) { if (tkIs(u)) p = V3(p.x, p.y - (!u.player && u.ai && u.ai.target && u.ai.target.kind === 'man' && tkFeet(u) ? 0.8 : 0) + tkDrop(u, Math.min(2500, p.distanceTo(u.pos))), p.z); return _tkAim(u, p, dt); };
 // what the hit itself does: the dart depends on where it strikes, and flies clean through thin armour
 function tkHit(p, u, dir) {
-  const S = p.S; if (!S.tk) return S.dmg * (S.kind === 'ap' ? 1 : 0.6); if (S.kind !== 'ap') return S.dmg * 0.6; if (u.kind !== 'veh') return S.dmg; if (u.arm < 3) return S.dmg * 0.45;
-  const c = -(dir.x * -Math.sin(u.yaw) + dir.z * -Math.cos(u.yaw)), k = c > 0.7 ? 0.7 : c < -0.7 ? 1.3 : 1.15; if (k < 1 && p.owner && p.owner.player && u.hp > S.dmg * 0.8) HUD.msg(Lx(TK_TX.front)); return S.dmg * k;
+  const S = p.S; if (!S.tk) return S.dmg * (S.kind === 'ap' ? 1 : 0.6); if (S.kind !== 'ap') return S.dmg * (S.kind === 'heat' && u.kind === 'veh' && u.S.front && -(dir.x * -Math.sin(u.yaw) + dir.z * -Math.cos(u.yaw)) > 0.7 ? 0.42 : 0.6); if (u.kind !== 'veh') return S.dmg; if (u.arm < 3) return S.dmg * 0.45;
+  const c = -(dir.x * -Math.sin(u.yaw) + dir.z * -Math.cos(u.yaw)), k = c > 0.7 ? u.S.front || 0.7 : c < -0.7 ? 1.3 : 1.15; if (k < 1 && p.owner && p.owner.player && u.hp > S.dmg * 0.8) HUD.msg(Lx(TK_TX.front)); return S.dmg * k;
 }
 // ---- shrapnel ----
 function tkSoon(p, dir, step) {   // is what it flies at near enough? then it bursts here

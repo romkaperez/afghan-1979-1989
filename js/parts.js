@@ -20,7 +20,7 @@ const pmNew = () => ({ trL: 0, trR: 0, eng: 0, gun: 0, tur: 0, crew: 0, ammo: 0,
 const CR = { bleed: 1 / 110, wait: 12, band: 12, swap: 8, burn: 9 };
 const CR_N = { drv: { ru: 'механик-водитель', uk: 'механік-водій', en: 'driver' }, gun: { ru: 'наводчик', uk: 'навідник', en: 'gunner' }, load: { ru: 'заряжающий', uk: 'заряджальний', en: 'loader' }, com: { ru: 'командир', uk: 'командир', en: 'commander' }, you: { ru: 'ты', uk: 'ти', en: 'you' } };
 const CR_T = { hit: { ru: 'ранен', uk: 'поранений', en: 'wounded' }, bad: { ru: 'истекает кровью', uk: 'стікає кров’ю', en: 'bleeding out' }, ok: { ru: 'перевязан', uk: 'перев’язаний', en: 'bandaged' }, band: { ru: 'перевязывают', uk: 'перев’язують', en: 'being bandaged' }, dead: { ru: 'погиб', uk: 'загинув', en: 'dead' }, takes: { ru: 'занимает место: ', uk: 'займає місце: ', en: 'takes over: ' }, none: { ru: 'Экипаж врага погиб: машину можно забрать', uk: 'Екіпаж ворога загинув: машину можна забрати', en: 'The enemy crew is dead: the machine can be taken' }, out: { ru: 'МАШИНА ГОРИТ! ВЫБИРАЙСЯ: E', uk: 'МАШИНА ГОРИТЬ! ВИБИРАЙСЯ: E', en: 'IT IS ON FIRE! GET OUT: E' }, swap: { ru: 'меняются местами', uk: 'міняються місцями', en: 'changing places' } };
-const crRoles = u => u.cls === 'tank' ? ['drv', 'gun', 'com', 'load'] : u.S.gun && pmTrk(u) ? ['drv', 'gun', 'com'] : u.S.gun ? ['drv', 'gun'] : ['drv'];
+const crRoles = u => u.cls === 'tank' ? u.S.auto ? ['drv', 'gun', 'com'] : ['drv', 'gun', 'com', 'load'] : u.S.gun && pmTrk(u) ? ['drv', 'gun', 'com'] : u.S.gun ? ['drv', 'gun'] : ['drv'];
 const crOf = (u, P) => P.cr || (P.cr = crRoles(u).map(r => ({ r, h: 1, ok: false, t: 0 }))), crLive = P => P.cr ? P.cr.filter(m => m.h > 0) : [];
 const crMine = u => { const n = crRoles(u).length; return n > 2 ? 'com' : n > 1 ? 'gun' : 'drv'; }, crYou = (u, m) => u === PL.veh && m.s0 === undefined && m.r === crMine(u) || m.s0 === 1;   // your own place
 function crHit(u, P, v, from) {
@@ -113,7 +113,7 @@ vehFire = function (u, which = 'main') {
   const P = u.pm; if (!P || which !== 'main') return _pmFire(u, which);
   if (crSwap(P, 'gun')) { if (u === PL.veh && GAME.t > PM.say) { PM.say = GAME.t + 3; HUD.msg(Lx(CR_N.gun) + ': ' + Lx(CR_T.dead) + ', ' + Lx(CR_T.swap)); } return false; }
   if (P.gun >= 1) { if (u === PL.veh && GAME.t > PM.say) { PM.say = GAME.t + 3; HUD.msg(pmName(u, 'gun') + ': ' + Lx(PM_T.need)); } return false; }
-  const r = _pmFire(u, which); if (r && P.cr && u.reload > 0.5) u.reload *= u.cls === 'tank' && !crHas(P, 'load') ? 1.7 : P.crew > 0.3 ? 1.25 : 1; return r;
+  const r = _pmFire(u, which); if (r && P.cr && u.reload > 0.5) u.reload *= u.cls === 'tank' && !u.S.auto && !crHas(P, 'load') ? 1.7 : P.crew > 0.3 ? 1.25 : 1; return r;
 };
 const _pmArty = artyFire; artyFire = function (u, ...a) { return u.pm && u.pm.gun >= 1 ? false : _pmArty(u, ...a); };
 // ---- repairs and fire ----

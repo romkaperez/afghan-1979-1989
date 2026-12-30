@@ -431,7 +431,7 @@ function startMission(def, side, L) {
   M.slots = { sov: [], muj: [] }; M.waveT = { sov: 0, muj: 1.5 }; M.raidT = { sov: rand(70, 100), muj: rand(90, 130) }; M.bombCd = 0; M.bleedT = 5; M.capT = 0; M.aiT = 0;
   if (!MP.client) for (const s of ['sov', 'muj']) {
     const F = def.force[s];
-    F.veh.forEach((type, i) => M.slots[s].push({ type, kind: 'veh', u: null, t: i * 5 }));
+    F.veh.forEach((type, i) => M.slots[s].push({ type: amMix(type), kind: 'veh', u: null, t: i * 5 }));
     F.air.forEach((type, i) => M.slots[s].push({ type, kind: 'air', u: null, t: 25 + i * 20 }));
     // anti-aircraft guns stand by the points the side holds at the start, and at its base
     const spots = M.pts.filter(p => p.owner === s).concat([MAP.bases[s]]);

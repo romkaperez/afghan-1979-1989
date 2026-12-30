@@ -138,7 +138,7 @@ function detGround(t, m, A) {
   } else {   // armour
     const yT = S.top(0.25 * W, zF * 0.25) || h.y * 2;
     for (const x of [-0.75, 0.75]) for (const y of [1.2, 1.25]) { if (y === 1.2 && t !== 'm60') dLamp(a, S, x * W * 0.9, y); }
-    dTools(a, S, W * 0.88 * (t === 'm60' ? -1 : 1) * (t === 't62' ? -1 : 1), t === 't62' ? -1.5 : -0.9);
+    if (!VSPEC[t].spg && t !== 'm1') dTools(a, S, W * 0.88 * (t === 'm60' ? -1 : 1) * (t === 't62' ? -1 : 1), t === 't62' ? -1.5 : -0.9);
     const cx = W * 0.8; dCable(a, S, Array.from({ length: 9 }, (_, i) => [t === 't62' ? cx : -cx, zF * 0.55 + i * (zB - zF) * 0.08]));
     for (const s of [-1, 1]) for (const z of [0.12, 0.45, 0.78]) { const y = Math.min(1.55, yT - 0.18), zz = lerp(zF, zB, 0.12 + z * 0.8); dRail(a, S, s, y, zz, 0.42); }
     for (let i = -1; i < 2; i++) dScope(a, S, (t === 't62' || t === 'm60' ? 0 : -W * 0.38) + i * 0.24, zF * (t === 'btr' || t === 'konkurs' ? 0.42 : 0.5), 0.17);
