@@ -156,7 +156,7 @@ startMission = function (def, side, L) {
 };
 
 // ---- one unit's state: place, angles, two extra values, flags ----
-// flags: 1 alive, 2 crouch, 4 prone, 8 visible, 16 in a vehicle, 32 falling, 64 parachute, 128 aiming, 256 crewed
+// flags: 1 alive, 2 crouch, 4 prone, 8 visible, 16 in a vehicle, 32 falling, 64 parachute, 128 aiming, 256 crewed, 2048 its doors are open
 function netSetState(u, x, y, z, yaw, pitch, roll, a, b, fl) {
   const N = u.net || (u.net = { p: V3(), v: V3(), t: 0 }), now = performance.now() / 1000;
   if (N.t) { const dt = Math.max(0.04, now - N.t); N.v.set((x - N.p.x) / dt, (y - N.p.y) / dt, (z - N.p.z) / dt); }
@@ -194,7 +194,7 @@ function netFlags(u) {
   const vis = u.isPlayer ? !u.inVeh && !(PL.ride) : u.root.visible; if (vis) f |= 8;
   if (u.inVeh) f |= 16; if (u.falling) f |= 32; if (u.chute || u.isPlayer && PL.chute) f |= 64;
   if (u.kind === 'man' && (u.isPlayer ? PL.zoom || PL.lastShot < 1 : u.ai && u.ai.target) || u.remote && u.net && u.net.fl & 128) f |= 128;
-  if (u.kind === 'veh' && (u.crew || u.player)) f |= 256;
+  if (u.kind === 'veh' && (u.crew || u.player)) f |= 256; if (u.drO) f |= 2048;
   if (u.lights) f |= 512; if (u.off) f |= 1024;
   return f;
 }

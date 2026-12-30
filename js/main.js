@@ -327,9 +327,9 @@ function renderLoadout() {
     optBtn(vb, (id === 'foot' ? tr('foot') : (d.nuke && NK_PLANES.includes(id) ? '☢ ' : '') + tr('veh_' + id)) + (wait ? ` <small>${tr('vehWait')} ${wait} ${tr('u_s')}</small>` : ''), id === L.veh && !GAME.respOwn, () => { L.veh = id; GAME.respOwn = false; renderLoadout(); }, wait > 0);
   }
   const seats = VSPEC[L.veh] && VSPEC[L.veh].seats, rb = $('lRole'); rb.innerHTML = ''; $('lRoleL').style.display = seats ? 'block' : 'none';
-  if (!seats || L.role !== 'ride') L.role = seats ? L.role || 'drive' : 'drive';
-  if (seats) for (const r of ['drive', 'ride']) optBtn(rb, tr(r === 'drive' ? 'roleDrive' : 'roleRide'), L.role === r, () => { L.role = r; renderLoadout(); });
-  const ride = L.role === 'ride';
+  const sn = !!SN.type[L.veh]; if (!seats || !sn && (L.role === 'drives' || L.role === 'snipe')) L.role = 'drive'; L.role = L.role || 'drive';
+  if (seats) for (const r of sn ? ['drive', 'drives', 'ride', 'snipe'] : ['drive', 'ride']) optBtn(rb, sn ? Lx(SN.role[r]) : tr(r === 'drive' ? 'roleDrive' : 'roleRide'), L.role === r, () => { L.role = r; renderLoadout(); });
+  const ride = L.role === 'ride' || L.role === 'snipe';
   const jet = VSPEC[L.veh] && VSPEC[L.veh].cls === 'plane' && !ride, fb = $('lStart'); fb.innerHTML = ''; $('lStartL').style.display = jet ? 'block' : 'none';
   if (jet) for (const r of ['field', 'air']) optBtn(fb, tr(r === 'field' ? 'stField' : 'stAir'), (L.start || 'field') === r, () => { L.start = r; renderLoadout(); });
   const ab = $('lArm'); ab.innerHTML = ''; $('lArmL').style.display = ARMS[L.veh] && !ride ? 'block' : 'none';
@@ -342,7 +342,7 @@ function confirmLoadout() {
   if (GAME.loadRespawn) {
     if (!MISSION || MISSION.ended) return;
     const l = Object.assign({}, L);
-    if (GAME.respOwn && ownVehOK()) { respawnOwn(l); GAME.state = 'play'; HUD._o = HUD._w = HUD._p = null; show(null); lockMouse(); return; } if (!vehReady(l.veh) && l.role !== 'ride') l.veh = 'foot';
+    if (GAME.respOwn && ownVehOK()) { respawnOwn(l); GAME.state = 'play'; HUD._o = HUD._w = HUD._p = null; show(null); lockMouse(); return; } if (!vehReady(l.veh) && l.role !== 'ride' && l.role !== 'snipe') l.veh = 'foot';
     spawnPlayerBattle(l); GAME.state = 'play'; HUD._o = HUD._w = HUD._p = null; show(null); lockMouse(); return;
   }
   startGame();
