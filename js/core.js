@@ -59,7 +59,10 @@ sky.material.fragmentShader = sky.material.fragmentShader.replace('vWorldPositio
 // The light the sky throws on the world (skyEnv) keeps the full glow, so nothing on the ground gets darker.
 const SKY_GLOW = 'hgPhase( cosTheta, mieDirectionalG )', SKY_CALM = 'hgPhase( cosTheta < 0.6 ? cosTheta : 0.8 - 0.2 * exp( ( 0.6 - cosTheta ) * 5.0 ), mieDirectionalG )';
 // and the white band on the horizon is held back too, its colour kept
-const SKY_KNEE = 'float top = max( retColor.r, max( retColor.g, retColor.b ) ), over = max( top - 0.6, 0.0 ); retColor *= mix( ( min( top, 0.6 ) + over / ( 1.0 + over * 2.2 ) ) / max( top, 0.001 ), 1.0, smoothstep( 0.9995, 0.99995, cosTheta ) );\n';
+// With the sun well up, the haze under it must not outshine it (it looked like a second sun on the horizon): there it is
+// dimmed, and the glow sits round the disc instead.
+const SKY_KNEE = 'float sUp = smoothstep( 0.05, 0.3, vSunDirection.y ), hor = exp( - max( direction.y, 0.0 ) * 8.0 ), sAz = pow( max( cosTheta, 0.0 ), 2.0 ), tp = max( retColor.r, max( retColor.g, retColor.b ) ); { float lim = mix( 9.0, mix( 0.64, mix( 1.0, 0.8, sAz ), hor ), sUp ), nw = tp < lim * 0.6 ? tp : lim * 0.6 + lim * 0.4 * ( 1.0 - exp( - ( tp - lim * 0.6 ) / ( lim * 0.8 ) ) ); retColor *= mix( nw / max( tp, 0.001 ), 1.0, smoothstep( 0.9995, 0.99995, cosTheta ) ); retColor += vec3( 1.0, 0.86, 0.62 ) * sUp * ( 0.5 * pow( max( cosTheta, 0.0 ), 900.0 ) + 0.16 * pow( max( cosTheta, 0.0 ), 60.0 ) ) * ( 1.0 - ovc ) * skyK; }\n' +
+  'float top = max( retColor.r, max( retColor.g, retColor.b ) ), over = max( top - 0.6, 0.0 ); retColor *= mix( ( min( top, 0.6 ) + over / ( 1.0 + over * 2.2 ) ) / max( top, 0.001 ), 1.0, smoothstep( 0.9995, 0.99995, cosTheta ) );\n';
 sky.material.fragmentShader = sky.material.fragmentShader.replace(SKY_GLOW, SKY_CALM).replace('gl_FragColor = vec4( retColor, 1.0 );', SKY_KNEE + 'gl_FragColor = vec4( retColor, 1.0 );');
 const skyFull = s => s.replace(SKY_CALM, SKY_GLOW).replace(SKY_KNEE, '');
 const sun = new THREE.DirectionalLight(0xfff0d6, 3.2);
