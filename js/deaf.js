@@ -30,12 +30,22 @@ function dfOut(T) {
     r = f(dt); for (const k of ks) KEY[k] = true; MOUSE.l = l; MOUSE.r = m; PL.vis = Math.min(PL.vis ?? 1, 0.25);   // he looks dead: few shoot at him
   } else { DF.wake = Math.max(0, DF.wake - dt / 4); r = f(dt); }
   if (DF.hold > 0) DF.hold -= dt; else DF.ear = Math.max(0, DF.ear - dt * (0.012 + 0.03 * DF.ear));
-  if (DF.ear > 0.06) PL.deaf = Math.max(PL.deaf, 2 * (16000 - 16000 * 0.034 ** DF.ear) / 15400 + (DF.out > 0 ? 1 : 0)); dfShow(); return r;
+  dfShow(); return r;
 }; }
+// the ears themselves: the last thing on the way to the speakers, so that every sound of the game goes through them, the blasts, voices and breath
+// that pass by the common mixer too. The ringing is inside the head and comes in after them
+function dfEars(C) {
+  if (DF.C !== C || DF.O !== AU.out) {
+    if (!(DF.ear > 0.02)) return; DF.C = C; DF.O = AU.out; const F = DF.F = [0, 1].map(() => { const f = C.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.6; f.frequency.value = 20000; return f; }), V = DF.V = C.createGain(); AU.out.disconnect(C.destination); AU.out.connect(F[0]); F[0].connect(F[1]); F[1].connect(V); V.connect(C.destination);
+    const g = DF.g = C.createGain(); g.gain.value = 0; g.connect(C.destination); for (const [h, v] of [[5200, 1], [6350, 0.5]]) { const o = C.createOscillator(), q = C.createGain(); o.frequency.value = h; q.gain.value = v; o.connect(q); q.connect(g); o.start(); } DF.e = -1; DF.v = 0;
+  }
+  const e = DF.out > 0 ? 1.2 : DF.ear < 0.02 ? 0 : DF.ear; if (Math.abs(e - DF.e) < 0.004 && (e || !DF.e)) return; const t = C.currentTime, k = e > DF.e ? 0.02 : 0.2; DF.e = e;
+  for (const f of DF.F) f.frequency.setTargetAtTime(e ? 260 + 11000 * Math.exp(-8.5 * e) : 20000, t, k); DF.V.gain.setTargetAtTime(e ? Math.max(0.1, 1 - 0.78 * Math.min(1, e) ** 0.6) : 1, t, k);
+}
 function dfShow() {
   const a = DF.out > 0 ? 1 : DF.wake > 0 ? Math.round(DF.wake ** 1.6 * 100) / 100 : 0, s = DF.out > 0 || DF.wake <= 0 ? 0 : Math.round(DF.wake * 7); if (a !== DF.sh) { DF.sh = a; DF.el.style.opacity = a; const c = renderer.domElement; c.style.filter = s ? `blur(${s}px)` : ''; }
   const C = AU.ctx; if (!C || C.state !== 'running') return;
-  if (DF.C !== C) { if (!(DF.ear > 0.2)) return; DF.C = C; const g = DF.g = C.createGain(); g.gain.value = 0; g.connect(AU.out); for (const [h, v] of [[5200, 1], [6350, 0.5]]) { const o = C.createOscillator(), q = C.createGain(); o.frequency.value = h; q.gain.value = v; o.connect(q); q.connect(g); o.start(); } }
-  const v = GAME.state === 'play' && DF.ear > 0.2 ? 0.022 * ((DF.ear - 0.2) / 0.8) ** 1.4 * (DF.out > 0 ? 0.5 : 1) : 0; if (Math.abs(v - (DF.v || 0)) > 0.0004 || !v && DF.v) { DF.v = v; DF.g.gain.setTargetAtTime(v, C.currentTime, 0.15); }
+  dfEars(C);
+  const v = GAME.state === 'play' && DF.ear > 0.2 && DF.g ? (CFG.vol ?? 0.7) * 0.022 * ((DF.ear - 0.2) / 0.8) ** 1.4 * (DF.out > 0 ? 0.5 : 1) : 0; if (Math.abs(v - (DF.v || 0)) > 0.0004 || !v && DF.v) { if (!DF.g) return; DF.v = v; DF.g.gain.setTargetAtTime(v, C.currentTime, 0.15); }
 }
 { const f = spawnPlayer; spawnPlayer = function (...a) { DF.out = DF.wake = DF.ear = DF.hold = 0; return f(...a); }; const c = clearWorld; clearWorld = function () { DF.out = DF.wake = DF.ear = DF.hold = 0; dfShow(); return c(); }; }
