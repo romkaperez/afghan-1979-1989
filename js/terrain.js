@@ -29,6 +29,7 @@ const rvOasis = z => 120 * Math.sin(z / 760 + 2) + 30 * Math.sin(z / 230);
 const rvGorge = z => 55 * Math.sin(z / 290 + 0.8) + 22 * Math.sin(z / 118);
 const rvBase = z => -230 + 50 * Math.sin(z / 640);
 const rvSalang = z => 80 * Math.sin(z / 560 + 1.7) + 20 * Math.sin(z / 170);
+const rvCity = z => -760 + 60 * Math.sin(z / 640 + 0.6);
 const rvKandahar = z => 70 * Math.sin(z / 680 + 2.4);
 const MAPS = {
   pass: {
@@ -137,6 +138,15 @@ const MAPS = {
     quarters: [{ id: 'q0', z: -200, dx: 110, r: 45 }, { id: 'q1', z: 30, dx: -120, r: 45 }, { id: 'q2', z: 230, dx: 90, r: 45 }],
     bases: { sov: { z: -1000, dx: 0 }, muj: { z: 1050, dx: 0 } },
     points: ['q0', 'q1', 'q2', 'v1'],
+  },
+  city: {   // Kabul: paved streets and high blocks of flats (city.js)
+    biome: 'mountain', seed: 241, name: { ru: 'Кабул, город', uk: 'Кабул, місто', en: 'Kabul, the city' },
+    river: rvCity, road: z => 34 * smooth(560, 900, Math.abs(z)) * Math.sin(z / 260), width: () => 1500, mount: 0.95, ends: 1600, water: 1,
+    cities: [{ id: 'city', z: 0, dx: 0, r: 545 }],
+    villages: [{ id: 'o0', z: -230, dx: -440, r: 88 }, { id: 'o1', z: 60, dx: -445, r: 80 }, { id: 'o2', z: -40, dx: 440, r: 88 }, { id: 'o3', z: 260, dx: 435, r: 80 }],   // clay houses on the outskirts
+    quarters: [{ id: 'q0', z: -220, dx: -55, r: 34 }, { id: 'q1', z: -8, dx: -34, r: 34 }, { id: 'q2', z: 78, dx: -55, r: 32 }, { id: 'q3', z: 330, dx: 55, r: 34 }],
+    bases: { sov: { z: -1090, dx: 0 }, muj: { z: 1090, dx: 0 } },
+    points: ['q0', 'q1', 'q2', 'q3'],
   },
   ocean: {   // the desert coast of the Arabian Sea: everything east of sea.x is open water (sea.js)
     biome: 'desert', look: 'coast', seed: 227, name: { ru: 'Берег Макран', uk: 'Берег Макран', en: 'Makran Coast' },
@@ -710,6 +720,7 @@ function buildMap(id) {
   for (const P of def.posts || []) { const p = placeXZ(P); flat.push({ x: p.x, z: p.z, r: P.r + 4, e: 30, rough: 0.3, raise: 8 }); }
   for (const F of def.forts || []) { const p = placeXZ(F); flat.push({ x: p.x, z: p.z, r: F.r + 12, e: 30, rough: 0.3, onHill: true }); }
   for (const R of def.ruins || []) { const p = placeXZ(R); flat.push({ x: p.x, z: p.z, r: R.r, e: 25, rough: 0.8 }); }
+  for (const C of def.cities || []) { const p = placeXZ(C); flat.push({ x: p.x, z: p.z, r: C.r, e: 110, rough: 0 }); }
   for (const Q of def.quarters || []) { const p = placeXZ(Q); PLACES[Q.id] = { x: p.x, z: p.z, r: Q.r, kind: 'quarter', spots: [] }; }
   const bases = {};
   for (const s of ['sov', 'muj']) { const b = def.bases[s], x = roadX(b.z) + (s === 'sov' ? -1 : 1) * 85; bases[s] = { x, z: b.z }; flat.push({ x, z: b.z, r: 44, e: 35, rough: 0.4 }); }
@@ -796,6 +807,7 @@ function buildMap(id) {
   }
   for (const T of def.trenches || []) buildTrench(T);
   if (def.sea) seaBuild(def);
+  for (const C of def.cities || []) buildCity(C);
   flushBuildings();
   for (const F of FLAGS) {
     const f = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1, 8, 1), new THREE.MeshStandardMaterial({ map: F.green ? FLAG_TEX.green : FLAG_TEX.red, side: THREE.DoubleSide, roughness: 0.9 }));

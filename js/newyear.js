@@ -62,9 +62,13 @@ function nySpot(b, r0) {   // clear, fairly flat, out of the way of cars; the sa
   } return null;
 }
 function nyClear() { for (const T of NY.list) { scene.remove(T.g); scene.remove(T.d); } NY.list = []; NY.rk = []; NY.own.clear(); NY.sal = 40; }
+const nyHere = () => !!(MISSION && MAP && MAP.bases && (nyOn() || MISSION.def.ny) && !MISSION.def.tut && !afOn());
+// one fir, never seen, waits in the scene while the battle loads: its shaders are made behind the loading screen, not when the first fir comes into view
+{ const w = spdWarm; spdWarm = function () { if (NY.mod) { scene.remove(NY.mod); NY.mod = null; } if (nyHere()) guard('fir', () => { const g = NY.mod = new THREE.Group(); g.visible = false; g.add(nyModel(), new THREE.Mesh(NY.geo.disc, NY.mat.disc)); scene.add(g); }); return w(); }; }
+// (clone() turns userData into text and back: with parts of the model in it that stopped the game for 2.5 s)
 function nyStart() {
-  nyClear(); NY.m = MISSION; if (!MISSION || !MAP || !MAP.bases || !(nyOn() || MISSION.def.ny) || MISSION.def.tut || afOn()) return;
-  const one = {}, put = (b, r) => { const q = nySpot(b, r); if (!q) return; const g = (one.g || (one.g = nyModel())).clone(), y = groundH(q.x, q.z), n = normalAt(q.x, q.z, V3()); g.userData = { lamps: g.children[3], props: g.children[4], wire: g.children[5] }; g.position.set(q.x, y - 0.05, q.z); g.rotation.y = Math.atan2(b.x - q.x, b.z - q.z);
+  nyClear(); NY.m = MISSION; if (!nyHere()) return;
+  const one = {}, put = (b, r) => { const q = nySpot(b, r); if (!q) return; if (!one.g) { one.g = NY.mod ? NY.mod.children[0] : nyModel(); one.g.userData = {}; } const g = one.g.clone(), y = groundH(q.x, q.z), n = normalAt(q.x, q.z, V3()); g.userData = { lamps: g.children[3], props: g.children[4], wire: g.children[5] }; g.position.set(q.x, y - 0.05, q.z); g.rotation.y = Math.atan2(b.x - q.x, b.z - q.z);
     const d = new THREE.Mesh(NY.geo.disc, NY.mat.disc); d.position.set(q.x, y + 0.12, q.z); d.quaternion.setFromUnitVectors(V3(0, 0, 1), n); g.visible = d.visible = false; scene.add(g); scene.add(d); NY.list.push({ g, d, x: q.x, z: q.z, y, gift: 0 }); };
   for (const s of ['sov', 'muj']) if (MAP.bases[s]) put(MAP.bases[s], 14); for (const p of MISSION.pts || []) { put(p, 9); NY.own.set(p, p.owner); }
 }

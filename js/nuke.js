@@ -20,7 +20,7 @@ const NK_PRE = {
   uk: 'Ядерна ескалація: велика війна, у якій перемагає той, хто перший скине головну бомбу. Шкала ескалації росте з часом і від кожного вибуху. З третього ступеня обидві сторони отримують тактичні заряди: N, потім 4. Заряд несе бомбардувальник: зіб’єте його, і вибуху не буде. Можна й самому сісти за Су-24 чи Ту-160, F-16 чи B-52. Захоплення точок і збиті бомбардувальники знижують шкалу. При 100% починається відлік до обміну стратегічними ударами: програють усі. Переможіть раніше. ',
   en: 'Nuclear escalation: a total war won by whoever drops the biggest bomb first. The escalation scale climbs with time and with every blast. From step three both sides get tactical warheads: N, then 4. A bomber carries the warhead: shoot it down and there is no blast. You can also fly a Su-24 or a Tu-160, an F-16 or a B-52 yourself. Taking points and shooting bombers down lowers the scale. At 100% the race starts: the USSR has a Tu-95 with the Tsar Bomba, the mujahideen an American B-52 with the B53 bomb (N, then 5). Whoever drops first wins. ',
 };
-const NUKE_BATTLES = ['valley', 'pass', 'green', 'desert', 'gorge', 'airbase', 'ocean'].map(id => {
+const NUKE_BATTLES = ['valley', 'pass', 'green', 'desert', 'gorge', 'airbase', 'ocean', 'city'].map(id => {
   const w = WAR_BATTLES.find(b => b.base === id), pre = s => { const o = {}; for (const l of ['ru', 'uk', 'en']) o[l] = NK_PRE[l] + w.brief[s][l].slice(WAR_PRE[l].length); return o; };
   return Object.assign({}, w, { id: id + '_nuke', nuke: true, tickets: { sov: 2600, muj: 2600 }, brief: { sov: pre('sov'), muj: pre('muj') } });
 });
@@ -70,7 +70,7 @@ function nkHud() {
   if (K.fin) h += tsHud(K);
   for (const q of K.inc) {
     const d = Math.hypot(q.x - me.x, q.z - me.z), near = d < (q.big ? 2500 : NK.R + 100), km = d => d < 1000 ? Math.round(d) + ' ' + tr('u_m') : (d / 1000).toFixed(1) + ' ' + tr('u_km');
-    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${(q.cm === 2 ? tr('cxM') + ' ' + cxName(q.side) : tr('veh_' + (q.ty || (q.big ? tsPlane : nkPlane)(q.side))))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
+    if (q.b && q.side !== PL.side) h += `<div style="color:#ffb060">✈ ${tr('nkBomber')} ${(q.cm === 2 && !q.ty ? tr('cxM') + ' ' + cxName(q.side) : tr('veh_' + (q.ty || (q.big ? tsPlane : nkPlane)(q.side))))} · ${km(Math.hypot(q.b.x - me.x, q.b.y - me.y, q.b.z - me.z))} · ${tr('nkShoot')}</div>`;
     h += `<div style="color:${near ? '#ff5a3c' : '#e8c9a0'}">☢ ${tr('nkHit')} ${nkPoint(q.x, q.z)}: ${Math.max(0, Math.ceil(q.t))} ${tr('u_s')} · ${km(d)}${near ? ' · ' + tr('nkRun') : ''}</div>`;
   }
   if (K.zones.some(z => Math.hypot(z.x - me.x, z.z - me.z) < NK.radR)) h += `<div style="color:#b7f05a">☢ ${tr('nkRad')}</div>`;
@@ -177,12 +177,14 @@ explode = function (p, at, hit) {
   }
   const o = p.owner; scene.remove(p.mesh); nkBoom(V3(at.x, heightAt(at.x, at.z), at.z), o && (o.nkBy || (o.player || o.remote ? o : null)));
 };
+const nkBall = () => new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, fog: false, depthWrite: false });
+{ const o = new THREE.Mesh(SPH, nkBall()); o.visible = false; scene.add(o); }   // never seen: its shader is made while loading, not in the flash
 function nkBoom(at, by, show = false) {
   const c = camera.position, d = c.distanceTo(at), to = V3().copy(at).sub(c).normalize(), look = to.dot(V3(0, 0, -1).applyQuaternion(camera.quaternion));
   const open = losClear(c, V3(at.x, at.y + 150, at.z)) ? 1 : 0.45;
   NK_FX.flash = Math.max(NK_FX.flash, clamp((look > 0.4 ? 1.5 : 0.9) * open * (1 - d / 16000), 0, 1.5));
   flashLight(V3(at.x, at.y + 120, at.z), 30000, 6000, 2.5); BW.W = BW.nuke; explosionFx(at, 14);
-  const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, fog: false, depthWrite: false })); m.position.copy(at); scene.add(m); NK_FX.balls.push({ m, t: 0, y: at.y });
+  const m = new THREE.Mesh(SPH, nkBall()); m.position.copy(at); scene.add(m); NK_FX.balls.push({ m, t: 0, y: at.y });
   NK_FX.clouds.push({ p: at.clone(), t: 0, n: 0 });
   for (let i = 0; i < 150; i++) { const a = rand(0, 6.28), s = rand(90, 190); SMOKE.add(at.x + Math.cos(a) * 30, at.y + rand(2, 12), at.z + Math.sin(a) * 30, Math.cos(a) * s, rand(0, 6), Math.sin(a) * s, rand(7, 13), 25, rand(80, 130), 0xc0a884, 0xc8b89c, 0.8, 0, 0.35, 0); }
   for (let i = 0; i < 6; i++) { const q = V3(at.x + rand(-220, 220), 0, at.z + rand(-220, 220)); q.y = heightAt(q.x, q.z); scorch(q, 14); addFire(scene, q, 4, 60); }

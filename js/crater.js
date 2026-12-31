@@ -86,7 +86,7 @@ function crHash() {
 }
 function crOut(c) { const i = CRT.L.indexOf(c); if (i < 0) return; CRT.L.splice(i, 1); CRT.free.push(c.slot); CRT.geo.attributes.position.array.fill(0, c.slot * CRT.NV * 3, (c.slot + 1) * CRT.NV * 3); crFlush(c.slot); crRedo(c); }
 const crRedo = c => { for (const o of CRT.L) if (Math.hypot(o.x - c.x, o.z - c.z) < (o.R + c.R) * CRT.Q2 && !CRT.dirty.includes(o)) CRT.dirty.push(o); };
-function crRoom(x, z, R) {   // not in water, not on a runway, not under a house, not over a trench
+function crRoom(x, z, R) { if (ctPave(x, z, R)) return false;   // not in water, not on a runway, not under a house, not over a trench
   const g = _crH(x, z), A = MAP.airfield; if (waterAt(x, z) > g - 0.5 || aeroAt(x, z, 1) || A && Math.abs(x - A.x - 50) < 34 && Math.abs(z - A.z) < A.len / 2) return false;
   for (let i = 0; i < 6; i++) { const X = x + Math.cos(i * 1.05) * R, Z = z + Math.sin(i * 1.05) * R; if (waterAt(X, Z) > _crH(X, Z) - 0.3) return false; }
   const e = R * 1.15; for (let X = x - e; X <= x + e + 0.01; X += Math.max(e, 0.5)) for (let Z = z - e; Z <= z + e + 0.01; Z += Math.max(e, 0.5)) for (const b of bldNear(X, Z)) if (x + e > b.x0 && x - e < b.x1 && z + e > b.z0 && z - e < b.z1 && b.y0 < g + 1.5 && b.y1 > g + 0.45) return false;

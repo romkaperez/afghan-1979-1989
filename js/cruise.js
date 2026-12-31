@@ -77,7 +77,7 @@ function cxTick() {
   for (const q of K.inc) if (q.cm === 2) {
     let a = q.p.aim || q.aim; if (!a) { const i = CX.aims.findIndex(e => e.side === q.side); if (i >= 0) a = q.aim = CX.aims.splice(i, 1)[0]; }
     if (!a) continue; q.x = a.x; q.z = a.z; q.t = Math.hypot(a.x - q.p.pos.x, a.z - q.p.pos.z) / 250;
-    if (q.say) { q.say = 0; nkSay('cup', q.side, q.x, q.z); }
+    if (q.say) { q.say = 0; nkSay(q.ty ? 'gup' : 'cup', q.side, q.x, q.z); }
   }
 }
 const _cxProj = updateProjectiles;

@@ -20,6 +20,7 @@ Object.assign(ATMO, {
   airbase: { sun: [-0.6, 0.45, -0.4], col: 0xfff2dc, int: 3.1, turb: 5, ray: 1.5, hs: 0xc0d6ec, hg: 0x6e7048, hi: 0.58, exp: 0.61, cloud: 0.3 },
   salang: { sun: [0.4, 0.45, 0.45], col: 0xe2e8f2, int: 1.6, turb: 11, ray: 0.7, mie: 0.015, mieG: 0.7, hs: 0xd4deea, hg: 0xaeb4be, hi: 0.85, exp: 0.57, cloud: 0.85, cc: 0xc0c6d0, snow: 1 },
   kandahar: { sun: [-0.4, 0.55, 0.3], col: 0xfff0d8, int: 3.2, turb: 5, ray: 1.1, hi: 0.52, exp: 0.58, cloud: 0.15 },
+  city: { sun: [-0.62, 0.42, -0.42], col: 0xffecd0, int: 3.1, turb: 7, ray: 1.4, hs: 0xbdd0e6, hg: 0x7c7466, hi: 0.62, exp: 0.62, cloud: 0.35 },
   ocean: { sun: [0.55, 0.42, -0.35], col: 0xfff2dc, int: 3.2, turb: 3.5, ray: 1.5, mie: 0.004, hs: 0xb4d2f0, hg: 0x8a7a5c, hi: 0.6, exp: 0.6, cloud: 0.35 },
 });
 const AT = { cur: null, pm: null, env: null, clouds: null, snow: null, water: null, wn: null, t: 0, wz: 1950 };

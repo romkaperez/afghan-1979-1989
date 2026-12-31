@@ -133,6 +133,10 @@ const EN = {
   "Лесная засада": "Forest ambush",
   "Густой лес, туман и узкая дорога вдоль реки. Противник прячется в чаще — техника видит его в последний момент. Возьмите развалины в центре и дальний кишлак.":
     "Dense forest, fog and a narrow road along the river. The enemy hides in the thicket — vehicles see him at the last moment. Take the ruins in the centre and the far village.",
+  "Бой за Кабул": "The battle for Kabul",
+  "Улицы Кабула": "The streets of Kabul",
+  "Большой город: широкий проспект, пятиэтажки, башни до шестнадцати этажей. Противник держит мечеть и южный квартал. В каждом доме есть открытый подъезд с лестницей до крыши: займите высоту и прикройте пехоту. Танкам опасно на проспекте без прикрытия.": "A big city: a wide avenue, five-storey blocks, towers of up to sixteen floors. The enemy holds the mosque and the southern quarter. Every house has an open entrance with a stair up to the roof: take the high ground and cover the infantry. The avenue is dangerous for tanks without support.",
+  "Шурави входят в город с севера по проспекту. Поднимитесь на крыши и в окна верхних этажей, жгите броню сверху, не отдавайте площадь и мечеть.": "The shuravi are coming into the city from the north along the avenue. Climb to the roofs and the upper windows, burn the armour from above, do not give up the square and the mosque.",
   "Лес укроет нас от вертолётов. Бейте колонну из чащи, держите развалины и кишлак.": "The forest will hide us from helicopters. Hit the column from the thicket, hold the ruins and the village.",
   "Окопы Сурх-Тепы": "Trenches of Surkh-Tepa",
   "Три линии окопов поперёк долины: брустверы, пулемётные гнёзда, блиндажи, колючая проволока. Наша линия — северная, их — южная. Возьмите среднюю линию, потом их окопы. Пригнитесь в траншее — бруствер укрывает целиком.":

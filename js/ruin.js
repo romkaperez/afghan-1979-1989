@@ -4,17 +4,19 @@
 // big meshes (flushBuildings), so their points are pressed down in place into heaps of clay with stumps of walls; the solid boxes (BLD) sink with them.
 // The last bomb (doom.js) also leaves a crater nearly 300 m wide in the height grid itself. A new battle puts everything back.
 const RUI = { R: 1000, full: 560, step: 125, M: [], L: [], keep: new Map(), box: [], fl: [], big: null, inst: [], fx: 0 };
-{ const f = flushBuildings; flushBuildings = function () { const n = new Set(WORLD.group.children); f(); RUI.M = []; for (const o of WORLD.group.children) if (!n.has(o)) o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) RUI.M.push(m); }); }; }
+{ const f = flushBuildings; flushBuildings = function () { const n = new Set(WORLD.group.children); f(); RUI.M = []; for (const o of WORLD.group.children) if (!n.has(o)) o.traverse(m => { if (m.isMesh && !m.isInstancedMesh) RUI.M.push(m); }); if (CT.on) RUI.M.push(...CT.G); }; }
 const ruWet = (x, z) => AT.wl && riverD(x, z) < RIV.edge + 10 || waterAt(x, z) > groundH(x, z) - 0.2;   // bridges and piers stay
 // what is left of the height at a place: 1 it stands, 0.03 a heap
 function ruKeep(w, x, z, d) {
   if (d > w.full) { const p = (d - w.full) / (w.R - w.full), i = Math.floor(x / 13), j = Math.floor(z / 13); if (ghash(i * 3 + 5, j) < 0.15 + p * 0.85) return 1; }
   const n = clamp(noise2(x * 0.33 + 7, z * 0.33) * 0.5 + 0.5, 0, 1); return d > w.full ? 0.12 + 0.6 * n * n : 0.09 + 0.6 * n ** 2.4;
 }
-function ruMesh(m, w, r0, r1) {
+// st + end: a big mesh is done in pieces, a few milliseconds a frame; it goes to the card once, when all of it is ready. Returns true when done
+function ruMesh(m, w, r0, r1, st = null, end = 0) {
   const g = m.geometry, P = g.attributes.position, A = P.array, C = g.attributes.color, X = w.at.x, Z = w.at.z, B = RUI.big; if (!g.boundingSphere) g.computeBoundingSphere();
-  const s = g.boundingSphere, D = Math.hypot(s.center.x - X, s.center.z - Z); if (D - s.radius > r1 || D + s.radius < r0) return; let hit = false; const a2 = r0 * r0, b2 = r1 * r1;
-  for (let i = 0; i < A.length; i += 3) {
+  const s = g.boundingSphere, D = Math.hypot(s.center.x - X, s.center.z - Z); if (D - s.radius > r1 || D + s.radius < r0) return true; let hit = !!(st && st.hit); const a2 = r0 * r0, b2 = r1 * r1;
+  for (let i = st ? st.i : 0; i < A.length; i += 3) {
+    if (st && i % 3072 === 0 && i > st.i && performance.now() > end) { st.i = i; st.hit = hit; return false; }
     const x = A[i], z = A[i + 2], dx = x - X, dz = z - Z, d2 = dx * dx + dz * dz; if (d2 < a2 || d2 >= b2) continue; const y = A[i + 1], gy = groundH(x, z), h = y - gy;
     const hole = B && (x - B.x) ** 2 + (z - B.z) ** 2 < (B.R * 1.9) ** 2 || w.hole && d2 < w.hole * w.hole; if (!hole && h < 0.14 || ruWet(x, z)) continue;
     const k = hole ? 0 : ruKeep(w, x, z, Math.sqrt(d2)); if (k >= 1) continue;
@@ -23,7 +25,7 @@ function ruMesh(m, w, r0, r1) {
     const j = Math.min(1, h / 2) * 1.1; A[i] = x + j * Math.sin(x * 2.1 + y * 1.7 + z); A[i + 1] = gy + h * k + 0.05 * Math.sin(x * 5 + z * 7); A[i + 2] = z + j * Math.sin(z * 2.3 - y * 1.3 + x);
     if (C) for (let q = 0; q < C.itemSize; q++) C.array[i / 3 * C.itemSize + q] *= 0.62;   // scorched
   }
-  if (hit) { P.needsUpdate = true; if (C) C.needsUpdate = true; }
+  if (hit) { P.needsUpdate = true; if (C) C.needsUpdate = true; } return true;
 }
 function ruBoxes(w, r0, r1, show) {
   const own = new Set(); for (const D of DIG.list) for (const b of D.solids) own.add(b); const near = []; let any = false;
@@ -49,8 +51,8 @@ function ruStart(at, R = RUI.R, full = RUI.full) { if (R > 0) RUI.L.push({ at: a
 function ruTick(dt) {
   for (let i = RUI.L.length - 1; i >= 0; i--) {
     const w = RUI.L[i]; w.r = Math.max(w.r, 170); w.r += bwV(BW.nuke, w.r) * dt;
-    if (!w.q.length && w.done < w.R && w.r >= w.done + RUI.step * 0.5) { const a = w.done, b = Math.min(w.R, a + RUI.step); w.done = b; if (ruBoxes(w, a, b, true)) w.q = RUI.M.map(m => [m, a, b]); }
-    const t = performance.now(); while (w.q.length && performance.now() - t < 4) { const [m, a, b] = w.q.pop(); ruMesh(m, w, a, b); }   // a few milliseconds a frame
+    if (!w.q.length && w.done < w.R && w.r >= w.done + RUI.step * 0.5) { const a = w.done, b = Math.min(w.R, a + RUI.step); w.done = b; if (ruBoxes(w, a, b, true)) w.q = RUI.M.map(m => [m, a, b, { i: 0, hit: false }]); }
+    const t = performance.now(); while (w.q.length && performance.now() - t < 4) { const [m, a, b, st] = w.q[w.q.length - 1]; if (!ruMesh(m, w, a, b, st, t + 4)) break; w.q.pop(); }   // a few milliseconds a frame
     if (w.hole && w.done && !w.q.length && !w.cr) { w.cr = true; for (const R of [40, 26, 15]) if (crRoom(w.at.x, w.at.z, R)) { crAdd(w.at.x, w.at.z, R); break; } }   // the houses at ground zero are gone now: room for the crater
     if (w.done >= w.R && !w.q.length) RUI.L.splice(i, 1);
   }
