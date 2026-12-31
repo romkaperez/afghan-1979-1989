@@ -14,7 +14,7 @@ function rgStart(u, H) {
   u.root.updateMatrixWorld(true); const at = (o, x, y, z) => V3(x, y, z).applyMatrix4(o.matrixWorld), [a, b] = m.arms, [c, d] = m.legs;
   const P = [at(c.th, 0, 0, 0), at(d.th, 0, 0, 0), at(a.sh, 0, 0, 0), at(b.sh, 0, 0, 0), at(m.head, 0, 0.05, 0), at(a.el, 0, 0, 0), at(a.el, 0, -0.31, 0), at(b.el, 0, 0, 0), at(b.el, 0, -0.31, 0), at(c.kn, 0, 0, 0), at(c.kn, 0, -0.46, 0), at(d.kn, 0, 0, 0), at(d.kn, 0, -0.46, 0), at(m.gun, 0, 0, -0.38), at(m.gun, 0, 0, 0.32)];
   if (P.some(p => !isFinite(p.x + p.y + p.z))) return null;
-  const n = P.length, r = { u, p: new Float32Array(n * 3), o: new Float32Array(n * 3), len: [], t: 0, still: false, calm: 0, y: u.pos.y, lvl: tnUnder(u.pos), stiff: 0, tw: rand(-0.7, 0.7), nx: 0, h: new Float32Array(n), ht: 0 };
+  const n = P.length, r = { u, p: new Float32Array(n * 3), o: new Float32Array(n * 3), len: [], t: 0, still: false, calm: 0, y: u.pos.y, lvl: tnUnder(u.pos), cO: cfAt(u.pos), stiff: 0, tw: rand(-0.7, 0.7), nx: 0, h: new Float32Array(n), ht: 0 };
   P.forEach((q, i) => { r.p[i * 3] = r.o[i * 3] = q.x; r.p[i * 3 + 1] = r.o[i * 3 + 1] = q.y; r.p[i * 3 + 2] = r.o[i * 3 + 2] = q.z; });
   const L0 = [0.22, 0.5, 0.538, 0.538, 0.632, 0.632, 0.353, 0.353, 0.3, 0.31, 0.3, 0.31, 0.46, 0.46, 0.46, 0.46, 0.7]; r.len = L0; r.gy = u.pos.y;
   // the speed he had, and what hit him
@@ -38,7 +38,7 @@ function rgKeep(r, a, b, min, max) {   // the distance of two points kept betwee
 }
 function rgStep(r) {
   const p = r.p, o = r.o, u = r.u, g = 9.8 / 3600; r.t += 1 / 60;
-  const X = (p[0] + p[3]) / 2, Z = (p[2] + p[5]) / 2, wy = waterAt(X, Z), wet = wy > r.gy + 0.25, H = (x, z) => heightAt(x, z);
+  const X = (p[0] + p[3]) / 2, Z = (p[2] + p[5]) / 2, wy = waterAt(X, Z), wet = wy > r.gy + 0.25, cO = r.cO, H = cO && !ctGone(cO) ? (x, z) => cfAt(_rgY.set(x, r.gy, z)) === cO ? ctFloor(cO, x, z, r.gy) : r.gy : (x, z) => heightAt(x, z);
   if (r.ht-- <= 0) { r.ht = 1; const f = () => { for (let i = 0; i < 15; i++) { const h = H(p[i * 3], p[i * 3 + 2]); r.h[i] = Math.abs(h - r.gy) < 1.5 ? h : r.gy; } const c = H(X, Z); if (Math.abs(c - r.gy) < 1.2) r.gy = c; else if (c < r.gy && !r.lvl) r.gy = Math.max(c, r.gy - 0.25); }; r.lvl ? tnDeep(r.lvl, f) : f(); }
   let mv = 0;
   for (let i = 0; i < 15; i++) {
@@ -59,7 +59,7 @@ function rgStep(r) {
     for (let i = 0; i < 15; i++) { const a = i * 3, q = r.h[i] + RG_R[i]; if (p[a + 1] < q) { const dp = q - p[a + 1]; p[a + 1] = q; const fr = D ? 0.12 : 0.3; if (o[a + 1] < p[a + 1] - 0.02) o[a + 1] = p[a + 1] + Math.min(0.03, (p[a + 1] - dp - o[a + 1]) * -0.12); else o[a + 1] = p[a + 1]; o[a] += (p[a] - o[a]) * fr; o[a + 2] += (p[a + 2] - o[a + 2]) * fr; } }
   }
   // walls push the whole body
-  if (mv > 0.012 || D) { const c = v[3].set((p[0] + p[3]) / 2, r.gy, (p[2] + p[5]) / 2), x0 = c.x, z0 = c.z; collideCircle(c, 0.3, 0.8); const dx = c.x - x0, dz = c.z - z0; if (dx || dz) for (let i = 0; i < 15; i++) { const a = i * 3; p[a] += dx; p[a + 2] += dz; if (!D) { o[a] += dx * 0.9 + (p[a] - o[a]) * 0.3; o[a + 2] += dz * 0.9 + (p[a + 2] - o[a + 2]) * 0.3; } else { o[a] += dx; o[a + 2] += dz; } } }
+  if (mv > 0.012 || D) { const c = v[3].set((p[0] + p[3]) / 2, r.gy, (p[2] + p[5]) / 2), x0 = c.x, z0 = c.z; COL_IN = !!cO; collideCircle(c, 0.3, 0.8); COL_IN = false; const dx = c.x - x0, dz = c.z - z0; if (dx || dz) for (let i = 0; i < 15; i++) { const a = i * 3; p[a] += dx; p[a + 2] += dz; if (!D) { o[a] += dx * 0.9 + (p[a] - o[a]) * 0.3; o[a + 2] += dz * 0.9 + (p[a + 2] - o[a + 2]) * 0.3; } else { o[a] += dx; o[a + 2] += dz; } } }
   r.calm = mv < 0.0035 ? r.calm + 1 : Math.max(0, r.calm - 3); if (!D && !wet && (r.calm > 25 || r.t > 7 && !u.dw || r.t > 25)) r.still = true;
 }
 // from the points back to the joints of the figure

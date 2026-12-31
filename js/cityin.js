@@ -3,12 +3,12 @@
 // What stands in the rooms of an open entrance (city.js): a living room to the front, a kitchen or a bedroom behind the partition, things on the
 // landing, and on the roof. A floor is furnished when the camera comes to it and thrown away later: a whole city of furniture at once would be 60 MB.
 // Everything is of the one plain material, so a floor is one draw call. The same seed gives the same room to everybody in network play.
-const CI = { far: 46, L: [], max: 48, s: 1, n: 0, t: null };
+const CI = { far: 30, L: [], max: 56, s: 1, n: 0, t: null };
 const ciR = () => (CI.s = (CI.s * 48271) % 2147483647) / 2147483647, ciP = a => a[Math.floor(ciR() * a.length)], ciA = (a, b) => a + (b - a) * ciR();
 const ciC = h => { const c = new THREE.Color(h).convertSRGBToLinear(); return { mix: [c.r * 1.05, c.g * 1.05, c.b * 1.05] }; };
 const CIM = {}; for (const [k, h] of Object.entries({ oak: 0x7a5433, dark: 0x42291a, pale: 0xa9855a, red: 0x7d2323, wine: 0x5a1a22, cream: 0xd8caa4, navy: 0x24344f, olive: 0x59603a, mustard: 0xa9812e, grey: 0x77797a, white: 0xd9d6cc, black: 0x17181a, steel: 0x9aa0a2, sky: 0x7fa3b0, green: 0x3f5f45, linen: 0xc9c2b0, bulb: 0xf4e6b8, leaf: 0x4b7034, clay: 0x9a5a38, paper: 0xb9a987 })) CIM[k] = ciC(h);
 function ciRoom(O, k) {   // one floor
-  CI.s = 1 + (CT.O.indexOf(O) * 7919 + k * 104729 + 31) % 2147483000; for (let i = 0; i < 4; i++) ciR();
+  CI.s = 1 + ((O.id ??= CT.O.indexOf(O)) * 7919 + k * 104729 + 31) % 2147483000; for (let i = 0; i < 4; i++) ciR();
   const M = CIM, S = ctSet(), subs = [], Y = CT.y, y0 = k * CT_FL + (k ? 0 : 0.12), wa = O.wa, F = O.hD - CT_TH, K = -O.hD + CT_TH, P = wa + 0.3, X = 3.05;
   const wb = (m, u0, u1, a, b, w0, w1) => { const p = O.W(u0, w0, 0), q = O.W(u1, w1, 0); ctBox(S, m, Math.min(p[0], q[0]), Math.max(p[0], q[0]), Y + y0 + a, Y + y0 + b, Math.min(p[2], q[2]), Math.max(p[2], q[2]), 3, a > 0.25); };
   const hit = (u0, u1, h, w0, w1) => { const p = O.W(u0, w0, 0), q = O.W(u1, w1, 0); subs.push({ x0: Math.min(p[0], q[0]), x1: Math.max(p[0], q[0]), z0: Math.min(p[2], q[2]), z1: Math.max(p[2], q[2]), y0: Y + y0, y1: Y + y0 + h, kind: 'house' }); };

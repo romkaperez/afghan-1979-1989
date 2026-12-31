@@ -4,7 +4,7 @@
 // square, a mosque, a bazaar and an unfinished building. Every block of flats has one open entrance: a hall and two rooms on each floor, a stair
 // up to the roof, windows to shoot from. Its walls are not in BLD but in a list of their own (CT.O[].subs), looked at only by a ray or a step that
 // comes to that entrance, so a hundred soldiers in the streets cost no more than in a kishlak. For the computer's soldiers the houses are closed.
-const CT = { on: false, x: 0, z: 0, y: 0, B: [], O: [], F: [], lit: [], hx: 335, hz: 390, xs: [-330, -220, -110, 0, 110, 220, 330], zs: [-385, -275, -165, -55, 55, 165, 275, 385], G: null, s: 1, n: 0 };
+const CT = { on: false, x: 0, z: 0, y: 0, B: [], O: [], F: [], lit: [], hx: 335, hz: 390, xs: [-330, -220, -110, 0, 110, 220, 330], zs: [-385, -275, -165, -55, 55, 165, 275, 385], G: null, s: 1, n: 0, H: [], N: [], far: null, fm: null, mk: null, t: 0 };
 const ctR = () => (CT.s = (CT.s * 16807) % 2147483647) / 2147483647, ctA = (a, b) => a + (b - a) * ctR(), ctP = a => a[Math.floor(ctR() * a.length)];
 // what stands in each block, from north to south, west to east
 const CT_PLAN = ['moommm', 'mtmotm', 'tmohmt', 'mosSbm', 'tmaomt', 'mtpctm', 'mmommm'];
@@ -57,7 +57,7 @@ function ctMats() {
 // ---- drawing: quads gathered by material, then one mesh for each ----
 function ctSet() { return new Map(); }
 function ctQuad(S, m, a, b, c, d, u0 = 0, v0 = 0, u1 = 1, v1 = 1) {   // counter-clockwise seen from outside, a lower left
-  const K = m.mix; if (K) m = CTM.mix; let q = S.get(m); if (!q) S.set(m, q = { p: [], n: [], u: [], c: [] }); if (K) for (let i = 0; i < 6; i++) q.c.push(K[0], K[1], K[2]); const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], bx = d[0] - a[0], by = d[1] - a[1], bz = d[2] - a[2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
+  if (!S) return; const K = m.mix; if (K) m = CTM.mix; let q = S.get(m); if (!q) S.set(m, q = { p: [], n: [], u: [], c: [] }); if (K) for (let i = 0; i < 6; i++) q.c.push(K[0], K[1], K[2]); const ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2], bx = d[0] - a[0], by = d[1] - a[1], bz = d[2] - a[2]; let x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
   q.p.push(...a, ...b, ...c, ...a, ...c, ...d); for (let i = 0; i < 6; i++) q.n.push(x, y, z); q.u.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
 }
 function ctGeo(q) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(q.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(q.u, 2)); if (q.c.length) g.setAttribute('color', new THREE.Float32BufferAttribute(q.c, 3)); return g; }
@@ -71,31 +71,33 @@ const ctCyl = (S, m, r0, r1, h, x, y, z, seg = 10) => { const g = new THREE.Cyli
 
 // ---- a house: local u runs along it, w from the back to the front; f turns it: 0 front +x, 1 front -x, 2 front +z, 3 front -z ----
 function ctFrame(x, z, f) { const s = f % 2 ? -1 : 1; return f < 2 ? (u, w, y) => [x + w * s, y, z - u * s] : (u, w, y) => [x + u * s, y, z + w * s]; }
-function ctHouse(S, o) {   // o: { x, z, f, bays, dep, fl, mat, open (bay of the entrance), shop, balc }
+// the bays where the entrances of a house stand, by its length: every one of them is open
+const CT_DOORS = { 7: [1, 5], 9: [1, 7], 11: [2, 8], 17: [3, 8, 13], 19: [2, 7, 11, 16], 23: [3, 11, 19] };
+function ctHouse(S, o) {   // o: { x, z, f, bays, dep, fl, mat, shop, balc }
   const C = ctMats(), Y = CT.y, W = ctFrame(o.x, o.z, o.f), L = o.bays * CT_BAY, D = o.dep, H = o.fl * CT_FL, mat = C[o.mat], hL = L / 2, hD = D / 2, g0 = o.shop ? 1 : 0;
   const quad = (S, m, u0, u1, y0, y1, w, back) => { const a = back ? u1 : u0, b = back ? u0 : u1; ctQuad(S, m, W(a, w, Y + y0), W(b, w, Y + y0), W(b, w, Y + y1), W(a, w, Y + y1), (a + hL) / CT_BAY / 4, y0 / CT_FL / 4, (b + hL) / CT_BAY / 4, y1 / CT_FL / 4); };
   const bx = (S, m, u0, u1, y0, y1, w0, w1, t, bot) => { const a = W(u0, w0, 0), b = W(u1, w1, 0); ctBox(S, m, Math.min(a[0], b[0]), Math.max(a[0], b[0]), Y + y0, Y + y1, Math.min(a[2], b[2]), Math.max(a[2], b[2]), t, bot); };
   const box = (u0, u1, y0, y1, w0, w1) => { const a = W(u0, w0, 0), b = W(u1, w1, 0); return { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[2], b[2]), z1: Math.max(a[2], b[2]), y0: Y + y0, y1: Y + y1, kind: 'house' }; };
-  const put = b => { BLD.push(b); return b; }, e0 = o.open === undefined ? null : (o.open - 1) * CT_BAY - hL, e1 = e0 === null ? null : e0 + 3 * CT_BAY;
+  const put = b => { BLD.push(b); return b; }, DO = (CT_DOORS[o.bays] || [o.bays >> 1]).map(b => [(b - 1) * CT_BAY - hL, (b + 2) * CT_BAY - hL]), out = (u, m = 0) => !DO.some(([a, b]) => u > a - m && u < b + m);
   // front and back, in pieces beside the open entrance
-  const runs = e0 === null ? [[-hL, hL]] : [[-hL, e0], [e1, hL]].filter(q => q[1] - q[0] > 0.1);
+  const runs = []; { let a = -hL; for (const [b, c] of DO) { if (b - a > 0.1) runs.push([a, b]); a = c; } if (hL - a > 0.1) runs.push([a, hL]); }
   for (const [a, b] of runs) { quad(S, mat, a, b, g0 * CT_FL, H, hD, false); quad(S, mat, a, b, 0, H, -hD, true); if (o.shop) { const n = Math.round((b - a) / CT_BAY), k = Math.floor(ctR() * 8); ctQuad(S, C.shop, W(a, hD, Y), W(b, hD, Y), W(b, hD, Y + CT_FL), W(a, hD, Y + CT_FL), k / 8, 0, (k + n) / 8, 1); } const q = put(box(a, b, -1, H + 0.6, -hD, hD)); q.city = 1; }
   for (const s of [-1, 1]) { const a = s * hD, u = s * hL; ctQuad(S, C.wall, W(u, a, Y - 0.5), W(u, -a, Y - 0.5), W(u, -a, Y + H + 0.6), W(u, a, Y + H + 0.6), 0, 0, D / 4, H / 4); }   // the blind ends
   // the roof: a parapet, vents, a lift house, aerials
-  const hut = e0 === null ? null : [(e0 + e1) / 2 - 1.75, (e0 + e1) / 2 + 1.75, -hD, -hD + 4.6];
-  if (!hut) ctQuad(S, C.roof, W(-hL, hD, Y + H), W(hL, hD, Y + H), W(hL, -hD, Y + H), W(-hL, -hD, Y + H), 0, 0, L / 5, D / 5); else { for (const [a, b, c, d] of [[-hL, hut[0], -hD, hD], [hut[1], hL, -hD, hD], [hut[0], hut[1], hut[3], hD]]) ctQuad(S, C.roof, W(a, d, Y + H), W(b, d, Y + H), W(b, c, Y + H), W(a, c, Y + H), 0, 0, (b - a) / 5, (d - c) / 5); }
+  const huts = DO.map(([a, b]) => [(a + b) / 2 - 1.75, (a + b) / 2 + 1.75]), rq = (a, b, c, d) => ctQuad(S, C.roof, W(a, d, Y + H), W(b, d, Y + H), W(b, c, Y + H), W(a, c, Y + H), 0, 0, (b - a) / 5, (d - c) / 5), hw = -hD + 4.6;
+  { let a = -hL; for (const [b, c] of huts) { rq(a, b, -hD, hw); a = c; } rq(a, hL, -hD, hw); rq(-hL, hL, hw, hD); }
   bx(S, C.wall, -hL - 0.12, hL + 0.12, H - 0.25, H + 0.6, hD - 0.18, hD + 0.12, 3, true); bx(S, C.wall, -hL - 0.12, hL + 0.12, H - 0.25, H + 0.6, -hD - 0.12, -hD + 0.18, 3, true); for (const s of [-1, 1]) bx(S, C.wall, s > 0 ? hL - 0.18 : -hL - 0.12, s > 0 ? hL + 0.12 : -hL + 0.18, H - 0.25, H + 0.6, -hD, hD, 3, true);
   bx(S, C.conc, -hL - 0.08, hL + 0.08, -0.5, 0.35, hD, hD + 0.09); bx(S, C.conc, -hL - 0.08, hL + 0.08, -0.5, 0.35, -hD - 0.09, -hD);   // the plinth
-  for (let i = 0; i < o.bays / 4; i++) { const u = -hL + 2 + ctR() * (L - 4), w = (ctR() - 0.3) * D * 0.5; if (hut && u > hut[0] - 1.5 && u < hut[1] + 1.5) continue; bx(S, C.conc, u - 0.5, u + 0.5, H, H + 1.1, w - 0.4, w + 0.4); if (ctR() < 0.5) { ctCyl(S, C.iron, 0.03, 0.03, 3.2, ...W(u + 1.1, w, Y + H)); const [ax, , az] = W(u + 1.1, w, 0); for (const y of [2.4, 2.8, 3.1]) ctBox(S, C.iron, ax - 0.5, ax + 0.5, Y + H + y, Y + H + y + 0.03, az - 0.015, az + 0.015); } }
-  if (o.fl > 8 && hut) { const s = hut[1] + 4 < hL ? 1 : -1, u = (hut[0] + hut[1]) / 2 + s * 4.4; if (Math.abs(u) < hL - 1.6) bx(S, C.wall, u - 1.5, u + 1.5, H, H + 2.8, -hD + 0.6, -hD + 4.6); }
+  for (let i = 0; i < o.bays / 4; i++) { const u = -hL + 2 + ctR() * (L - 4), w = (ctR() - 0.3) * D * 0.5; if (huts.some(h => u > h[0] - 1.5 && u < h[1] + 1.5)) continue; bx(S, C.conc, u - 0.5, u + 0.5, H, H + 1.1, w - 0.4, w + 0.4); if (ctR() < 0.5) { ctCyl(S, C.iron, 0.03, 0.03, 3.2, ...W(u + 1.1, w, Y + H)); const [ax, , az] = W(u + 1.1, w, 0); for (const y of [2.4, 2.8, 3.1]) ctBox(S, C.iron, ax - 0.5, ax + 0.5, Y + H + y, Y + H + y + 0.03, az - 0.015, az + 0.015); } }
+  if (o.fl > 8) for (const h of huts) { const u = (h[0] + h[1]) / 2 + (h[1] + 4.6 < hL ? 4.4 : -4.4); if (Math.abs(u) < hL - 1.6) bx(S, C.wall, u - 1.5, u + 1.5, H, H + 2.8, -hD + 0.6, -hD + 4.6); }
   // balconies up the front: some glazed in, some with washing
-  if (o.balc) for (let i = 0; i < o.bays; i++) { const u = -hL + (i + 0.5) * CT_BAY; if (i % 4 !== 1 && i % 4 !== 2 || e0 !== null && u > e0 && u < e1) continue; const col = ctP([C.red, C.blue, C.green, C.white, C.white]); for (let k = 1; k < o.fl; k++) { const y = k * CT_FL; bx(S, C.conc, u - 1.45, u + 1.45, y - 0.12, y + 0.04, hD, hD + 1.15, 3, true); bx(S, ctR() < 0.75 ? col : C.wall, u - 1.45, u + 1.45, y + 0.04, y + 1.0, hD + 1.07, hD + 1.15); for (const s of [-1, 1]) bx(S, C.wall, u + s * 1.45 - (s > 0 ? 0.07 : 0), u + s * 1.45 + (s < 0 ? 0.07 : 0), y + 0.04, y + 1.0, hD, hD + 1.1); const r = ctR(); if (r < 0.22) { bx(S, C.dark, u - 1.4, u + 1.4, y + 1.0, y + 2.45, hD + 1.05, hD + 1.12); bx(S, C.white, u - 1.45, u + 1.45, y + 2.45, y + 2.55, hD, hD + 1.17); for (const q of [-1.42, -0.5, 0.42, 1.36]) bx(S, C.white, u + q, u + q + 0.06, y + 1, y + 2.45, hD + 1.03, hD + 1.15); } else if (r < 0.4) bx(S, ctP([C.white, C.cloth, C.blue]), u - 1.1, u - 0.2 + ctR(), y + 1.2, y + 2.0, hD + 0.88, hD + 0.9); } }
-  if (e0 === null) return;
-  ctOpen(o, { W, bx, box, quad, u: (e0 + e1) / 2, D, H, n: o.fl, mat, C, S });
+  if (o.balc) for (let i = 0; i < o.bays; i++) { const u = -hL + (i + 0.5) * CT_BAY; if (!out(u)) continue; const col = ctP([C.red, C.blue, C.green, C.white, C.white]); for (let k = 1; k < o.fl; k++) { const y = k * CT_FL; bx(S, C.conc, u - 1.45, u + 1.45, y - 0.12, y + 0.04, hD, hD + 1.15, 3, true); bx(S, ctR() < 0.75 ? col : C.wall, u - 1.45, u + 1.45, y + 0.04, y + 1.0, hD + 1.07, hD + 1.15); for (const s of [-1, 1]) bx(S, C.wall, u + s * 1.45 - (s > 0 ? 0.07 : 0), u + s * 1.45 + (s < 0 ? 0.07 : 0), y + 0.04, y + 1.0, hD, hD + 1.1); const r = ctR(); if (r < 0.22) { bx(S, C.dark, u - 1.4, u + 1.4, y + 1.0, y + 2.45, hD + 1.05, hD + 1.12); bx(S, C.white, u - 1.45, u + 1.45, y + 2.45, y + 2.55, hD, hD + 1.17); for (const q of [-1.42, -0.5, 0.42, 1.36]) bx(S, C.white, u + q, u + q + 0.06, y + 1, y + 2.45, hD + 1.03, hD + 1.15); } else if (r < 0.4) bx(S, ctP([C.white, C.cloth, C.blue]), u - 1.1, u - 0.2 + ctR(), y + 1.2, y + 2.0, hD + 0.88, hD + 0.9); } }
+  const L0 = CT.O.length; for (const [a, b] of DO) ctOpen(o, { W, bx, box, quad, u: (a + b) / 2, D, H, n: o.fl, mat, C, S }); const Q = CT.O.slice(L0); CT.H.push({ L: Q, b: { x0: Math.min(...Q.map(q => q.b.x0)), x1: Math.max(...Q.map(q => q.b.x1)), z0: Math.min(...Q.map(q => q.b.z0)), z1: Math.max(...Q.map(q => q.b.z1)), y0: Y - 1, y1: Y + H + 3 } });
 }
 // the open entrance: three bays wide, all the way up. Built twice: walls with rooms behind them for the camera nearby, plain walls from afar
-function ctOpen(o, q) {
-  const { W, bx, box, quad, u: U, D, H, n, mat, C, S } = q, hD = D / 2, E = 1.5 * CT_BAY, wa = -hD + 4.4, T = CT_TH, near = ctSet(), far = ctSet(), subs = [], win = 0.75, add = (...a) => subs.push(box(...a));
+// the walls for the rays and the far picture are made with the map; P: the near walls, made floor by floor when somebody comes closer (ctMake)
+function ctOpen(o, q, P) {
+  const { W, bx, box, quad, u: U, D, H, n, mat, C, S } = q, hD = D / 2, E = 1.5 * CT_BAY, wa = -hD + 4.4, T = CT_TH, near = P ? P.near : null, far = P ? null : CT.far, subs = [], win = 0.75, add = P ? () => {} : (...a) => subs.push(box(...a));
   // the wall in rectangles round its windows
   const wall = (k, back) => {
     const w1 = back ? -hD : hD, w0 = back ? -hD + T : hD - T, y = k * CT_FL, holes = [-1, 0, 1].map(i => back && !i ? null : { c: U + i * CT_BAY, v0: !i && !k ? 0 : 0.85, v1: 2.3 }).filter(Boolean); let a = U - E; const R = [];
@@ -103,7 +105,7 @@ function ctOpen(o, q) {
     for (const [u0, u1, v0, v1] of R) { quad(near, o.shop && !k && !back ? C.wall : mat, u0, u1, y + v0, y + v1, w1, back); add(u0, u1, y + v0, y + v1, Math.min(w0, w1), Math.max(w0, w1)); for (const [p, r, m] of v0 < 1.1 && v1 > 1.1 ? [[v0, 1.1, C.low], [1.1, v1, C.inn]] : [[v0, v1, v1 < 1.2 ? C.low : C.inn]]) quad(near, m, u0, u1, y + p, y + r, w0, !back); }
     for (const h of holes) { for (const s of [-1, 1]) { const u = h.c + s * win, i = s * (back ? -1 : 1) > 0; const A = W(u, i ? w0 : w1, CT.y + y + h.v0), B = W(u, i ? w1 : w0, CT.y + y + h.v0); s > 0 === !back ? ctQuad(near, C.wall, B, A, [A[0], A[1] + h.v1 - h.v0, A[2]], [B[0], B[1] + h.v1 - h.v0, B[2]]) : ctQuad(near, C.wall, A, B, [B[0], B[1] + h.v1 - h.v0, B[2]], [A[0], A[1] + h.v1 - h.v0, A[2]]); } bx(near, C.wall, h.c - win, h.c + win, y + h.v1 - 0.01, y + h.v1, Math.min(w0, w1), Math.max(w0, w1), 3, true); if (h.v0) bx(near, C.white, h.c - win - 0.06, h.c + win + 0.06, y + h.v0 - 0.05, y + h.v0 + 0.01, Math.min(w0, w1) - 0.06, Math.max(w0, w1) + 0.06, 3, true); }
   };
-  for (let k = 0; k < n; k++) {
+  for (let k = P ? P.k : 0; k < (P ? Math.min(n, P.k + 2) : n); k++) {
     const y = k * CT_FL, top = y + CT_FL; wall(k, false); wall(k, true);
     // the slab over this floor, with the well of the stair left out
     for (const [a, b, c, d] of [[U - E, U - 1.6, -hD + T, hD - T], [U + 1.6, U + E, -hD + T, hD - T], [U - 1.6, U + 1.6, wa, hD - T]]) { bx(near, C.inn, a, b, top - 0.22, top - 0.001, c, d, 3, true); bx(near, C.floor, a, b, top - 0.01, top, c, d); add(a, b, top - 0.22, top, c, d); if (!k) bx(near, C.floor, a, b, 0.0, 0.12, c, d); }
@@ -118,19 +120,20 @@ function ctOpen(o, q) {
     // the partition between the two rooms of a flat, open beside the hall; what stands in them is made when somebody comes near (cityin.js)
     for (const s of [-1, 1]) { const a = U + s * 2.75, b = U + s * E, i = (v0, v1, m, t) => bx(near, m, Math.min(a, b), Math.max(a, b), y + v0, y + v1, wa + 0.3 - t, wa + 0.3 + t); i(0, 2.78, C.inn, 0.05); i(0, 1.1, C.low, 0.06); add(Math.min(a, b), Math.max(a, b), y, y + 2.78, wa + 0.25, wa + 0.35); }
   }
+  if (P) { P.k += 2; if (P.k >= n) bx(near, C.conc, U - 1.6, U - 0.06, H - 0.2, H, wa - 0.05, wa); return; }
   // the way out to the roof
   for (const Z of [S]) { bx(Z, C.wall, U - 1.75, U - 1.6, H, H + 2.5, -hD, wa + 0.2); bx(Z, C.wall, U + 1.6, U + 1.75, H, H + 2.5, -hD, wa + 0.2); bx(Z, C.wall, U - 1.6, U + 1.6, H, H + 2.5, -hD, -hD + 0.2); bx(Z, C.roof, U - 1.9, U + 1.9, H + 2.5, H + 2.65, -hD - 0.1, wa + 0.5, 3, true); }
-  add(U - 1.75, U - 1.6, H, H + 2.65, -hD, wa + 0.2); add(U + 1.6, U + 1.75, H, H + 2.65, -hD, wa + 0.2); add(U - 1.6, U + 1.6, H, H + 2.65, -hD, -hD + 0.2); add(U - 1.9, U + 1.9, H + 2.5, H + 2.65, -hD, wa + 0.5); bx(near, C.conc, U - 1.6, U - 0.06, H - 0.2, H, m0(wa), wa); function m0(w) { return w - 0.05; }
+  add(U - 1.75, U - 1.6, H, H + 2.65, -hD, wa + 0.2); add(U + 1.6, U + 1.75, H, H + 2.65, -hD, wa + 0.2); add(U - 1.6, U + 1.6, H, H + 2.65, -hD, -hD + 0.2); add(U - 1.9, U + 1.9, H + 2.5, H + 2.65, -hD, wa + 0.5);
   // the front of that hut: a doorway over the upper flight, a wall over the well beside it, an iron door standing open, a step and a lamp
   for (const [u0, u1, v0, v1] of [[-1.6, 0.12, 0, 2.5], [1.42, 1.6, 0, 2.5], [0.12, 1.42, 2.08, 2.5]]) { bx(S, C.wall, U + u0, U + u1, H + v0, H + v1, wa + 0.04, wa + 0.2, 3, true); add(U + u0, U + u1, H + v0, H + v1, wa + 0.04, wa + 0.2); }
   bx(S, C.iron, U + 1.44, U + 1.49, H + 0.03, H + 2.05, wa + 0.2, wa + 1.42); for (const v of [0.35, 1.05, 1.75]) bx(S, C.dark, U + 1.425, U + 1.5, H + v, H + v + 0.06, wa + 0.22, wa + 1.4, 3, true); bx(S, C.yellow, U + 1.4, U + 1.44, H + 1, H + 1.14, wa + 1.28, wa + 1.33, 3, true); add(U + 1.44, U + 1.49, H, H + 2.05, wa + 0.2, wa + 1.42);
   for (const u of [0.09, 1.4]) bx(S, C.iron, U + u, U + u + 0.05, H, H + 2.1, wa + 0.02, wa + 0.22); bx(S, C.iron, U + 0.09, U + 1.45, H + 2.05, H + 2.1, wa + 0.02, wa + 0.22, 3, true); bx(S, C.white, U + 0.7, U + 0.86, H + 2.22, H + 2.36, wa + 0.2, wa + 0.3, 3, true);
   for (const w of [hD, -hD]) add(U - E, U + E, H, H + 0.6, Math.min(w, w - Math.sign(w) * 0.18), Math.max(w, w - Math.sign(w) * 0.18));
   // from afar: the painted windows and a dark doorway
-  quad(far, mat, U - E, U + E, 0, H, hD, false); quad(far, mat, U - E, U + E, 0, H, -hD, true); for (const s of [-1, 1]) bx(S, C.wood, U + s * 1.12 - 0.36, U + s * 1.12 + 0.36, 0.1, 2.3, hD + 0.02, hD + 0.07);   // the leaves of the door stand open
+  const fs = far.get(mat), f0 = fs ? fs.p.length : 0; quad(far, mat, U - E, U + E, 0, H, hD, false); quad(far, mat, U - E, U + E, 0, H, -hD, true); for (const s of [-1, 1]) bx(S, C.wood, U + s * 1.12 - 0.36, U + s * 1.12 + 0.36, 0.1, 2.3, hD + 0.02, hD + 0.07);   // the leaves of the door stand open
   bx(S, C.conc, U - 1.5, U + 1.5, 2.5, 2.66, hD, hD + 1.7, 3, true); for (const s of [-1, 1]) bx(S, C.conc, U + s * 1.4 - 0.08, U + s * 1.4 + 0.08, 0, 2.5, hD + 1.5, hD + 1.66); bx(S, C.conc, U - 1.5, U + 1.5, -0.3, 0.1, hD, hD + 1.7);   // the porch
-  const b = box(U - E, U + E, -1, H + 0.6, -hD, hD); b.room = true; b.city = 1; b.fl = CT.y + 0.12; BLD.push(b);
-  const back = f => { const s = o.f % 2 ? -1 : 1; return o.f < 2 ? p => [-(p.z - o.z) * s, (p.x - o.x) * s] : p => [(p.x - o.x) * s, (p.z - o.z) * s]; }; CT.O.push({ b, subs, U, E, hD, wa, H, n, W, loc: back(), near, far, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, N: null, F: null, on: null });
+  const b = box(U - E, U + E, -1, H + 0.6, -hD, hD); b.room = true; b.city = 1; b.fl = CT.y + 0.12; BLD.push(b); const Mk = { o, q: { ...q, S: null } };
+  const back = f => { const s = o.f % 2 ? -1 : 1; return o.f < 2 ? p => [-(p.z - o.z) * s, (p.x - o.x) * s] : p => [(p.x - o.x) * s, (p.z - o.z) * s]; }; b.O = { b, subs, U, E, hD, wa, H, n, W, f: o.f, loc: back(), Mk, x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, N: null, on: false, mat, f0, fp: far.get(mat).p.slice(f0), men: -9 }; CT.O.push(b.O);
 }
 // how high the floor is under a man at the height y: the highest one he can step on
 function ctFloor(O, x, z, y) {
@@ -143,7 +146,7 @@ function ctFloor(O, x, z, y) {
 { const f = vlFloor; vlFloor = function (x, z, y) {
   if (!CT.on) return f(x, z, y); const B = PL.body, py = B ? B.pos.y : y;
   for (const b of bldNear(x, z)) if (b.city && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) {
-    if (b.room) { const O = CT.O.find(o => o.b === b); if (O) return Math.max(y, ctFloor(O, x, z, py)); } else { const t = b.flat ?? b.y1 - 0.6; if (py > t - 0.6) return Math.max(y, t); }
+    if (b.room) { const O = b.O; if (O) return Math.max(y, ctFloor(O, x, z, py)); } else { const t = b.flat ?? b.y1 - 0.6; if (py > t - 0.6) return Math.max(y, t); }
   }
   for (const F of CT.F) if (!ctGone(F.O) && x > F.x0 && x < F.x1 && z > F.z0 && z < F.z1) return Math.max(y, F.fl(x, z, py));
   return f(x, z, y);
@@ -164,13 +167,13 @@ function ctSlab(b, o, d, t1) {   // where the ray enters a box, or -1
 }
 { const f = rayBld; rayBld = function (o, d, maxD) {
   let r = f(o, d, maxD); if (!CT.on) return r; const R = CT.hx + 60, Q = CT.hz + 60; if (Math.abs(o.x - CT.x) > R + maxD || Math.abs(o.z - CT.z) > Q + maxD) return r; let best = r ? r.t : maxD;
-  for (const O of CT.O) { if (ctGone(O) || ctSlab(O.b, o, d, best) < 0) continue; for (const b of O.subs) { const t = ctSlab(b, o, d, best); if (t >= 0 && t < best) { best = t; r = { t, b: O.b }; } } }
+  for (const h of CT.H) if (ctSlab(h.b, o, d, best) >= 0) for (const O of h.L) { if (ctGone(O) || ctSlab(O.b, o, d, best) < 0) continue; for (const b of O.subs) { const t = ctSlab(b, o, d, best); if (t >= 0 && t < best) { best = t; r = { t, b: O.b }; } } }
   return r;
 }; }
 
 // ---- the plan ----
 function buildCity(V) {
-  const p = placeXZ(V), C = ctMats(), S = ctSet(), Y = heightAt(p.x, p.z); CT.on = true; CT.x = p.x; CT.z = p.z; CT.y = Y; CT.s = 20011 + MAP.seed; CT.O.length = CT.F.length = 0; for (let i = 0; i < 5; i++) ctR();
+  const p = placeXZ(V), C = ctMats(), S = ctSet(), Y = heightAt(p.x, p.z); CT.on = true; CT.x = p.x; CT.z = p.z; CT.y = Y; CT.s = 20011 + MAP.seed; CT.O.length = CT.F.length = CT.H.length = CT.N.length = 0; CT.far = ctSet(); CT.mk = null; for (let i = 0; i < 5; i++) ctR();
   PLACES.city = { x: p.x, z: p.z, r: 520, kind: 'city', spots: [] };
   ctStreets(S, C, p, Y);
   CT_PLAN.forEach((row, j) => [...row].forEach((t, i) => { const x = p.x - 275 + i * 110, z = p.z - 330 + j * 110; (CT_KIND[t] || CT_KIND.m)(S, C, x, z, Y, i, j); }));
@@ -178,8 +181,8 @@ function buildCity(V) {
     const T = new Map(); for (let i = 0; i < q.p.length; i += 18) { const k = Math.floor((q.p[i] - p.x + 330) / 220) * 10 + Math.floor((q.p[i + 2] - p.z + 440) / 220); let t = T.get(k); if (!t) T.set(k, t = { p: [], n: [], u: [], c: [] }); for (let a = i; a < i + 18; a++) { t.p.push(q.p[a]); t.n.push(q.n[a]); if (q.c.length) t.c.push(q.c[a]); } const u = i / 18 * 12; for (let a = u; a < u + 12; a++) t.u.push(q.u[a]); }
     const flat = m === C.ave || m === C.st || m === C.x || m === C.walk || m === C.zebra; for (const t of T.values()) { const o = new THREE.Mesh(ctGeo(t), m); o.castShadow = !flat; o.receiveShadow = true; o.userData.city = 1; WORLD.group.add(o); CT.G.push(o); }
   }
-  for (const O of CT.O) for (const [k, s] of [['N', O.near], ['F', O.far]]) { const g = O[k] = new THREE.Group(); for (const [m, q] of s) { const o = new THREE.Mesh(ctGeo(q), m); o.castShadow = o.receiveShadow = true; g.add(o); CT.G.push(o); } g.visible = k === 'F'; WORLD.group.add(g); O.near = k === 'F' ? null : O.near; }
-  for (const O of CT.O) O.near = O.far = null;
+  // the fronts of the entrances as seen from afar: one mesh of each kind for the whole city; a front that gives way to real windows sinks into the ground
+  CT.fm = new Map(); for (const [m, q] of CT.far) { const o = new THREE.Mesh(ctGeo(q), m); o.castShadow = o.receiveShadow = true; WORLD.group.add(o); CT.G.push(o); CT.fm.set(m, o); } CT.far = null;
 }
 function ctStreets(S, C, p, Y) {
   const f = (m, x0, x1, z0, z1, y, u, v, turn) => turn ? ctQuad(S, m, [x0, Y + y, z0], [x0, Y + y, z1], [x1, Y + y, z1], [x1, Y + y, z0], 0, 0, u, v) : ctQuad(S, m, [x0, Y + y, z1], [x1, Y + y, z1], [x1, Y + y, z0], [x0, Y + y, z0], 0, 0, u, v), HZ = CT.hz + 5, W = x => x ? 5 : 9;
@@ -203,15 +206,15 @@ function ctYard(S, C, x, z, Y) {   // a courtyard: a sandpit, swings, benches, a
 }
 const CT_KIND = {
   m(S, C, x, z, Y, i, j) {   // two long panel blocks with their entrances into the yard
-    const fl = ctR() < 0.62 ? 5 : 9, mat = ctP(['panel', 'panel', 'beige']), n = 19; for (const s of [-1, 1]) { const f = ctR() < 0.18 && fl === 5 ? 9 : fl; ctHouse(S, { x: x + s * 29, z, f: s < 0 ? 0 : 1, bays: n, dep: 12, fl: f, mat, open: 2 + Math.floor(ctR() * (n - 4)), balc: 1 }); } ctYard(S, C, x, z, Y);
+    const fl = ctR() < 0.62 ? 5 : 9, mat = ctP(['panel', 'panel', 'beige']), n = 19; for (const s of [-1, 1]) { const f = ctR() < 0.18 && fl === 5 ? 9 : fl; ctHouse(S, { x: x + s * 29, z, f: s < 0 ? 0 : 1, bays: n, dep: 12, fl: f, mat, balc: 1 }); } ctYard(S, C, x, z, Y);
   },
-  t(S, C, x, z, Y) { for (const [a, b, f] of [[-24, -22, 2], [22, 2, 1], [-22, 26, 3]]) ctHouse(S, { x: x + a, z: z + b, f, bays: 7, dep: 16, fl: ctP([9, 12, 12, 16]), mat: ctP(['tower', 'tower', 'beige']), open: 3, balc: 1 }); for (let i = 0; i < 10; i++) TREES.push([x + ctA(-38, 38), z + ctA(-42, 42), ctR() < 0.5 ? 1 : 0]); },
+  t(S, C, x, z, Y) { for (const [a, b, f] of [[-24, -22, 2], [22, 2, 1], [-22, 26, 3]]) ctHouse(S, { x: x + a, z: z + b, f, bays: 7, dep: 16, fl: ctP([9, 12, 12, 16]), mat: ctP(['tower', 'tower', 'beige']), balc: 1 }); for (let i = 0; i < 10; i++) TREES.push([x + ctA(-38, 38), z + ctA(-42, 42), ctR() < 0.5 ? 1 : 0]); },
   o(S, C, x, z, Y) {   // old brick houses along the pavement, shops below
-    for (const s of [-1, 1]) for (const e of [-1, 1]) ctHouse(S, { x: x + s * 32, z: z + e * 22.5, f: s < 0 ? 1 : 0, bays: 11, dep: 11, fl: ctP([3, 4, 4, 5]), mat: ctR() < 0.7 ? 'brick' : 'beige', open: 1 + Math.floor(ctR() * 9), shop: 1 });
+    for (const s of [-1, 1]) for (const e of [-1, 1]) ctHouse(S, { x: x + s * 32, z: z + e * 22.5, f: s < 0 ? 1 : 0, bays: 11, dep: 11, fl: ctP([3, 4, 4, 5]), mat: ctR() < 0.7 ? 'brick' : 'beige', shop: 1 });
     for (let i = 0; i < 4; i++) { const a = x + ctA(-16, 16), b = z - 33 + i * 20; ctBlock(S, ctP([C.wall, C.brick]), a - 3.5, a + 3.5, b - 2.5, b + 2.5, Y, ctA(2.6, 3.4), 6); ctBox(S, C.roof, a - 3.8, a + 3.8, Y + 3.4, Y + 3.5, b - 2.8, b + 2.8); } for (let i = 0; i < 6; i++) TREES.push([x + ctA(-20, 20), z + ctA(-38, 38), 1]);
   },
   h(S, C, x, z, Y) {   // the hotel: fourteen floors over a wide hall
-    ctHouse(S, { x: x + 6, z, f: 1, bays: 17, dep: 16, fl: 14, mat: 'tower', open: 8, balc: 1 }); ctBlock(S, C.white, x + 15, x + 34, z - 24, z + 24, Y, 5.4); ctBox(S, C.dark, x + 34, x + 34.08, Y + 0.6, Y + 4.4, z - 22, z + 22);
+    ctHouse(S, { x: x + 6, z, f: 1, bays: 17, dep: 16, fl: 14, mat: 'tower', balc: 1 }); ctBlock(S, C.white, x + 15, x + 34, z - 24, z + 24, Y, 5.4); ctBox(S, C.dark, x + 34, x + 34.08, Y + 0.6, Y + 4.4, z - 22, z + 22);
     for (const [a, b] of [[-30, -14], [-30, 14]]) TREES.push([x + a, z + b, 0]); ctBox(S, C.walk, x - 36, x - 6, Y - 0.2, Y + 0.1, z - 5, z + 5, 4); const g = canvasTex(1024, 128, (c, W, H) => { c.fillStyle = '#23303a'; c.fillRect(0, 0, W, H); c.fillStyle = '#f3e6c0'; c.font = 'bold 84px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HOTEL KABUL  هوتل کابل', W / 2, H / 2 + 4); }), m = C.sign || (C.sign = new THREE.MeshStandardMaterial({ map: g, roughness: 0.7 }));
     ctBox(S, C.iron, x + 13.2, x + 13.5, Y + 42.6, Y + 46, z - 13.2, z + 13.2); ctQuad(S, m, [x + 13.55, Y + 42.7, z + 13], [x + 13.55, Y + 42.7, z - 13], [x + 13.55, Y + 45.9, z - 13], [x + 13.55, Y + 45.9, z + 13]); ctQuad(S, m, [x + 13.15, Y + 42.7, z - 13], [x + 13.15, Y + 42.7, z + 13], [x + 13.15, Y + 45.9, z + 13], [x + 13.15, Y + 45.9, z - 13]);
   },
@@ -221,7 +224,7 @@ const CT_KIND = {
     for (const a of [-1, 1]) for (const b of [-1, 1]) { ctBlock(S, C.conc, x + a * 26 - 5, x + a * 26 + 5, z + b * 26 - 2, z + b * 26 + 2, Y, 0.7); for (let q = -1; q <= 1; q++) ctBush(S, C, x + a * 26 + q * 3, z + b * 26, Y + 0.7); }
   },
   S(S, C, x, z, Y) {   // the palace: columns, a broad stair, a dome
-    ctHouse(S, { x: x + 8, z, f: 1, bays: 23, dep: 22, fl: 4, mat: 'beige', open: 11 }); const X = x - 7.5; ctBox(S, C.white, X - 0.5, X + 4.6, Y + 10.6, Y + 12.1, z - 17, z + 17, 3, true); for (let i = -4; i <= 4; i++) if (i) { ctCyl(S, C.white, 0.62, 0.52, 10.6, X + 0.6, Y, z + i * 3.9, 14); ctSolid(X, X + 1.2, z + i * 3.9 - 0.6, z + i * 3.9 + 0.6, Y - 1, Y + 10.6); }
+    ctHouse(S, { x: x + 8, z, f: 1, bays: 23, dep: 22, fl: 4, mat: 'beige' }); const X = x - 7.5; ctBox(S, C.white, X - 0.5, X + 4.6, Y + 10.6, Y + 12.1, z - 17, z + 17, 3, true); for (let i = -4; i <= 4; i++) if (i) { ctCyl(S, C.white, 0.62, 0.52, 10.6, X + 0.6, Y, z + i * 3.9, 14); ctSolid(X, X + 1.2, z + i * 3.9 - 0.6, z + i * 3.9 + 0.6, Y - 1, Y + 10.6); }
     for (let i = 0; i < 1; i++) ctBox(S, C.white, X - 2.6, X + 4.5, Y - 0.3, Y + 0.12, z - 18, z + 18); const d = new THREE.SphereGeometry(7, 28, 12, 0, Math.PI * 2, 0, Math.PI / 2); d.translate(x + 10, Y + 15.4, z); ctPut(S, d, C.tile); ctCyl(S, C.white, 7.4, 7.2, 3.5, x + 10, Y + 12, z, 28); ctCyl(S, C.gold, 0.2, 0.02, 3, x + 10, Y + 22.3, z, 8);
   },
   a(S, C, x, z, Y) {   // the mosque: a blue dome and four minarets
@@ -232,7 +235,7 @@ const CT_KIND = {
   },
   b(S, C, x, z, Y) {   // the bazaar: rows of stalls under cloth
     ctBox(S, C.walk, x - 38, x + 38, Y - 0.2, Y + 0.1, z - 40, z + 40, 4); for (let r = -2; r <= 2; r++) for (let k = -4; k <= 4; k++) { if (!k || ctR() < 0.1) continue; const a = x + r * 14.5, b = z + k * 8.6, w = 2.6, d = 2.2; ctBox(S, C.wood, a - w, a + w, Y + 0.1, Y + 0.95, b - 0.6, b + 0.6, 2); solid(a - w, a + w, b - 0.6, b + 0.6, Y - 1, Y + 0.95, 'sandbag'); for (const e of [-1, 1]) for (const f of [-1, 1]) ctCyl(S, C.wood, 0.05, 0.05, f > 0 ? 2.7 : 2.2, a + e * w, Y, b + f * d * 0.8, 5); const m = ctP([C.cloth, C.red, C.blue, C.green, C.white]), y0 = Y + 2.2, y1 = Y + 2.7; for (const t of [0, 1]) { const q = [[a - w - 0.3, y1, b + d], [a + w + 0.3, y1, b + d], [a + w + 0.3, y0, b - d], [a - w - 0.3, y0, b - d]]; if (t) q.reverse(); ctQuad(S, m, ...q); } for (let i = 0; i < 7; i++) { const g = ctP([C.yellow, C.red, C.green, C.cloth]), u = a - w + 0.4 + i * 0.75; ctBox(S, g, u - 0.28, u + 0.28, Y + 0.95, Y + 1.05 + ctR() * 0.25, b - 0.45, b + 0.45); } }
-    for (const s of [-1, 1]) ctHouse(S, { x, z: z + s * 41.5, f: s > 0 ? 3 : 2, bays: 9, dep: 7, fl: 2, mat: 'brick', shop: 1 });
+    for (const s of [-1, 1]) ctHouse(S, { x, z: z + s * 42.5, f: s > 0 ? 3 : 2, bays: 9, dep: 8.6, fl: 2, mat: 'brick', shop: 1 });
   },
   p(S, C, x, z, Y) { for (const [a, b, c, d] of [[-1.5, 1.5, -44, 44], [-40, 40, -1.5, 1.5]]) ctBox(S, C.walk, x + a, x + b, Y - 0.2, Y + 0.1, z + c, z + d, 4); for (let i = 0; i < 60; i++) { const a = ctA(-38, 38), b = ctA(-40, 40); if (Math.abs(a) > 3 && Math.abs(b) > 3) TREES.push([x + a, z + b, ctR() < 0.6 ? 1 : 0]); } ctCyl(S, C.conc, 5, 5, 0.6, x, Y, z, 24); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctCyl(S, C.white, 0.16, 0.14, 3.2, x + Math.cos(a) * 4, Y + 0.6, z + Math.sin(a) * 4, 8); } ctCyl(S, C.green, 5.2, 0.3, 2.2, x, Y + 3.8, z, 12); },
   c: ctSite,
@@ -249,7 +252,7 @@ function ctSite(S, C, x, z, Y) {
     for (let i = 0; i < N; i++) { ctBox(S, C.conc, a, c - 0.08, Y + y + i * h / N - 0.14, Y + y + (i + 1) * h / N, wa - (i + 1) * st, wa - i * st, 3, true); ctBox(S, C.conc, c + 0.08, b, Y + y + h + i * h / N - 0.14, Y + y + h + (i + 1) * h / N, m + i * st, m + (i + 1) * st, 3, true); }
     for (let i = 0; i < 5; i++) if (ctR() < 0.75) { const u = ctA(X0 + 6, X1 - 3), v = ctP([Z0 + 0.3, Z1 - 0.5, z - 14, z + 14]), w = ctA(2, 5); ctBox(S, C.brick, u - w / 2, u + w / 2, Y + y + (k ? 0 : 0.12), Y + y + ctA(0.9, 1.3), v, v + 0.25, 12); add(u - w / 2, u + w / 2, y, y + 1.1, v, v + 0.25); }   // the first rows of brick: cover
   }
-  const O = { b: { x0: X0, x1: X1, z0: Z0, z1: Z1, y0: Y - 1, y1: Y + H + 1, kind: 'house' }, subs, site: 1, ref: null, near: ctSet(), far: ctSet(), x, z, N: null, F: null, on: null }; CT.O.push(O); O.ref = BLD[BLD.length - 1];
+  const O = { b: { x0: X0, x1: X1, z0: Z0, z1: Z1, y0: Y - 1, y1: Y + H + 1, kind: 'house' }, subs, site: 1, ref: null, x, z, N: null, on: null, men: -9 }; CT.O.push(O); CT.H.push({ L: [O], b: O.b }); O.ref = BLD[BLD.length - 1];
   CT.F.push({ O, x0: X0, x1: X1, z0: Z0, z1: Z1, fl: (px, pz, y) => { let r = Y + 0.12; const c = h => { h += Y; if (h <= y + 0.55 && h > r) r = h; }; if (px > hole[0] && px < hole[1] && pz > hole[2] && pz < hole[3]) { const t = clamp((wa - pz) / (wa - m), 0, 1), h = F / 2; for (let k = 0; k < n; k++) c(k * F + (pz <= m ? h : px < (hole[0] + hole[1]) / 2 ? h * t : F - h * t)); if (pz > wa - 0.4) for (let k = 1; k <= n; k++) c(k * F); } else for (let k = 1; k <= n; k++) c(k * F); return r; } });
   // the crane
   const cx = x + 24, cz = z, top = 46; for (const a of [-1, 1]) for (const b of [-1, 1]) ctBox(S, C.yellow, cx + a * 0.8 - 0.09, cx + a * 0.8 + 0.09, Y, Y + top, cz + b * 0.8 - 0.09, cz + b * 0.8 + 0.09); for (let y = 0; y < top; y += 1.6) for (const s of [-1, 1]) { ctBox(S, C.yellow, cx - 0.8, cx + 0.8, Y + y, Y + y + 0.09, cz + s * 0.8 - 0.04, cz + s * 0.8 + 0.04, 3, true); ctBox(S, C.yellow, cx + s * 0.8 - 0.04, cx + s * 0.8 + 0.04, Y + y + 0.8, Y + y + 0.89, cz - 0.8, cz + 0.8, 3, true); }
@@ -259,10 +262,23 @@ function ctSite(S, C, x, z, Y) {
 }
 
 // ---- which half of an entrance is drawn; the lights in the windows after dark ----
+function ctMake(P) {
+  const O = P.O; if (P.k < O.n) { ctOpen(O.Mk.o, O.Mk.q, P); return; }
+  const g = O.N = new THREE.Group(); for (const [m, q] of P.near) { const o = new THREE.Mesh(ctGeo(q), m); o.castShadow = o.receiveShadow = true; g.add(o); } g.visible = false; O.t = CT.n; WORLD.group.add(g); CT.N.push(O); CT.mk = null;
+}
+function ctShow(O, on) {   // the near walls instead of the painted front, or back
+  O.on = on; if (O.N) O.N.visible = on; const g = CT.fm.get(O.mat).geometry.attributes.position, A = g.array, p = O.fp, gone = ctGone(O), Y = CT.y; for (let i = 0; i < p.length; i += 3) { A[O.f0 + i] = p[i]; A[O.f0 + i + 1] = on ? Y - 6 : gone ? Math.min(p[i + 1], Y + 0.3) : p[i + 1]; A[O.f0 + i + 2] = p[i + 2]; } g.needsUpdate = true;
+}
 const ctNight = () => CYC.on ? smooth(0.06, -0.1, -Math.cos(CYC.p * Math.PI * 2) * 0.92 + 0.28) : MAP && MAP.night ? 1 : 0;
 { const f = lodStep; lodStep = function () {
-  f(); if (!CT.on || CT.n++ % 5) return; const c = camera.position, z = Math.tan(camera.fov * Math.PI / 360) / 0.7;
-  for (const O of CT.O) { if (O.site) continue; const on = Math.hypot(c.x - O.x, c.z - O.z) * z < (O.on ? 92 : 84); if (on !== O.on) { O.on = on; O.N.visible = on; O.F.visible = !on; } }
+  f(); if (!CT.on) return; if (CT.mk) ctMake(CT.mk); if (CT.n++ % 5) return; const c = camera.position, z = Math.tan(camera.fov * Math.PI / 360) / 0.7;
+  // nearby, and where men sit at the windows: real walls; one entrance is built at a time, a slice in a frame
+  let best = null, bd = 1e9; for (const O of CT.O) {
+    if (O.site) continue; const d = Math.hypot(c.x - O.x, c.z - O.z) * z, g = ctGone(O), want = !g && (d < (O.on ? 74 : 66) || GAME.t - O.men < 3 && GAME.t >= O.men && d < 300);
+    if (want && O.N) { O.t = CT.n; if (!O.on) ctShow(O, true); } else if (O.on && !want) ctShow(O, false); if (!O.N && !g && (want || d < 95) && d < bd) { bd = d; best = O; }
+  }
+  if (CT.mk && ctGone(CT.mk.O)) CT.mk = null; if (!CT.mk && best) CT.mk = { O: best, near: ctSet(), k: 0 };
+  if (CT.N.length > 44) { let o = null; for (const O of CT.N) if (!O.on && (!o || O.t < o.t)) o = O; if (o) { WORLD.group.remove(o.N); for (const m of o.N.children) m.geometry.dispose(); o.N = null; CT.N.splice(CT.N.indexOf(o), 1); } }
   const n = ctNight() * (MISSION && MISSION.nk && MISSION.nk.booms ? 0 : 0.85); if (CTM) for (const m of CT.lit) m.emissiveIntensity = n;
 }; }
 
@@ -293,6 +309,6 @@ function ctPave(x, z, m = 0) {
 { const f = digCheck; digCheck = function (k, x, z, yaw) { return ctPave(x, z, 1) ? 'digRoad' : f(k, x, z, yaw); }; }
 { const f = natOaks; natOaks = function (...a) { return f(...a).filter(t => !CT.on || Math.abs(t[0] - CT.x) > CT.hx + 12 || Math.abs(t[1] - CT.z) > CT.hz + 12); }; }
 { const f = buildMap; buildMap = function (id) {
-  if (MAP && MAP.id === id) return f(id); CT.on = false; CT.O.length = CT.F.length = 0; CT.G = []; f(id); if (!CT.on) return;
+  if (MAP && MAP.id === id) return f(id); CT.on = false; CT.O.length = CT.F.length = CT.H.length = CT.N.length = 0; CT.mk = null; CT.G = []; f(id); if (!CT.on) return;
   for (const Q of MAP.quarters || []) for (const s of PLACES[Q.id].spots) for (let k = 0; k < 30; k++) { _v3.set(s.x, CT.y, s.z); if (!collideCircle(_v3, 0.7)) break; const a = ctR() * 6.28, r = ctR() * PLACES[Q.id].r; s.x = PLACES[Q.id].x + Math.cos(a) * r; s.z = PLACES[Q.id].z + Math.sin(a) * r; }
 }; }

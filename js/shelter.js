@@ -5,7 +5,7 @@
 // when the dust has thinned. The way through rooms, corridors and stairs goes from opening to opening (every pit is a rectangle).
 const SH = { t: 0, key: '', comps: [], links: new Map(), jobs: [], side: null, near: 140, per: 5, inK: 0.2, outK: 0.12, max: 340, said: null };
 const shPit = p => !p.pool && (p.room || p.pas || p.out || p.d0 !== p.d1);
-const shFit = u => u.kind === 'man' && u.alive && u.ai && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.post && !u.swim;
+const shFit = u => u.kind === 'man' && u.alive && u.ai && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.post && !u.swim && !u.cw;
 // how bad it is, or will be in a moment, at a place in the open
 function shRisk(x, z) {
   const K = foK(); let k = 0; if (!K || !K.dust) return 0;
