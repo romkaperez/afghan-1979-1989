@@ -19,13 +19,13 @@ Object.assign(PSPEC, {
   gr_f1: { v: 0, g: 9.8, size: 1.3, r: 6.5, dmg: 240, kind: 'blast', life: 3.6, trail: 0, bounce: true, fr: [2600, 55, 2.2], mesh: grBall(0.0275, 1.45, 0x39442b, 1) },
   gr_rgo: { v: 0, g: 9.8, size: 1.3, r: 6.5, dmg: 230, kind: 'blast', life: 3.6, trail: 0, fr: [1900, 40, 1.8], mesh: grBall(0.03, 1.12, 0x3f4a30, 1) },
   gr_rkg: { v: 0, g: 9.8, size: 1.8, r: 5, dmg: 900, bl: 260, kind: 'heat', life: 7, trail: 0, mesh: grRkg },
-  gr_smk: { v: 0, g: 9.8, size: 1, r: 1, dmg: 0, kind: 'blast', life: 2.2, trail: 0, bounce: true, gr: 'smoke', cl: [10, 70, 0xa8a9a6, 0x949693], mesh: grCan(0.023, 0.2, 0x5b5c49) },
+  gr_smk: { v: 0, g: 9.8, size: 1, r: 1, dmg: 0, kind: 'blast', life: 2.2, trail: 0, bounce: true, gr: 'smoke', cl: [10, 70, 0x9ba9ad, 0x899598], mesh: grCan(0.023, 0.2, 0x5b5c49) },
   gr_fb: { v: 0, g: 9.8, size: 1, r: 1, dmg: 0, kind: 'blast', life: 2.4, trail: 0, bounce: true, gr: 'flash', mesh: grCan(0.03, 0.11, 0x2b2d2a, 0xc9c3ac) },
   gr_m67: { v: 0, g: 9.8, size: 1.2, r: 7, dmg: 230, kind: 'blast', life: 4.2, trail: 0, bounce: true, fr: [1500, 30, 1.7], mesh: grBall(0.032, 1, 0x4a5530) },
   gr_mk2: { v: 0, g: 9.8, size: 1.2, r: 6, dmg: 200, kind: 'blast', life: 4.4, trail: 0, bounce: true, fr: [2200, 50, 2], mesh: grBall(0.029, 1.5, 0x4c5230, 1) },
-  gr_wp: { v: 0, g: 9.8, size: 0.8, r: 4, dmg: 90, kind: 'blast', life: 4, trail: 0, bounce: true, gr: 'wp', cl: [9, 30, 0xa9aaa7, 0x92948f], mesh: grCan(0.03, 0.13, 0x8a8d86, 0xd0b030) },
+  gr_wp: { v: 0, g: 9.8, size: 0.8, r: 4, dmg: 90, kind: 'blast', life: 4, trail: 0, bounce: true, gr: 'wp', cl: [9, 30, 0x9dabaf, 0x889598], mesh: grCan(0.03, 0.13, 0x8a8d86, 0xd0b030) },
   gr_th: { v: 0, g: 9.8, size: 1, r: 1, dmg: 0, kind: 'blast', life: 2, trail: 0, bounce: true, gr: 'heat', mesh: grCan(0.031, 0.135, 0x7b3a30, 0x54202a) },
-  gr_m18: { v: 0, g: 9.8, size: 1, r: 1, dmg: 0, kind: 'blast', life: 1.8, trail: 0, bounce: true, gr: 'smoke', cl: [8, 55, 0x7d3f92, 0x86619a], mesh: grCan(0.031, 0.135, 0x5a6340, 0x8a4fa0) },
+  gr_m18: { v: 0, g: 9.8, size: 1, r: 1, dmg: 0, kind: 'blast', life: 1.8, trail: 0, bounce: true, gr: 'smoke', cl: [9, 60, 0xa8b6ba, 0x939fa3], mesh: grCan(0.031, 0.145, 0x8d918c, 0xd8d8d2) },
 });
 const GRN = {   // t: the shell, v: how fast it is thrown, n: the name, d: what it is for
   rgd: { t: 'grenade', v: 17, n: { ru: 'РГД-5', uk: 'РГД-5', en: 'RGD-5' }, d: { ru: 'наступательная: осколки до 18 м', uk: 'наступальна: осколки до 18 м', en: 'offensive: splinters up to 18 m' } },
@@ -38,7 +38,7 @@ const GRN = {   // t: the shell, v: how fast it is thrown, n: the name, d: what 
   mk2: { t: 'gr_mk2', v: 15.5, n: { ru: 'Mk 2 осколочная', uk: 'Mk 2 осколкова', en: 'Mk 2 fragmentation' }, d: { ru: 'осколки до 50 м: бросай из укрытия', uk: 'осколки до 50 м: кидай з укриття', en: 'splinters up to 50 m: throw it from cover' } },
   wp: { t: 'gr_wp', v: 15, n: { ru: 'M34 фосфорная', uk: 'M34 фосфорна', en: 'M34 white phosphorus' }, d: { ru: 'поджигает и ставит дым', uk: 'підпалює і ставить дим', en: 'sets fire and makes smoke' } },
   th: { t: 'gr_th', v: 14, n: { ru: 'AN-M14 термитная', uk: 'AN-M14 термітна', en: 'AN-M14 thermite' }, d: { ru: 'прожигает двигатель машины', uk: 'пропалює двигун машини', en: 'burns through the engine of a machine' } },
-  m18: { t: 'gr_m18', v: 15, n: { ru: 'M18 дымовая', uk: 'M18 димова', en: 'M18 smoke' }, d: { ru: 'цветная завеса на 55 секунд', uk: 'кольорова завіса на 55 секунд', en: 'a coloured screen for 55 seconds' } },
+  m18: { t: 'gr_m18', v: 15, n: { ru: 'AN-M8 дымовая', uk: 'AN-M8 димова', en: 'AN-M8 smoke' }, d: { ru: 'белая завеса на 60 секунд', uk: 'біла завіса на 60 секунд', en: 'a white screen for 60 seconds' } },
 };
 const GR_CHOICE = { sov: ['rgd', 'f1', 'rgo', 'rkg', 'rdg', 'zar'], muj: ['m67', 'mk2', 'rkg', 'wp', 'th', 'm18'] };
 const GR_TX = { lab: { ru: 'Гранаты (одна или две на выбор)', uk: 'Гранати (одна або дві на вибір)', en: 'Grenades (one kind or two)' }, sw: { ru: 'сменить', uk: 'змінити', en: 'other' }, none: { ru: 'Гранат нет', uk: 'Гранат немає', en: 'No grenades left' } };

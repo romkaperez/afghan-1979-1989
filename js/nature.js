@@ -34,9 +34,9 @@ const NAT_ALPHA = 'vec2 nx = dFdx(vUv) * 512.0, ny = dFdy(vUv) * 512.0; diffuseC
 const NAT_DULL = '#include <lights_physical_fragment>\nmaterial.specularColor *= 0.12; material.specularRoughness = 1.0;';
 // a far tree is a simple shape, left out within natR of the point the full ones were last put round
 const NAT_FAR = 'uniform vec3 natC;\n', NAT_CUT = '\n#ifdef USE_INSTANCING\n if (natC.z > 0.0 && distance(instanceMatrix[3].xz, natC.xy) < natC.z) transformed = vec3(0.0);\n#endif\n';
-const natFol = (kind, far = false) => {
-  const id = kind + (far ? '~' : ''); if (NAT.mats[id]) return NAT.mats[id];
-  const m = NAT.mats[id] = new THREE.MeshStandardMaterial({ map: far ? natFol(kind).map : natTwig(kind.replace('2', '')), color: kind === 'leaf2' ? 0xffd9a0 : 0xffffff, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.86 }); m.userData.lin = true; m.userData.fol = m.userData.tree = true;
+const natFol = (kind, far = false, key = '', pic = null) => {
+  const id = kind + (far ? '~' : '') + key; if (NAT.mats[id]) return NAT.mats[id];
+  const m = NAT.mats[id] = new THREE.MeshStandardMaterial({ map: pic ? pic : far ? natFol(kind).map : natTwig(kind.replace('2', '')), color: kind === 'leaf2' ? 0xffd9a0 : 0xffffff, vertexColors: true, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.86 }); m.userData.lin = true; m.userData.fol = m.userData.tree = true;
   m.onBeforeCompile = sh => {
     sh.uniforms.gTime = NAT.tm; sh.uniforms.natSn = NAT.sn; sh.uniforms.natH = NAT.snH; sh.uniforms.natC = far ? NAT.ctr : NAT.none;
     sh.vertexShader = NAT_FAR + 'uniform float gTime; varying float vNY; varying float vHY;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -46,13 +46,13 @@ const natFol = (kind, far = false) => {
       #else
         vNY = normal.y; vHY = position.y;
       #endif` + NAT_CUT);
-    sh.fragmentShader = 'uniform float natSn, natH; varying float vNY; varying float vHY;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + NAT_ALPHA)
+    sh.fragmentShader = 'uniform float natSn, natH; varying float vNY; varying float vHY;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + (pic ? NAT_ALPHA.replace('* 0.13', '* 0.42') : NAT_ALPHA))
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float s = natSn * smoothstep(natH - 25.0, natH + 25.0, vHY) * ${kind === 'bare' ? '0.45' : 'smoothstep(-0.35, 0.6, vNY * 0.8 - 0.22 + (diffuseColor.g - 0.05) * 3.0 + 0.25 * sin(vUv.x * 19.0 + sin(vUv.y * 13.0) * 2.0))'}; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.40, 0.445, 0.52) * (0.62 + 3.4 * min(diffuseColor.g, 0.13)), clamp(s, 0.0, 0.8)); }`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 geometryNormal = normal;')
       .replace('#include <lights_physical_fragment>', NAT_DULL).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n#if NUM_DIR_LIGHTS > 0\n reflectedLight.directDiffuse += diffuseColor.rgb * directionalLights[0].color * pow(clamp(dot(-geometry.viewDir, directionalLights[0].direction), 0.0, 1.0), 4.0) * 0.45;\n#endif\nreflectedLight.directDiffuse *= 0.72; reflectedLight.indirectDiffuse *= 1.4; reflectedLight.directSpecular *= 0.0; reflectedLight.indirectSpecular *= 0.0;');   // light goes through the leaves: softer in the sun, clearer in the shade
   };
-  { const k = 'fol' + (kind === 'bare'); m.customProgramCacheKey = () => k; }
+  { const k = 'fol' + (kind === 'bare') + (pic ? 'i' : ''); m.customProgramCacheKey = () => k; }
   return m;
 };
 const natBark = (far = false) => {
@@ -107,19 +107,46 @@ function natFir(seed) {   // whorls of branches that droop, shorter to the top
   return { wood: natLimb(V3(0, -0.4, 0), V3(0, H - 0.9, 0), 0.22, 0.02, 7), wlo: natLimb(V3(0, -0.4, 0), V3(0, 6, 0), 0.22, 0.08, 3), hi: make(15, 7), lo: make(7, 5) };
 }
 function natBush(seed) { const r = natR(seed), l = []; for (let i = 0; i < 11; i++) { const y = 0.08 + r() * 0.55, a = i * 2.4, k = 0.42 * Math.sqrt(1 - y * y * 0.8); l.push([Math.cos(a) * k, y, Math.sin(a) * k, 0.72 + r() * 0.25, V3(Math.cos(a) + r() - 0.5, 0.4 + r() * 0.5, Math.sin(a) + r() - 0.5), r() * 6.3, 0.55 + y * 0.7]); } return natCards(l, V3(0, -0.1, 0), 0.4); }
-const natGeo = (k, f) => { const g = NAT.geo[k] || (NAT.geo[k] = f()), c = {}; for (const i in g) c[i] = g[i].clone(); return c; };   // the old map frees its shapes, so each map gets copies
+const natGeo = (k, f) => { const g = NAT.geo[k] || (NAT.geo[k] = f()), c = {}; for (const i in g) c[i] = g[i].clone(); c.key = k; return c; };   // the old map frees its shapes, so each map gets copies
 const natFr = v => ((v % 1) + 1) % 1;
 // One kind of tree all over the map. Far off it stands in tiles of 400 m as a simple shape; the full trees round the camera
 // are one batch, filled again as you move: few draw calls however many trees there are.
 const NR = 50;
+// A far tree is a photograph of the full one, taken once: from two sides on two crossed cards, and from above on a lying one for the pilots.
+// A handful of big twigs looked like torn rags against the sky.
+function natImp(G, kind, bark) {
+  const I = NAT.imp || (NAT.imp = {}), id = G.key + kind; let q = I[id];
+  if (!q) {
+    G.hi.computeBoundingBox(); G.wood.computeBoundingBox(); const b = G.hi.boundingBox.clone().union(G.wood.boundingBox), R = Math.max(-b.min.x, b.max.x, -b.min.z, b.max.z) * 1.03, y0 = -0.4, y1 = b.max.y * 1.02, W = 1024, H = 512, src = natFol(kind).map;
+    const sc = new THREE.Scene(), leaf = new THREE.MeshBasicMaterial({ map: src, vertexColors: true, alphaTest: 0.35, side: THREE.DoubleSide, fog: false, toneMapped: false }), wood = new THREE.MeshBasicMaterial({ map: tex('bark', 1), vertexColors: !!G.wood.attributes.color, fog: false, toneMapped: false });
+    sc.add(new THREE.Mesh(G.hi, leaf), new THREE.Mesh(G.wood, wood)); const rt = new THREE.WebGLRenderTarget(W * 2, H * 2, { depthBuffer: true }); rt.texture.encoding = THREE.sRGBEncoding;
+    const o = renderer.getRenderTarget(), cc = renderer.getClearColor(new THREE.Color()).clone(), ca = renderer.getClearAlpha(), au = renderer.autoClear, sh = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.autoClear = false; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(rt); renderer.clear();
+    const shot = (x, w, cam) => { rt.viewport.set(x * 2, 0, w * 2, H * 2); renderer.setRenderTarget(rt); cam.updateMatrixWorld(); renderer.render(sc, cam); };
+    const side = a => { const c = new THREE.OrthographicCamera(-R, R, y1, y0, 0.1, R * 6); c.position.set(Math.sin(a) * R * 3, 0, Math.cos(a) * R * 3); c.rotation.y = a; return c; };
+    shot(0, 256, side(0)); shot(256, 256, side(Math.PI / 2)); { const c = new THREE.OrthographicCamera(-R, R, R, -R, 0.1, y1 * 2); c.position.set(0, y1 + 1, 0); c.rotation.x = -Math.PI / 2; shot(512, 512, c); }
+    const big = new Uint8Array(W * H * 16), D = new Uint8Array(W * H * 4); renderer.readRenderTargetPixels(rt, 0, 0, W * 2, H * 2, big); renderer.setRenderTarget(o); renderer.setClearColor(cc, ca); renderer.autoClear = au; renderer.shadowMap.autoUpdate = sh; rt.dispose(); leaf.dispose(); wood.dispose();
+    // four pixels into one; what is empty takes the mean colour of the tree, or the far ones would get dark edges
+    let m = [0, 0, 0], n = 0; for (let i = 0; i < big.length; i += 4) if (big[i + 3] > 127) { for (let k = 0; k < 3; k++) m[k] += big[i + k]; n++; } m = m.map(v => v / Math.max(1, n));
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const e = (y * W + x) * 4; let a = 0, c = [0, 0, 0]; for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const s = ((y * 2 + j) * W * 2 + x * 2 + i) * 4; if (big[s + 3] > 127) { a++; for (let k = 0; k < 3; k++) c[k] += big[s + k]; } } for (let k = 0; k < 3; k++) D[e + k] = a ? c[k] / a : m[k]; D[e + 3] = a ? 160 + a * 23 : 0; }   // a thin twig counts as a whole one
+    const t = new THREE.DataTexture(D, W, H, THREE.RGBAFormat); t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(4, MAXANISO); t.needsUpdate = true;
+    q = I[id] = { t, R, y0, y1, n };
+  }
+  const { R, y0, y1 } = q, pos = [], nor = [], uv = [], col = [], idx = [], h = y1 * 0.45, quad = (P, N, u0, u1) => { const b = pos.length / 3; P.forEach((p, i) => { pos.push(...p); const v = V3(...N[i]).normalize(); nor.push(v.x, v.y, v.z); uv.push(i === 0 || i === 3 ? u0 : u1, i > 1 ? 1 : 0); col.push(1, 1, 1); }); idx.push(b, b + 1, b + 2, b, b + 2, b + 3); };
+  quad([[-R, y0, 0], [R, y0, 0], [R, y1, 0], [-R, y1, 0]], [[-0.7, 0.5, 0], [0.7, 0.5, 0], [0.5, 0.9, 0], [-0.5, 0.9, 0]], 0.002, 0.248);
+  quad([[0, y0, R], [0, y0, -R], [0, y1, -R], [0, y1, R]], [[0, 0.5, 0.7], [0, 0.5, -0.7], [0, 0.9, -0.5], [0, 0.9, 0.5]], 0.252, 0.498);
+  quad([[-R, h, R], [R, h, R], [R, h, -R], [-R, h, -R]], [[-0.3, 1, 0.3], [0.3, 1, 0.3], [0.3, 1, -0.3], [-0.3, 1, -0.3]], 0.502, 0.998);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  return { g, m: natFol(kind, true, id, q.t) };
+}
 function natPlant(G, list, kind, f, sh, o = {}) {   // o: its own bark, how many full trees at most
   if (MAP.sea) list = list.filter(t => heightAt(t[0], t[1]) > MAP.sea.y + 1.2); if (!list.length) return;
-  const TS = MAP.big ? 1000 : 400, d = new THREE.Object3D(), M = new Float32Array(list.length * 16), cells = new Map(), tiles = new Map(), add = (m, k, i) => { const a = m.get(k); if (a) a.push(i); else m.set(k, [i]); };
+  const TS = MAP.big ? list.length > 40000 ? 2000 : 1000 : list.length > 3000 ? 700 : 400, d = new THREE.Object3D(), M = new Float32Array(list.length * 16), cells = new Map(), tiles = new Map(), add = (m, k, i) => { const a = m.get(k); if (a) a.push(i); else m.set(k, [i]); };
   list.forEach((t, i) => { d.rotation.set(0, 0, 0); d.position.set(t[0], heightAt(t[0], t[1]) + f(t, d), t[1]); d.updateMatrix(); d.matrix.toArray(M, i * 16); add(cells, Math.floor(t[0] / NR) * 10007 + Math.floor(t[1] / NR), i); add(tiles, Math.floor(t[0] / TS) * 1000 + Math.floor(t[1] / TS), i); });
   const W = { M, cells, ms: null, n: 0, far: [], ti: new Uint16Array(list.length), tk: new Uint16Array(list.length) }; if (sh) woodAdd(M, list.length, WOOD_SH[sh], W);   // js/trees.js
   const put = (geo, mat, ids, s) => { const g = new THREE.BufferGeometry(); g.index = geo.index; for (const a in geo.attributes) g.setAttribute(a, geo.attributes[a]); g.boundingSphere = s; const m = new THREE.InstancedMesh(g, mat, ids.length); ids.forEach((i, k) => m.instanceMatrix.array.set(M.subarray(i * 16, i * 16 + 16), k * 16)); m.castShadow = false; m.receiveShadow = false; WORLD.group.add(m); VEGM.push({ hi: m, lo: null, s, drop: false }); return m; };
+  const imp = kind !== 'bare' && G.key ? natImp(G, kind) : null; if (imp) imp.m.color.copy(natFol(kind).color);
   const bx = new THREE.Box3(), c = V3();
-  for (const ids of tiles.values()) { bx.makeEmpty(); for (const i of ids) bx.expandByPoint(c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])); const s = new THREE.Sphere(bx.getCenter(V3()), bx.getSize(V3()).length() / 2 + 22); ids.forEach((i, k) => { W.ti[i] = W.far.length; W.tk[i] = k; }); W.far.push([put(G.lo, natFol(kind, true), ids, s), put(G.wlo, (o.bark || natBark)(true), ids, s)]); }
+  for (const ids of tiles.values()) { bx.makeEmpty(); for (const i of ids) bx.expandByPoint(c.set(M[i * 16 + 12], M[i * 16 + 13], M[i * 16 + 14])); const s = new THREE.Sphere(bx.getCenter(V3()), bx.getSize(V3()).length() / 2 + 22); ids.forEach((i, k) => { W.ti[i] = W.far.length; W.tk[i] = k; }); W.far.push(imp ? [put(imp.g, imp.m, ids, s)] : [put(G.lo, natFol(kind, true), ids, s), put(G.wlo, (o.bark || natBark)(true), ids, s)]); }
   const n = Math.min(list.length, o.n || 1400), ms = [[G.hi, natFol(kind)], [G.wood, (o.bark || natBark)()]].map(([g, m]) => { if (!m.userData.kn) knHook(m, [0, 0], 'v'); const o = new THREE.InstancedMesh(g, m, n); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); if (m.userData.fol) o.customDepthMaterial = natDep(m); WORLD.group.add(o); return o; });
   ms[1].instanceMatrix = ms[0].instanceMatrix; W.ms = ms; W.n = n; NAT.near.push(W);
 }

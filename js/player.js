@@ -44,11 +44,11 @@ camera.add(VIEW.root);
 function setupViewModels(side) {
   VIEW.root.clear(); VIEW.root.visible = true;
   VIEW.pri = buildViewGun(side, priSpec().view, PL.camo ? camoMat(PL.camo) : null); VIEW.rpg = side === 'muj' ? buildViewCG() : buildViewRPG(); VIEW.stinger = buildViewStinger();
-  VIEW.mine = new THREE.Group(); const mn = buildMine(side === 'muj' ? 'm15' : 'tm62'); mn.scale.setScalar(1.4); mn.rotation.x = 0.5; VIEW.mine.add(mn);
+  VIEW.mine = new THREE.Group(); const mn = buildMine(side === 'muj' ? 'm15' : 'tm62'); mn.scale.setScalar(1.4); mn.rotation.x = 0.5; VIEW.mine.add(mn); VIEW.ozm = new THREE.Group(); { const q = smMesh('oz'); q.scale.setScalar(1.3); q.rotation.set(0.35, 0.4, 0); VIEW.ozm.add(q); }
   VIEW.wire = new THREE.Group(); { const st = part(VIEW.wire, CYL(0.015, 0.02, 0.45, 5), smat(0x6b4a2c), 0, 0, 0); const g = new THREE.SphereGeometry(0.05, 8, 6); g.scale(1, 1.3, 1); part(VIEW.wire, g, smat(0x3f4a2e), 0, 0.25, 0); }
   addSightModel(VIEW.pri.g, PL.sight);
   for (const k of ['pri', 'rpg', 'stinger']) { VIEW[k].g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.renderOrder = 10; } }); VIEW.root.add(VIEW[k].g); }
-  VIEW.root.add(VIEW.mine, VIEW.wire);
+  VIEW.root.add(VIEW.mine, VIEW.ozm, VIEW.wire);
   // bare forearms for swimming: sleeve and hand, the elbow end trailing back towards the camera
   VIEW.swim = new THREE.Group(); VIEW.swim.visible = false; VIEW.swim.arms = [];
   const sleeve = PL.camo ? camoMat(PL.camo) : smat(side === 'sov' ? 0x9c8f66 : 0xb3aa96), skin = smat(side === 'sov' ? 0xd2a080 : 0xb07c5c, 0.7);
@@ -586,6 +586,7 @@ function updateOnFoot(dt, seat = null) {
     }
   }
   // laying a mine or a wire in front of your feet
+  if (PL.w === 'ozm' && MOUSE.l && !busy && PL.fireT <= 0 && W.mag > 0) { PL.fireT = 1; W.mag--; const q = V3(B.pos.x + fx * 1.5, B.pos.y, B.pos.z + fz * 1.5); smLay(q.x, q.z); SND.clank(q); HUD.msg(tr('ozmPlaced')); }   // js/scatter.js
   if ((PL.w === 'tm62' || PL.w === 'wire') && MOUSE.l && !busy && PL.fireT <= 0 && W.mag > 0) {
     PL.fireT = 1; W.mag--;
     const px = B.pos.x + fx * 1.5, pz = B.pos.z + fz * 1.5;
@@ -621,10 +622,10 @@ function updateOnFoot(dt, seat = null) {
   if (scoped) { const rk = SG.scope || 'chev'; if ($('scope').dataset.k !== rk) { $('scope').dataset.k = rk; $('scope').innerHTML = RETICLE[rk]; } }
   $('rdot').style.display = isPri && SG.dot && PL.zoom && camera.fov < 56 && PL.reloadT <= 0 ? 'block' : 'none';
   for (const k of ['pri', 'rpg', 'stinger']) VIEW[k].g.visible = PL.w === k && !scoped && !swimming;
-  VIEW.mine.visible = PL.w === 'tm62' && !swimming; VIEW.wire.visible = PL.w === 'wire' && !swimming;
+  VIEW.mine.visible = PL.w === 'tm62' && !swimming; VIEW.ozm.visible = PL.w === 'ozm' && !swimming; VIEW.wire.visible = PL.w === 'wire' && !swimming;
   if (VIEW.shovel) { VIEW.shovel.visible = PL.w === 'shovel' && !swimming; VIEW.lamp.visible = PL.w === 'lamp' && !swimming; }
   if (VIEW.swim) { VIEW.swim.visible = swimming; if (swimming) poseSwimArms(swP, moving); }
-  const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : PL.w === 'shovel' ? VIEW.shovel : PL.w === 'lamp' ? VIEW.lamp : VIEW.wire);
+  const g = VIEW[PL.w] && VIEW[PL.w].g || (PL.w === 'tm62' ? VIEW.mine : PL.w === 'ozm' ? VIEW.ozm : PL.w === 'shovel' ? VIEW.shovel : PL.w === 'lamp' ? VIEW.lamp : VIEW.wire);
   const aimP = PL.w === 'pri' ? [0, -0.083, -0.3] : PL.w === 'rpg' ? [0, -0.06, -0.15] : PL.w === 'stinger' ? [-0.05, -0.08, -0.1] : [0.2, -0.25, -0.5];
   const hipP = PL.w === 'pri' ? [0.17, -0.2, -0.42] : PL.w === 'rpg' ? [0.2, -0.17, -0.2] : PL.w === 'stinger' ? [0.2, -0.18, -0.15] : PL.w === 'atgm' ? [0.23, -0.2, -0.38] : [0.25, -0.3, -0.5];
   const P0 = PL.zoom ? aimP : hipP, low = PL.reloadT > 0 || PL.switchT > 0 || PL.bandT > 0 || sprint ? 1 : 0;

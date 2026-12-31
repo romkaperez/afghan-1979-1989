@@ -323,6 +323,8 @@ function netEvent(e, c) {
     for (const D of DIG.list) NET.direct.push([c, ['dg', D.k6, +D.x.toFixed(4), D.yy || 0, +D.z.toFixed(4), +D.yaw.toFixed(4)]]);
     for (const C of CH.list) NET.direct.push([c, chEv(C)]);
     for (const t of TRAPS) if (t.bot && t.armed) NET.direct.push([c, tpEv(t)]);
+    for (const m of SMN.L) NET.direct.push([c, ['sm', m.id, m.kind, m.side, +m.x.toFixed(2), +m.z.toFixed(2)]]);
+  } else if (t === 'sm') { smEvent(c, e);   // mines strewn from the air and the frogs (scatter.js)
   } else if (t === 'ta' || t === 'tr' || t === 'tb' || t === 'tv') { tpNet(c, e);   // the bots' mines and tripwires
   } else if (t === 'ch') { chNet(c, e);   // a chest of food was lifted, set down or opened
   } else if (t === 'dg') {   // someone dug a parapet or a dugout, or set a lamp down

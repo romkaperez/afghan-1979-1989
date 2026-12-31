@@ -513,6 +513,9 @@ const PSPEC = {
   fab9000: { v: 0, g: 9.8, size: 14, r: 150, dmg: 7000, kind: 'blast', life: 40, trail: 0, bombish: 1, mega: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(3.8); return g; } },
   fab1500: { v: 0, g: 9.8, size: 12, r: 58, dmg: 3200, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(2.1); return g; } },
   rbk: { v: 0, g: 9.8, size: 3, r: 10, dmg: 300, kind: 'blast', life: 30, trail: 0, bombish: 1, cluster: 14, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.set(1.2, 1.2, 1.3); return g; } },
+  mb_mix: { v: 0, g: 9.8, size: 1, r: 3, dmg: 60, kind: 'blast', life: 30, trail: 0, bombish: 1, mb: [['at', 7], ['ap', 10]], mesh: () => PSPEC.rbk.mesh() },
+  mb_at: { v: 0, g: 9.8, size: 1, r: 3, dmg: 60, kind: 'blast', life: 30, trail: 0, bombish: 1, mb: [['at', 13]], mesh: () => PSPEC.rbk.mesh() },
+  mb_oz: { v: 0, g: 9.8, size: 1, r: 3, dmg: 60, kind: 'blast', life: 30, trail: 0, bombish: 1, mb: [['oz', 11]], mesh: () => PSPEC.rbk.mesh() },
   odab: { v: 0, g: 9.8, size: 9, r: 40, dmg: 1900, kind: 'blast', life: 30, trail: 0, bombish: 1, fire: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(1.5); return g; } },
   fab500: { v: 0, g: 9.8, size: 7, r: 32, dmg: 1500, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = PSPEC.bomb.mesh(); g.scale.setScalar(1.4); return g; } },
   bomb: { v: 0, g: 9.8, size: 5, r: 22, dmg: 900, kind: 'blast', life: 30, trail: 0, bombish: 1, mesh: () => { const g = new THREE.Group(); tubeZ(g, 0.2, 1.6, smat(0x4b5233), 0, 0, 0, 12); part(g, new THREE.ConeGeometry(0.2, 0.5, 12), smat(0x4b5233), 0, 0, -1.05, -Math.PI / 2); for (let i = 0; i < 4; i++) part(g, BOX(0.02, 0.5, 0.4), smat(0x4b5233), 0, 0, 0.9, 0, 0, i * Math.PI / 4 * 2); return g; } },
@@ -548,7 +551,7 @@ function kabMesh(s) {
 // ---- munitions that can be shot down ----
 // Bombs, guided bombs and missiles in the air have strength: bullets and shell splinters can break them up, and then
 // they burst in the air where they were hit. Other rockets and shells are too small and fast to hit.
-const PHP = { bomb: 120, fab500: 180, fab1500: 340, fab9000: 800, rbk: 120, odab: 150, kab500: 180, kab1500: 340, upab500: 180, upab1500: 340,
+const PHP = { bomb: 120, fab500: 180, fab1500: 340, fab9000: 800, rbk: 120, mb_mix: 120, mb_at: 120, mb_oz: 120, odab: 150, kab500: 180, kab1500: 340, upab500: 180, upab1500: 340,
   cruise: 220, agm: 90, aam: 40, stinger: 25, atgm: 40, s24: 90, s25: 130, r227: 120 };
 const projR = p => clamp(p.S.size * 0.25, 1.2, 3);   // how close a bullet has to pass: a generous hit sphere
 let onProjDown = () => {};   // multiplayer: tells the others a munition was shot down

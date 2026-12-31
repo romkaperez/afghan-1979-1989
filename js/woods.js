@@ -5,7 +5,17 @@
 const WF = { map: null, x: 0, z: 0, rx: 130, rz: 240, gap: 5.6, H: 22, n: 0 };
 const WF_BIG = [-906, -7000, 230, 380];   // the place on the 25 km map
 WOOD_SH.pine = { r: 0.25, h0: 13.2, h1: 22.5, R: 2.1 };
+// Dare-Nur: half of its woods are pines, in patches of a hundred metres or two all over the map. The patches keep off the road and the river.
+const PF = { map: null, half: false, q: null, n: 0, c: 16, gap: 8, los: 1 };
+function wfHalf(def) { if (PF.map !== def) { PF.map = def; PF.half = !!def && (def.base || def.id) === 'forest'; PF.gap = def && def.big ? 17 : 10; PF.los = def && def.big ? 0.2 : 0.4; if (PF.half) { PF.c = def.big ? 16 : 8; PF.n = Math.ceil(WORLD.size / PF.c) + 2; PF.q = new Uint8Array(PF.n * PF.n).fill(255); } else PF.q = null; } return PF.half; }
+const pfRaw = (x, z) => smooth(-0.035, 0.045, noise2(x * 0.0072 + 31.3, z * 0.0072 + 8.7) + 0.3 * noise2(x * 0.021 + 3.1, z * 0.021 + 17.9) + 0.07 * noise2(x * 0.08, z * 0.08));
+function pfAt(x, z) { const m = pfRaw(x, z); return m > 0 ? m * smooth(9, 15, Math.abs(x - roadX(z))) * smooth(14, 22, Math.abs(x - riverX(z))) : 0; }
+function pfCell(x, z) {   // the same, kept in a coarse grid: asked many times by every look of every soldier
+  const i = Math.floor((x + WORLD.size / 2) / PF.c), j = Math.floor((z + WORLD.size / 2) / PF.c); if (i < 0 || j < 0 || i >= PF.n || j >= PF.n) return 0; const k = j * PF.n + i;
+  return (PF.q[k] === 255 ? PF.q[k] = Math.round((MAP.big ? pfWood : pfAt)((i + 0.5) * PF.c - WORLD.size / 2, (j + 0.5) * PF.c - WORLD.size / 2) * 254) : PF.q[k]) / 254;
+}
 function wfAt(x, z) { const def = MAP;   // 0 outside, 1 in the forest, a ragged edge between
+  if (wfHalf(def)) return pfAt(x, z);
   if (!def || (def.base || def.id) !== 'valley') return 0; if (WF.map !== def) { WF.map = def; [WF.x, WF.z, WF.rx, WF.rz] = def.big ? WF_BIG : [500, 260, 130, 240]; }
   const a = (x - WF.x) / WF.rx, b = (z - WF.z) / WF.rz, q = a * a + b * b; if (q > 1.5) return 0;
   return smooth(0, 0.16, 1 - q + 0.34 * noise2(x * 0.014 + 5, z * 0.014));
@@ -32,9 +42,44 @@ const wfBark = (far = false) => {
 };
 // ---- planting ----
 const wfFree = (x, z) => { const h = heightAt(x, z); return Math.abs(x - roadX(z)) > 12 && normalAt(x, z, _v1).y > 0.8 && waterAt(x, z) < h - 0.5 && !Object.values(PLACES).some(P => Math.hypot(x - P.x, z - P.z) < P.r + 14) && !aeroAt(x, z, 50) && !inField(x, z) && !bldNear(x, z).some(b => x > b.x0 - 1.5 && x < b.x1 + 1.5 && z > b.z0 - 1.5 && z < b.z1 + 1.5); };
+const wfTilt = (t, d) => { const s = 0.82 + natFr(t[0] * 3.1 + t[1]) * 0.42; d.rotation.set((natFr(t[1] * 5.3) - 0.5) * 0.05, natFr(t[1] * 1.7) * 6.283, (natFr(t[0] * 4.9) - 0.5) * 0.05); d.scale.set(s, 0.9 + natFr(t[1] * 2.3) * 0.25, s); return 0; };
+const wfPut = L => { for (let i = 0; i < 2; i++) natPlant(natGeo('wf' + i, () => wfPine(7 + i * 12)), L.filter(t => (natFr(t[0] * 7.7 + t[1] * 5.1) < 0.5) === !i), 'needle', wfTilt, 'pine', { bark: wfBark, n: 1300 }); };
+// The whole land is wooded, on the big map too, not only the valley: groves and glades. Half of the groves are conifers, pines with firs among
+// them, the other half the ordinary broad trees. Nothing is planted before the firs of the slopes are known, then all of it at once.
+let pfArg = null;
+const pfWood = (x, z) => smooth(-0.32, 0.12, noise2(x * 0.0031 + 71.7, z * 0.0031 + 40.3) + 0.45 * noise2(x * 0.011 + 12.9, z * 0.011 + 77.1));   // 0 a glade, 1 a thicket
+const pfAir = (x, z) => aeroFields().some(F => Math.abs(x - F.cx) < AERO.hw + 60 && Math.abs(z - F.z) < F.len / 2 + 800);   // the way of the planes over the ends of a runway
+function pfFill(def) {   // the country outside the valley: [conifers, broad trees]
+  const big = def.big, g = big ? 20 : 13, r = natR(97), Z = big ? WORLD.play + 500 : 1750, C = [], B = [], P = Object.values(PLACES);
+  for (let z = -Z; z < Z; z += g) { const rx = riverX(z), W = MAP.width(z) * 0.8; for (let x = -Z; x < Z; x += g) {
+    const px = x + (r() - 0.5) * g * 0.95, pz = z + (r() - 0.5) * g * 0.95, a = r(); if (Math.abs(px - rx) < W || a > 0.9 * pfWood(px, pz) || pfAir(px, pz)) continue;
+    if (big) { let d = 1e12; for (const p of P) d = Math.min(d, (px - p.x) ** 2 + (pz - p.z) ** 2); if (r() > 1 - 0.68 * smooth(800, 1900, Math.sqrt(d))) continue; }   // thicker where the fighting is
+    const h = heightAt(px, pz); if (h > (big ? 330 : 260) || normalAt(px, pz, _v1).y < 0.78 || waterAt(px, pz) > h - 0.5 || Math.abs(px - roadX(pz)) < 12 || P.some(p => (px - p.x) ** 2 + (pz - p.z) ** 2 < (p.r + 14) ** 2)) continue;
+    (pfRaw(px, pz) > 0.5 ? C : B).push([px, pz, 1]);
+  } }
+  return [C, B];
+}
+function pfTrees(def) {   // the valley: no broad tree is left inside a patch, pines stand there instead
+  const g = PF.gap, r = natR(53), L = [];
+  const Z = def.big ? WORLD.play - 300 : 1700;
+  for (let z = -Z; z < Z; z += g) { const X = riverX(z), W = MAP.width(z) * 0.8; for (let x = X - W; x < X + W; x += g) {
+    const px = x + (r() - 0.5) * g * 0.85, pz = z + (r() - 0.5) * g * 0.85, a = r(), m = pfRaw(px, pz); if (m < 0.05 || a > m * clamp(0.8 + 0.7 * noise2(px * 0.035 + 9, pz * 0.035), 0.3, 0.97)) continue;
+    if (pfAt(px, pz) > 0.05 && wfFree(px, pz)) L.push([px, pz]);
+  } }
+  return L;
+}
+const _pfPines = natPines; natPines = function (def, firs) {
+  if (!wfHalf(MAP) || !pfArg) return _pfPines(def, firs);
+  const [d, pops, fruit, oaks] = pfArg, L = pfTrees(def), [C, B] = pfFill(def), F = [], out = l => l.filter(t => wfAt(t[0], t[1]) < 0.5); pfArg = null;
+  const pine = t => natFr(t[0] * 5.9 + t[1] * 3.7) < 0.62, broad = out(fruit).concat(B);
+  for (const t of C) (pine(t) ? L : F).push(t); for (const t of firs) if (!pfAir(t[0], t[1])) (pfRaw(t[0], t[1]) > 0.5 ? pine(t) ? L : F : heightAt(t[0], t[1]) < 330 ? broad : F).push(t);
+  for (const l of [L, F, B]) for (const t of l) if (t.length === 3 || l === L) vegAdd(t[0], t[1], 1.1, 0.35);
+  PF.cnt = { pine: L.length, fir: F.length, broad: broad.length + oaks.length + pops.length };
+  _wfTrees(d, out(pops), broad, out(oaks)); if (F.length) _pfPines(def, F); if (L.length) wfPut(L);
+};
 const _wfTrees = natTrees;
 natTrees = function (def, pops, fruit, oaks) {
-  WF.map = null; WF.n = 0; const out = l => l.filter(t => wfAt(t[0], t[1]) < 0.3); if ((MAP.base || MAP.id) !== 'valley') return _wfTrees(def, pops, fruit, oaks);
+  WF.map = null; WF.n = 0; const out = l => l.filter(t => wfAt(t[0], t[1]) < 0.3); if (wfHalf(MAP)) { pfArg = [def, pops, fruit, oaks]; return; } if ((MAP.base || MAP.id) !== 'valley') return _wfTrees(def, pops, fruit, oaks);
   _wfTrees(def, out(pops), out(fruit), out(oaks)); wfAt(WF.x, WF.z);
   const L = [], young = [], logs = [], r = natR(41), g = WF.gap;
   for (let x = WF.x - WF.rx * 1.25; x < WF.x + WF.rx * 1.25; x += g) for (let z = WF.z - WF.rz * 1.25; z < WF.z + WF.rz * 1.25; z += g) {
@@ -42,7 +87,7 @@ natTrees = function (def, pops, fruit, oaks) {
     if (b < 0.012) logs.push([px, pz, a * 60]); else if (b < 0.03) young.push([px, pz]); else L.push([px, pz]);
   }
   WF.n = L.length; if (!L.length) return; L.forEach(t => vegAdd(t[0], t[1], 1.1, 0.35));
-  for (let i = 0; i < 2; i++) natPlant(natGeo('wf' + i, () => wfPine(7 + i * 12)), L.filter(t => (natFr(t[0] * 7.7 + t[1] * 5.1) < 0.5) === !i), 'needle', (t, d) => { const s = 0.82 + natFr(t[0] * 3.1 + t[1]) * 0.42; d.rotation.set((natFr(t[1] * 5.3) - 0.5) * 0.05, natFr(t[1] * 1.7) * 6.283, (natFr(t[0] * 4.9) - 0.5) * 0.05); d.scale.set(s, 0.9 + natFr(t[1] * 2.3) * 0.25, s); return 0; }, 'pine', { bark: wfBark, n: 1300 });
+  wfPut(L);
   if (young.length) { young.forEach(t => vegAdd(t[0], t[1], 1, 0.7)); natPlant(natGeo('f', () => natFir(3)), young, 'needle', (t, d) => { const s = 0.16 + natFr(t[0] * 3.1) * 0.26; d.rotation.set(0, natFr(t[1] * 1.7) * 6.283, 0); d.scale.set(s, s, s); return 0; }, 'fir'); }
   if (logs.length) {
     const lg = natLimb(V3(-4.5, 0, 0), V3(4.5, 0, 0), 0.24, 0.12, 8), n = lg.attributes.position.count; lg.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(0.42), 3)); const m = new THREE.InstancedMesh(lg, wfBark(), logs.length), d = new THREE.Object3D(); m.frustumCulled = false; m.receiveShadow = true;
@@ -53,6 +98,7 @@ natTrees = function (def, pops, fruit, oaks) {
 const _wfAttr = groundAttr;
 groundAttr = function (x, z, h, def, sp, ti, k) {
   _wfAttr(x, z, h, def, sp, ti, k); const m = wfAt(x, z) * (1 - 0.7 * sp[k * 3 + 1]); if (m <= 0) return;
+  if (PF.half) { const w = clamp(0.5 + 0.9 * noise2(x * 0.06, z * 0.06), 0, 1) * 0.6 + 0.2, j = k * 4; for (let i = 0; i < 3; i++) ti[j + i] = lerp(ti[j + i], lerp([0.36, 0.5, 0.2][i], [0.5, 0.52, 0.27][i], w), m * 0.75); return; }   // fallen needles, moss between
   const w = clamp(0.5 + 0.9 * noise2(x * 0.09, z * 0.09), 0, 1), j = k * 4; ti[j] = lerp(ti[j], lerp(0.33, 0.25, w), m); ti[j + 1] = lerp(ti[j + 1], lerp(0.52, 0.47, w), m); ti[j + 2] = lerp(ti[j + 2], lerp(0.17, 0.15, w), m);
 };
 const _wfCell = grCell;
@@ -62,7 +108,13 @@ grCell = function (L, ix, iz) {
 };
 // ---- what it hides and stops ----
 const _wfLos = losClear;
-losClear = function (a, b) {   // some hundred metres of trunks, or half as much of crowns, and nothing is seen
+losClear = function (a, b) {
+  if (PF.half) {
+    const dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y, L = Math.hypot(dx, dy, dz);
+    if (L > 40) { let s = 0; const st = 12; for (let t = st / 2; t < L; t += st) { const k = t / L, x = a.x + dx * k, z = a.z + dz * k, m = pfCell(x, z); if (m < 0.3) continue; const h = a.y + dy * k - heightAt(x, z); if (h < 23) s += st * m * PF.los * (h > 12.5 ? 2 : 1); if (s > 100) return false; } }
+    return _wfLos(a, b);
+  }
+  // some hundred metres of trunks, or half as much of crowns, and nothing is seen
   if (WF.n) {
     const dx = b.x - a.x, dz = b.z - a.z, dy = b.y - a.y, L = Math.hypot(dx, dy, dz);
     if (L > 40 && Math.min(a.x, b.x) < WF.x + WF.rx * 1.25 && Math.max(a.x, b.x) > WF.x - WF.rx * 1.25 && Math.min(a.z, b.z) < WF.z + WF.rz * 1.25 && Math.max(a.z, b.z) > WF.z - WF.rz * 1.25) {

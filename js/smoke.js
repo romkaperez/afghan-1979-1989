@@ -9,10 +9,11 @@ const grGone = c => { if (c.mesh) scene.remove(c.mesh); };
 // how many metres of the way from a to b lie in smoke
 function grVeil(a, b) {
   let s = 0; const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, A = dx * dx + dy * dy + dz * dz; if (A < 0.01) return 0;
-  for (const c of GND.S) { const r = grR(c); if (r < 1.5) continue; const x = a.x - c.x, y = a.y - c.y - 1, z = a.z - c.z, B = x * dx + y * dy + z * dz, D = B * B - A * (x * x + y * y + z * z - r * r); if (D <= 0) continue; const q = Math.sqrt(D), t0 = Math.max(0, (-B - q) / A), t1 = Math.min(1, (-B + q) / A); if (t1 > t0) s += (t1 - t0) * Math.sqrt(A); }
+  for (const c of GND.S) { const r = grR(c) * 1.3; if (r < 1.5) continue;   // the puffs reach past the middle of the cloud
+    const x = a.x - c.x, y = a.y - c.y - 1, z = a.z - c.z, B = x * dx + y * dy + z * dz, D = B * B - A * (x * x + y * y + z * z - r * r); if (D <= 0) continue; const q = Math.sqrt(D), t0 = Math.max(0, (-B - q) / A), t1 = Math.min(1, (-B + q) / A); if (t1 > t0) s += (t1 - t0) * Math.sqrt(A); }
   return s;
 }
-const _grLos = losClear; losClear = function (a, b) { return !(GND.S.length && !GND.boom && grVeil(a, b) > 3.5) && _grLos(a, b); };
+const GR_VEIL = 2.5, _grLos = losClear; losClear = function (a, b) { return !(GND.S.length && !GND.boom && grVeil(a, b) > GR_VEIL) && _grLos(a, b); };
 const _grBlast = blast; blast = function (...a) { GND.boom++; try { return _grBlast(...a); } finally { GND.boom--; } };   // splinters do fly through smoke
 
 GND.el = document.createElement('div'); GND.el.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;display:none'; $('hud').appendChild(GND.el);
@@ -45,7 +46,16 @@ explode = function (p, at, hit) {
   if (S.gr === 'flash') { scene.remove(p.mesh); grFlash(o, by); return; }
   const m = p.mesh; m.position.set(o.x, Math.max(o.y, heightAt(o.x, o.z)) + 0.03, o.z); m.rotation.set(0, 0, Math.PI / 2); if (S.gr === 'smoke') grCloud(o, S.cl, m); else grTherm(o, by, m);
 };
+// a cloud between a soldier or a crew and the target: the target is lost at once, nobody goes on shooting at the place
+function grLose(dt) {
+  if (!GND.S.length || (GND.lt = (GND.lt || 0) - dt) > 0) return; GND.lt = 0.15; const e = V3(), c = V3();
+  for (const u of UNITS) {
+    const A = u.ai; if (!A || !u.alive || u.isPlayer || u.player || u.remote || u.mirror || u.inVeh) continue;
+    for (const k of ['target', 'hTgt']) { const T = A[k]; if (!T || !T.pos || isAir(T) || grVeil(unitEye(u, e), unitCenter(T, c)) <= GR_VEIL) continue; A[k] = null; A.lostT = 0; A.burst = 0; A.cool = Math.max(A.cool || 0, 0.6); if (T.isPlayer) u.seeP = 0; }
+  }
+}
 function grTick(dt) {
+  grLose(dt);
   for (let i = GND.S.length - 1; i >= 0; i--) {
     const c = GND.S[i]; c.t += dt; if (c.t > c.T) { grGone(c); GND.S.splice(i, 1); continue; } const d = Math.hypot(c.x - camera.position.x, c.z - camera.position.z); if (d > 900) continue;
     c.e += dt * (d < 120 ? 22 : 10) * (c.t < 5 ? 2 : 1) * Math.max(0.5, fxCut()) * (c.t > c.T - 7 ? 0.25 : 1); const r = grR(c);
