@@ -216,7 +216,7 @@ function sdSkirt(par, g, mat) {
   g.morphAttributes.position = T; g.morphTargetsRelative = true; const m = part(par, g, sdSkirtMat(mat)); m.userData.keep = m.userData.skirt = true; m.updateMorphTargets(); return m;
 }
 const _sdAnim = animSoldier; animSoldier = function (m, ...a) {
-  _sdAnim(m, ...a); const K = m.skl || (m.skl = m.torso.children.filter(c => c.userData.skirt)); if (!K.length) return; const t = m.torso.rotation.x, L = Math.sin(clamp(m.legs[0].th.rotation.x - t, -1.4, 1.4)), R = Math.sin(clamp(m.legs[1].th.rotation.x - t, -1.4, 1.4));
+  _sdAnim(m, ...a); const K = m.skl || (m.skl = m.torso.children.filter(c => c.userData.skirt)); if (!K.length) return; const t = m.torso.rotation.x, F = m.dP && m.rgS, L = F ? F[0] : Math.sin(clamp(m.legs[0].th.rotation.x - t, -1.4, 1.4)), R = F ? F[1] : Math.sin(clamp(m.legs[1].th.rotation.x - t, -1.4, 1.4));
   for (const k of K) { const I = k.morphTargetInfluences; I[0] = Math.max(0, L); I[1] = Math.max(0, -L); I[2] = Math.max(0, R); I[3] = Math.max(0, -R); }
 };
 // ---- the whole man ----

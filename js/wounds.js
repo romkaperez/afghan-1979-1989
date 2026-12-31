@@ -143,7 +143,7 @@ blast = function (p, size, radius, dmg, from, kind = 'blast') {
 
 // ---- treatment ----
 function wdNeed(u) {   // what this man needs first
-  if (!u.alive) return !u.wdOver && WD.t - (u.wdDead ?? -99) < WD.back ? 'adr' : null; let b = null; for (const w of u.wd || []) if (w.st === 'open' && (!b || w.bleed > b.bleed)) b = w;
+  if (!u.alive) return !u.wdOver && WD.t - (u.wdDead ?? -99) < wdBack(u) ? 'adr' : null; let b = null; for (const w of u.wd || []) if (w.st === 'open' && (!b || w.bleed > b.bleed)) b = w;
   if (b) return b.frag && !b.out ? 'frag' : 'band'; for (const p in u.wdB || {}) if (u.wdB[p].st === 'open') return 'splint'; if (u.isPlayer && u.brs && u.brs.length && PL.bandage > 0) return 'band'; return (u.kon || 0) > 0.02 ? 'kon' : null;
 }
 const wdShard = u => { let b = null; for (const w of u.wd || []) if (w.st === 'open' && (!b || w.bleed > b.bleed)) b = w; return b && b.frag && !b.out ? b : null; };
@@ -349,7 +349,7 @@ playerKey = function (code) {
 };
 const _wdPrompt = supPrompt;
 supPrompt = function (p) {
-  const u = WD.pat = PL.veh || PL.bandT > 0 ? null : wdPatient(); if (!u) return _wdPrompt(p); const n = wdNeed(u); if (!n) return _wdPrompt(p); return 'H — ' + Lx(n === 'splint' && skOpen(u) && wdBrk(u) === 'head' ? SK_ASK : WD_ASK[n]) + (n === 'adr' ? ' (' + Math.max(0, Math.ceil(WD.back - (WD.t - u.wdDead))) + ' ' + tr('u_s') + ')' : '') + (p ? ' · ' + p : '');
+  const u = WD.pat = PL.veh || PL.bandT > 0 ? null : wdPatient(); if (!u) return _wdPrompt(p); const n = wdNeed(u); if (!n) return _wdPrompt(p); return 'H — ' + Lx(n === 'splint' && skOpen(u) && wdBrk(u) === 'head' ? SK_ASK : WD_ASK[n]) + (n === 'adr' ? ' (' + Math.max(0, Math.ceil(wdBack(u) - (WD.t - u.wdDead))) + ' ' + tr('u_s') + ')' : '') + (p ? ' · ' + p : '');
 };
 
 // ---- the medic: a character for both sides, or the medic's bag as the second weapon ----
@@ -416,14 +416,14 @@ const wdBot = u => wdMan(u) && u.alive && u.ai && !u.isPlayer && !u.remote && !u
 const _wdUnit = updateMan;
 updateMan = function (u, dt) {
   if (u.medic === undefined && u.m && !u.isPlayer) { u.medic = (u.hid || u.id) % 9 === 4 && ['ak', 'svd', 'pkm'].includes(u.weapon); if (u.medic) { wdMedMark(u); u.adr = 3; } }
-  const J = u.mjob; if (!J) return _wdUnit(u, dt); const p = J.u, gone = !wdBot(u) || u.kb || !UNITS.includes(p) || (J.adr ? p.alive || WD.t - p.wdDead > WD.back + (J.T > 0 ? 4 : 0) : !p.alive || !wdNeed(p)) || (J.t += dt) > 20 || u.hitT < 0.5 && !J.T;
+  const J = u.mjob; if (!J) return _wdUnit(u, dt); const p = J.u, gone = !wdBot(u) || u.kb || !UNITS.includes(p) || (J.adr ? p.alive || WD.t - p.wdDead > wdBack(p) + (J.T > 0 ? 4 : 0) : !p.alive || !wdNeed(p)) || (J.t += dt) > 20 || u.hitT < 0.5 && !J.T;
   if (gone) { u.mjob = null; p.wdBy = null; return _wdUnit(u, dt); }
   u.hitT = (u.hitT ?? 99) + dt; const d = Math.hypot(p.pos.x - u.pos.x, p.pos.z - u.pos.z);
   if (d > 1.35) { walkTo(u, p.pos.x, p.pos.z, 4.6, dt); u.crouch = false; u.yaw = angLerp(u.yaw, u.moveYaw || 0, Math.min(1, dt * 8)); } else { u.spd = 0; u.crouch = true; u.yaw = angLerp(u.yaw, Math.atan2(-(p.pos.x - u.pos.x), -(p.pos.z - u.pos.z)), Math.min(1, dt * 8)); if ((J.T += dt) > 2.6) { u.mjob = null; p.wdBy = null; if (J.adr) { u.adr--; wdRaise(p); } else { wdDress(p); p.hp = Math.max(p.hp, Math.min(p.maxHp || 100, p.hp + 8), 30); if (p.isPlayer) { WD.rev++; HUD.msg(Lx({ ru: 'Медик тебя перевязал', uk: 'Медик тебе перев’язав', en: 'The medic has dressed your wounds' })); } } } }
   u.root.position.copy(u.pos); u.root.rotation.y = u.yaw; u.root.visible = true; if (camera.position.distanceToSquared(u.pos) < 4e4) { animSoldier(u.m, dt, u.spd, u.crouch, -0.5, false, false); if (J.T > 0 && u.m.arms) { const b = Math.sin(J.T * 9) * 0.25; u.m.arms[0].sh.rotation.set(0.7 + b, 0, 0.2); u.m.arms[1].sh.rotation.set(0.7 - b, 0, -0.2); u.m.arms.forEach(a => a.el.rotation.set(0.7, 0, 0)); } }
 };
 function wdMedics() {
-  const need = []; for (const u of UNITS) if (wdMan(u) && !u.mirror && !u.remote && !u.wdBy && !u.inVeh && (u.side === 'sov' || u.side === 'muj')) { if (!u.alive ? wdNeed(u) === 'adr' && WD.t - u.wdDead < 11 && heightAt(u.pos.x, u.pos.z) > waterAt(u.pos.x, u.pos.z) - 0.4 : u.isPlayer && !PL.veh && (wdOpen(u) || skOpen(u) || PL.rad >= 2 && wdNeed(u) === 'rad') || u.hp < 45 && wdOpen(u) || !u.isPlayer && skOpen(u) || afOn() && u.ai && u.ai.sh && wdNeed(u) === 'rad') need.push(u); } if (!need.length) return;
+  const need = []; for (const u of UNITS) if (wdMan(u) && !u.mirror && !u.remote && !u.wdBy && !u.inVeh && (u.side === 'sov' || u.side === 'muj')) { if (!u.alive ? wdNeed(u) === 'adr' && WD.t - u.wdDead < wdBack(u) - 4 && heightAt(u.pos.x, u.pos.z) > waterAt(u.pos.x, u.pos.z) - 0.4 : u.isPlayer && !PL.veh && (wdOpen(u) || skOpen(u) || PL.rad >= 2 && wdNeed(u) === 'rad') || u.hp < 45 && wdOpen(u) || !u.isPlayer && skOpen(u) || afOn() && u.ai && u.ai.sh && wdNeed(u) === 'rad') need.push(u); } if (!need.length) return;
   for (const m of UNITS) {
     if (!m.medic || m.mjob || !wdBot(m) || m.kb || m.swim || m.hp < 30) continue; let b = null, bd = 38; for (const p of need) { if (p === m || p.side !== m.side || p.wdBy || m.ai.sh && Math.abs(m.pos.y - p.pos.y) > 1.2 || !p.alive && !(m.adr > 0)) continue; const d = m.pos.distanceTo(p.pos) * (p.isPlayer ? 0.4 : 1); if (d < bd && (m.ai.target && !p.isPlayer ? d < 12 : true)) { b = p; bd = d; } }
     if (b) { b.wdBy = m; m.mjob = { u: b, adr: !b.alive, t: 0, T: 0 }; if (b.isPlayer && WD.t > WD.say) { WD.say = WD.t + 25; HUD.radio(Lx({ ru: 'Медик: держись, бегу к тебе!', uk: 'Медик: тримайся, біжу до тебе!', en: 'Medic: hold on, I am coming!' })); } }
