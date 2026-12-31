@@ -174,10 +174,10 @@ function cgTick(dt) {
 const _cgWorld = clearWorld; clearWorld = function () { CG.list = []; _cgWorld(); };
 // how far a man is from the hull itself: these are too long to be measured from the middle
 const cgGap = (u, p) => { const dx = p.x - u.pos.x, dz = p.z - u.pos.z, c = Math.cos(u.yaw), s = Math.sin(u.yaw); return Math.hypot(Math.max(0, Math.abs(dx * c - dz * s) - u.m.half.x), Math.max(0, Math.abs(dx * s + dz * c) - u.m.half.z)); };
-// a rare joke of the crew: one boarding in ten, and one load in ten
+// a rare joke of the crew: one boarding in ten, and one load in ten. It is spoken (voice3.js); the words are only shown when there is no sound
 const MEME = { p: 0.1, man: { ru: 'Опа, а это шо за пассажир приехал сюда к нам?', uk: 'Опа, а це шо за пасажир приїхав сюди до нас?', en: 'Whoa, and who is this passenger who came to see us?' } };
 function cgMeme(v, k = Math.random()) {
-  if (k >= MEME.p) return false; const n = v && tr('veh_' + v.type);
+  if (k >= MEME.p) return false; if (voMeme()) return true; const n = v && tr('veh_' + v.type);
   RADIO.shout(Lx(v ? { ru: `Опа, а это шо за пассажир приехал сюда к нам? ${n}!`, uk: `Опа, а це шо за пасажир приїхав сюди до нас? ${n}!`, en: `Whoa, and who is this passenger who came to see us? ${n}!` } : MEME.man)); return true;
 }
 const _cgRide = startRide; startRide = function (v) { const own = PL.veh === v; _cgRide(v); if (v.cls === 'heli' && !own) cgMeme(null); };
