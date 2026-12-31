@@ -27,6 +27,7 @@ function spdWarm() {
     try { renderer.compile(scene, camera); } finally { delete gl.linkProgram; delete gl.getProgramParameter; }
     for (const p of P) gl.getProgramParameter(p, gl.LINK_STATUS);
     if (P.length) { for (const m of mats) m.dispose(); renderer.compile(scene, camera); }
+    if (POST.on && EF.rayM && EF.ray) quadPass(EF.rayM, EF.ray);   // the rays of the sun, else made when it first comes into view
   } catch (e) { console.error(e); } finally { delete scene.traverse; renderer.setRenderTarget(rt); }
 }
 // the men of both sides are built behind the loading screen too, several faces for every weapon; in battle they are only copied (detail2.js)
@@ -39,13 +40,14 @@ function spdMen(war) {
   return k;
 }
 // the first machine of a kind takes a moment too (its small parts are made and kept): one of each is made here and thrown away
+const SPDV = [];   // they stay in the scene, unseen, until their shaders are made: else the game stops for seconds when the first of them flies into view
 function spdVeh(def) {
   const t = performance.now(), L = new Set(); for (const s of ['sov', 'muj']) { const F = def.force[s]; for (const k of ['veh', 'air', 'aa']) for (const q of F[k] || []) L.add(q); }
-  for (const q of ['tu22', 'b52', 'zil', 'm35', 'fuel', 'il76', 'c130']) L.add(q); let n = 0;
-  for (const q of L) if (VSPEC[q] && !DET.cache[q] && performance.now() - t < 2500) guard('veh ' + q, () => { const k = LODS.length; VSPEC[q].build(); LODS.length = k; n++; });
+  for (const q of ['mi26', 'ch47', 'mi8', 'uh1', 'tu22', 'b52', 'zil', 'm35', 'fuel', 'il76', 'c130']) L.add(q); let n = 0;
+  for (const q of L) if (VSPEC[q] && !DET.cache[q] && performance.now() - t < 2500) guard('veh ' + q, () => { const k = LODS.length; const m = VSPEC[q].build(); LODS.length = k; n++; if (m && m.root) { m.root.visible = false; SPDV.push(m.root); scene.add(m.root); } });
   return n;
 }
-const _spdStart = startMission; startMission = function (...a) { const r = _spdStart(...a); lightsUpdate(0); guard('men', () => { spdMen(a[0] && a[0].war); spdVeh(a[0]); }); spdWarm(); return r; };
+const _spdStart = startMission; startMission = function (...a) { const r = _spdStart(...a); lightsUpdate(0); guard('men', () => { spdMen(a[0] && a[0].war); spdVeh(a[0]); }); spdWarm(); for (const o of SPDV) scene.remove(o); SPDV.length = 0; return r; };
 // how fast the game really runs: gfx.js and effects.js spare a slow computer the shadows and the mirror of every other frame
 const _spdFrame = renderFrame; renderFrame = function (dt) {
   const n = performance.now(); if (SPD.t) SPD.fps += (1000 / Math.max(1, n - SPD.t) - SPD.fps) * 0.03; SPD.t = n; _spdFrame(dt);

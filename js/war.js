@@ -17,10 +17,12 @@ function warStart(M) {
   for (const s of ['sov', 'muj']) {
     let n = 0;
     for (const p of M.pts.filter(p => p.owner === s)) for (let k = 0; k < 3; k++) { const q = warSpot(p.x, p.z, p.r * 0.8), sq = warSquad(s, q.x, q.z, SQ_N, 'hold'); sq.hold = rand(240, 700); sq.pt = p; n++; }
-    const b = MAP.bases[s], eb = MAP.bases[other(s)];
+    const b = MAP.bases[s], eb = MAP.bases[other(s)], sg = Math.sign(b.z) || 1;
+    // the flanks of the front are fought for from the first minute, not only the middle by the river
+    for (const p of M.pts) if (!p.owner && Math.abs(p.z) < 2500 && Math.abs(p.x - riverX(p.z)) > 1500) for (let k = 0; k < 4; k++) { const q = warSpot(p.x + rand(-450, 450), p.z + sg * (450 + k * 160 + rand(0, 120)), 100); warSquad(s, q.x, q.z).to = p; n++; }
     for (; n < WAR.size / SQ_N; n++) { const z = lerp(b.z, eb.z, rand(0.04, 0.42)), x = rand(-1, 1) * (WORLD.play - 1200), q = warSpot(x, z, 400); warSquad(s, q.x, q.z); }   // across the whole width
   }
-  for (const q of WAR.sq) if (!q.hold) warOrder(q);
+  for (const q of WAR.sq) if (!q.hold) warOrder(q, q.to);
 }
 function warStop() {
   WAR.on = false;

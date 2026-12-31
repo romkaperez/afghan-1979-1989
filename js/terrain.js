@@ -188,6 +188,12 @@ function warMapDef(id) {
     else D.ruins.push({ id, z, dx: at(30 + rnd() * 60), r: 28 });
     pts.push({ id, z, x: col });
   }
+  // the line between the two armies runs across the whole width: nobody's places on both flanks too, not only the battle's own in the middle by the river
+  for (const [i, c] of [-7300, -3500, 3500, 7300].entries()) {
+    const id = 'f' + i, z = (rnd() - 0.5) * 1500, cx = (B.sea ? [-8000, -6000, -4000, -2200][i] : c) + (rnd() - 0.5) * 900, dx = cx - B.road(z);
+    if (i % 2) D.posts.push({ id, z, dx, r: 30, side: 'none' }); else D.villages.push({ id, z, dx, r: 80 + rnd() * 25 });
+    pts.push({ id, z, x: Math.sign(cx) * (Math.abs(c) > 5000 ? 2 : 1) });
+  }
   pts.sort((a, b) => Math.round(a.z / 1500) - Math.round(b.z / 1500) || (a.x || 0) - (b.x || 0) || a.z - b.z);   // north to south, west to east in a row
   D.points = pts.map(p => p.id);
   D.ptZ = pts.map(p => p.z);

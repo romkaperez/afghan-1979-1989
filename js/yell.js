@@ -1,9 +1,9 @@
 'use strict';
 // ======================= THE SOLDIERS SHOUT =======================
-// The men of both sides call out what happens to them: an enemy seen, a grenade, a wound, a new magazine, a man lost. Ten voices, a man keeps
-// his own. It is heard from where he stands, so it also gives him away. The talk on the net and the orders at the drop have a voice too.
+// The men of both sides call out what happens to them: an enemy seen, a grenade, a wound, a new magazine, a man lost. Ten voices speak Russian for the Soviet
+// side, six Pashto for the mujahideen; a man keeps his own. It is heard from where he stands, so it also gives him away. The talk on the net and the orders at the drop have a voice too.
 // Only sound: nothing new is written on the screen. Recordings: yells.js (YELL_DATA), decoded one by one when first needed.
-const YL = { men: 10, far: 110, vol: 2.3, buf: new Map(), ctx: null, last: {}, t: 0, busy: 0, n: Math.floor(Math.random() * 10), q: [], tick: 0, air: 0, calm: 30, net: null, seen: new WeakSet(), p: V3() };
+const YL = { men: { sov: 10, muj: 6 }, far: 110, vol: 2.3, buf: new Map(), ctx: null, last: {}, t: 0, busy: 0, n: Math.floor(Math.random() * 10), q: [], tick: 0, air: 0, calm: 30, net: null, seen: new WeakSet(), p: V3() };
 YL.gap = { see: 5, fire: 6, cover: 7, reload: 5, nade: 2.5, throw: 2, hit: 3, medic: 7, down: 4, kill: 4, go: 7, tank: 12, air: 25, shell: 8, near: 9, calm: 40 };   // seconds before one side shouts the same again
 YL.first = { nade: 3, shell: 3, throw: 2, hit: 2, air: 2, tank: 2, down: 1, medic: 1, calm: -1 };   // these may cut in sooner
 function ylClip(id, then) {   // the buffer, trimmed of silence and evened out; the first time it is made on the way
@@ -20,8 +20,8 @@ const ylMan = u => u && u.kind === 'man' && !u.isPlayer && !u.rplayer && !u.remo
 function ylSay(u, key, later = 0) {
   if (!ylMan(u) || !u.alive || !AU.ctx || AU.ctx.state !== 'running' || GAME.state !== 'play') return false; if (later > 0) { if (YL.q.length < 12) YL.q.push([later, u, key]); return true; }
   const now = anow(), d = camera.position.distanceTo(u.pos), pr = YL.first[key] || 0, k = u.side + key; if (d > YL.far || now < (YL.last[k] || 0) || now < YL.t - pr * 0.35 || now < (u.ylT || 0) && pr < 2 || YL.busy >= 4) return false;
-  if (u.ylV === undefined) { u.ylV = YL.n++ % YL.men; u.ylP = rand(0.95, 1.05); } YL.last[k] = now + YL.gap[key] * rand(0.8, 1.3); YL.t = now + 0.9; u.ylT = now + 4;
-  ylClip(key + '_' + u.ylV, b => {
+  if (u.ylV === undefined) { u.ylV = YL.n++ % (YL.men[u.side] || 10); u.ylP = rand(0.95, 1.05); } YL.last[k] = now + YL.gap[key] * rand(0.8, 1.3); YL.t = now + 0.9; u.ylT = now + 4;
+  ylClip((u.side === 'muj' ? 'p_' : '') + key + '_' + u.ylV, b => {
     const s = spot(YL.p.copy(u.pos).setY(u.pos.y + 1.5), key === 'calm' ? YL.vol * 0.35 : YL.vol, YL.far + 10); if (!s) return; const C = AU.ctx, q = C.createBufferSource(), hp = C.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 170;
     q.buffer = b; q.playbackRate.value = u.ylP; q.connect(hp); hp.connect(s.n); sndCount(s.n, q, hp); const end = q.onended; YL.busy++; q.onended = () => { YL.busy--; end(); }; q.start(s.t);
   }); return true;

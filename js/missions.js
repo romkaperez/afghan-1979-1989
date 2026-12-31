@@ -666,14 +666,14 @@ function spawnPlayerBattle(L) {
     if (fs) { spawnPlayer(side, fs.x, fs.z, fs.yaw, L); u = addVeh(L.veh, side, fs.x, fs.z, fs.yaw, { alt: 0 }); aeroStand(u); }   // on the runway of the home field (aero.js)
     else if (S.cls === 'plane') { const x = base.x + bx * 500, z = base.z + bz * 500, hi = !!S.high; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: hi ? 1000 : 380 }); u.speed = S.maxV * 0.6; u.thr = 0.7; }
     else if (S.cls === 'heli') { const r = M.def.war ? warRear(side, 1500) : null, x = r ? r.x : base.x - bx * 60, z = r ? r.z : base.z - bz * 60; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw, { alt: 25 }); u.vel.set(0, 0, 0); }
-    else { const r = M.def.war ? warRear(side, 700) : null, z = r ? r.z : base.z - bz * 45, x = roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }   // the big war: near the front, not 10 km back
+    else { const r = M.def.war ? warRear(side, 700) : null, q = r ? warSpot(r.x, r.z, 90) : null, z = q ? q.z : base.z - bz * 45, x = q ? q.x : roadX(z) + 6; spawnPlayer(side, x, z, yaw, L); u = addVeh(L.veh, side, x, z, yaw); }   // the big war: near the front, not 10 km back
     const arm = applyArm(u, L.arm && L.arm[L.veh]);
     if (u.S.seats && !(arm && arm.empty)) { if (MP.client) u.cargo = Math.min(u.S.seats, 8); else loadTroops(u, Math.min(u.S.seats, 8)); }   // a guest's troops: the host loads its AI into his machine
     u.armId = arm && arm.id; u.flares0 = 8;
     u.playerVeh = true; u.own = true; PL.ownVeh = u; enterVeh(u); if (fs) HUD.msg(tr('startHint')); PL.camYaw = yaw; PL.camPitch = S.cls === 'plane' ? -0.1 : PL.camPitch;
   } else {
     const sp = frontSpawn(side), q = freeSpot(sp.x, sp.z, sp.r);
-    let tgt = M.pts.find(p => p.owner !== side) || M.pts[0];
+    let tgt = sp.to || M.pts.find(p => p.owner !== side) || M.pts[0];
     spawnPlayer(side, q.x, q.z, Math.atan2(-(tgt.x - q.x), -(tgt.z - q.z)), L);
   }
 }

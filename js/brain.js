@@ -108,6 +108,21 @@ function brPlace(side, u, p, back) {
   const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz) || 1, k = Math.min(p.r * 0.8, 35); u.ai.path = [V3(p.x + dx / d * k + rand(-8, 8), 0, p.z + dz / d * k + rand(-8, 8))]; u.ai.pi = 0; return true;
 }
 const brAny = side => ({ x: rand(-1, 1) * 8000, z: MAP.bases[side].z * rand(-0.5, 0.6) });
+// where a player comes in: at any stretch of the front, on his own side of a place that is being fought for, less often in the middle by the
+// river; with friends in the game beside one of them
+const _brFront = frontSpawn;
+frontSpawn = function (side) {
+  const M = MISSION; if (!WAR.on || !M || !M.def.war) return _brFront(side);
+  const b = MAP.bases[side], O = M.pts.filter(p => p.owner === side), T = M.pts.filter(p => (p.owner !== side || p.contested) && (O.some(o => Math.hypot(o.x - p.x, o.z - p.z) < 5200) || Math.abs(p.z - b.z) < 5200)); if (!T.length) return _brFront(side);
+  const mate = UNITS.find(u => (u.remote || u.rplayer) && u.alive && u.side === side && !isAir(u)), foe = (x, z) => WAR.sq.some(q => q.n > 0 && q.side !== side && Math.hypot(q.x - x, q.z - z) < 260) || M.pts.some(p => p.owner === other(side) && Math.hypot(p.x - x, p.z - z) < p.r + 180);
+  for (let k = 0; k < 14; k++) {
+    let p; if (mate && k < 8) p = T.reduce((a, c) => Math.hypot(c.x - mate.pos.x, c.z - mate.pos.z) < Math.hypot(a.x - mate.pos.x, a.z - mate.pos.z) ? c : a);
+    else { const W = T.map(p => (Math.abs(p.x - riverX(p.z)) < 1500 ? 0.4 : 1) * (p.contested ? 1.6 : 1)); let r = Math.random() * W.reduce((a, c) => a + c, 0), i = 0; while (i < T.length - 1 && (r -= W[i]) > 0) i++; p = T[i]; }
+    const a = Math.atan2(rand(-0.5, 0.5), Math.sign(b.z - p.z) || 1), d = p.r + rand(230, 330) + k * 12, q = warSpot(p.x + Math.sin(a) * d, p.z + Math.cos(a) * d, 40);
+    if (swimDepthAt(q.x, q.z) > 0.3 || normalAt(q.x, q.z, _v1).y < 0.8 || Math.abs(q.x) > WORLD.play - 100 || foe(q.x, q.z)) continue; return { x: q.x, z: q.z, r: 20, to: p };
+  }
+  return _brFront(side);
+};
 const _brSlot = spawnSlot;
 spawnSlot = function (side, sl, noTroops) {
   if (!WAR.on || sl.kind === 'air') return _brSlot(side, sl, noTroops);
