@@ -28,7 +28,7 @@ function rsDose(T) {
   const K = foK(), B = PL.body; if (!K || !B || !B.alive || MISSION.ended || K.over) return;
   const safe = MISSION.t - (K.spawnT ?? 0) < 10 || CHEAT.god, V = PL.veh || PL.ride, p = V ? V.pos : B.pos; let z = 0;
   if (!(V && isAir(V) && V.pos.y - heightAt(V.pos.x, V.pos.z) > 150)) for (const q of K.zones || []) z = Math.max(z, (1 - Math.hypot(q.x - p.x, q.z - p.z) / NK.radR) * Math.min(1, q.t / 40));
-  const lv = V ? 0 : FO.lv || 0, inn = safe ? 0 : FO.k * 0.12 * (PL.mask ? 0.35 : 1) + Math.max(0, PL.dust - 0.1) * 0.022 + z * 0.17 * (V ? 0.2 : FO_IN[lv]);
+  const lv = V ? 0 : FO.lv || 0, inn = safe ? 0 : FO.k * 0.12 * (PL.mask ? 0.35 : 1) + Math.max(0, PL.dust - 0.1) * 0.022 + z * 0.17 * (V ? 0.2 : FO_IN[lv]) + (K.aft ? EX.rad : 0);
   const ar = arOn(B); arTick(B, T); PL.rad = Math.min(9, (PL.rad || 0) + inn * (ar ? AR.half : 1) * T); const c = Math.min(B.rsCure || 0, (ar ? AR.fast : 0.08) * T); if (c) { B.rsCure -= c; PL.rad -= c; }
   if (inn < 0.002) PL.rad -= 0.0035 * T; PL.rad = Math.max(0, PL.rad);
   PL.sick = PL.sick || 0; PL.sick += clamp(PL.rad - PL.sick, -(ar ? 0.16 : 0.08) * T, 0.055 * T);   // it shows up later than the dose

@@ -127,11 +127,11 @@ const _wdKill = kill; kill = function (u, from, kind) { const was = u.alive; if 
 const _wdBlast = blast;
 blast = function (p, size, radius, dmg, from, kind = 'blast') {
   const c = V3().copy(p), r = _wdBlast(p, size, radius, dmg, from, kind); if (kind !== 'blast' || dmg < 60 || radius > 90 || size > 14) return r;
-  const N = clamp(dmg * 3.2, 200, 1900), R = Math.min(60, radius * 2.6), o = V3(c.x, c.y + 0.5, c.z), cd = camera.position.distanceTo(c);
+  const N = GND.fr ? GND.fr[0] : clamp(dmg * 3.2, 200, 1900), R = GND.fr ? GND.fr[1] : Math.min(60, radius * 2.6), o = V3(c.x, c.y + 0.5, c.z), cd = camera.position.distanceTo(c);
   for (const u of [...UNITS]) {
     if (!wdMan(u) || !u.alive || u.inVeh) continue; const e = unitCenter(u, V3()), d = e.distanceTo(o); if (d > R || d < 1.5) continue;
     const A = u.prone ? 0.14 : u.crouch ? 0.34 : 0.6; let n = N * A / (12.57 * d * d); n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0); if (!n || !losClear(o, e) || knSafe(u.pos)) continue; const dir = e.sub(o).normalize();
-    for (let i = Math.min(3, n); i > 0 && u.alive; i--) { WD.h = { u, at: wdAim(u, dir), dir, frag: 1 }; damage(u, rand(7, 20), 'bullet', from, 'body', dir); WD.h = null; }
+    for (let i = Math.min(3, n); i > 0 && u.alive; i--) { WD.h = { u, at: wdAim(u, dir), dir, frag: 1 }; damage(u, rand(7, 20) * (GND.fr ? GND.fr[2] : 1), 'bullet', from, 'body', dir); WD.h = null; }
     if (u.isPlayer) SND.crack(camera.position);
   }
   if (cd < 140) for (let i = cd < 60 ? 16 : 7; i > 0; i--) {   // hot steel flies apart, dust jumps where it strikes
@@ -149,13 +149,13 @@ function wdNeed(u) {   // what this man needs first
 const wdShard = u => { let b = null; for (const w of u.wd || []) if (w.st === 'open' && (!b || w.bleed > b.bleed)) b = w; return b && b.frag && !b.out ? b : null; };
 function wdApply(u, what) {
   if (what === 'adr') return wdRaise(u); if (!u.alive) return;
-  if (what === 'band' || what === 'bandM') { let b = null; for (const w of u.wd || []) if (w.st === 'open' && (!b || w.bleed > b.bleed)) b = w; if (b) { b.st = 'dressed'; wdShow(u, b); } else if (u.isPlayer && u.brs && u.brs.length) { u.brH = Math.min(40, (u.brH || 0) + (u.buH || 0) * 0.6); u.buH = 0; u.brT = -99; u.brQ = 5; u.brs = []; } if (what === 'bandM') u.hp = Math.min(u.maxHp || 100, u.hp + 20); }
+  if (what === 'band' || what === 'bandM') { let b = null; for (const w of u.wd || []) if (w.st === 'open' && (!b || w.bleed > b.bleed)) b = w; if (b) { b.st = 'dressed'; wdShow(u, b); } else if (u.isPlayer && u.brs && u.brs.length) { u.brH = Math.min(40, (u.brH || 0) + (u.buH || 0) * 0.6); u.buH = 0; u.brT = -99; u.brQ = 3; u.brs = []; } if (what === 'bandM') u.hp = Math.min(u.maxHp || 100, u.hp + 8); }
   else if (what === 'splint' || what === 'splintM') { for (const p in u.wdB || {}) { const B = u.wdB[p]; if (B.st !== 'open') continue; B.st = 'splint'; B.med = what === 'splintM'; B.k = 0; if (p === 'head') skCap(u, B); else if (B.S && !u.isPlayer) { const y = B.S[5][0] === 'l' ? -0.2 : B.low ? -0.12 : -0.15; B.o = wdSplintAdd(B.S[0], B.S[3], y, B.S[5][0] === 'l' ? 0.36 : 0.24, B.med); } break; } }
   else if (what === 'frag') { const b = wdShard(u); if (b) { b.out = true; b.bleed *= 1.15; } } else if (what === 'kon') u.kon = u.kon0 = 0; if (u.isPlayer) WD.rev++;
 }
 function wdDress(u) { for (const w of u.wd || []) if (w.st === 'open') { w.st = 'dressed'; wdShow(u, w); } if (u.wdB) for (const p in u.wdB) wdApply(u, 'splintM'); }
-// a splinted bone knits: 90 s in the medic's splint, 4 minutes in a home-made one, four times as fast by a field bed
-const WD_KNIT = [240, 90], wdSoft = q => q.k > 0.6 ? 0.4 : 0.7;
+// a splinted bone knits: 7 minutes in the medic's splint, 15 in a home-made one, four times as fast by a field bed
+const WD_KNIT = [900, 420], wdSoft = q => q.k > 0.6 ? 0.4 : 0.7;
 function wdKnit(u, T) {
   for (const p in u.wdB || {}) {
     const q = u.wdB[p]; if (q.st !== 'splint') continue; q.k = (q.k || 0) + T / WD_KNIT[q.med ? 1 : 0] / (p === 'head' ? 1.6 : 1) * (WD.t - (u.bedAt ?? -9) < 1.2 ? 4 : 1); if (q.k < 1) continue;
@@ -326,9 +326,9 @@ updatePlayer = function (dt) {
     // the bleeding itself: bleed.js
     // health does not come back by itself: a medic, the medic's bag or a field bed
   }
-  if (B.brH > 0 && WD.t - B.brT > 4) { const k = Math.min(B.brH, dt * 0.6 * (B.brQ || 1)); B.brH -= k; B.hp = Math.min(B.maxHp || 100, B.hp + k); if (B.brH <= 0) { B.brs = (B.brs || []).filter(q => q.k !== 'bruise'); WD.rev++; } }
+  if (B.brH > 0 && WD.t - B.brT > 4) { const k = Math.min(B.brH, dt * 0.06 * (B.brQ || 1)); B.brH -= k; B.hp = Math.min(B.maxHp || 100, B.hp + k); if (B.brH <= 0) { B.brs = (B.brs || []).filter(q => q.k !== 'bruise'); WD.rev++; } }
   if (B.brs && B.brs.length && B.hp >= (B.maxHp || 100) - 0.5) { B.brs = []; WD.rev++; }
-  if (B.wd && B.hp >= (B.maxHp || 100) - 0.5 && !F.open && B.wd.length && WD.t - Math.max(...B.wd.map(w => w.t)) > 60) { B.wd.shift(); WD.rev++; }   // an old wound closes
+  if (B.wd && B.hp >= (B.maxHp || 100) - 0.5 && !F.open && B.wd.length && WD.t - Math.max(...B.wd.map(w => w.t)) > 600) { B.wd.shift(); WD.rev++; }   // an old wound closes
   if (PL.veh && PL.bandT > 0) { if (Math.abs(PL.veh.speed || 0) > 3) { PL.bandT = 0; PL.act = null; HUD.msg(Lx({ ru: 'Перевязка сорвалась: машина едет', uk: 'Перев’язка зірвалася: машина їде', en: 'The bandage slipped: the machine is moving' })); } else if ((PL.bandT -= dt) <= 0) wdHealDone(); }
   if (PL.act && PL.bandT > 0 && PL.act.u !== B && PL.act.u.pos.distanceTo(B.pos) > 3.4) { PL.bandT = 0; PL.act = null; }
   if (PL.act && PL.bandT > 0 && !PL.veh && PL.act.u === B) { const up = 1 - PL.bandT / PL.act.T, y = B.pos.y + 0.98; if (camera.position.y < y) camera.position.y = lerp(camera.position.y, y, Math.min(1, up * 7, (1 - up) * 9)); }   // he sits up to see to himself
@@ -403,9 +403,9 @@ function wdBedIn(D, b, y0) {
 const _wdGone = digRemove; digRemove = function (D) { _wdGone(D); WD.beds = WD.beds.filter(q => q !== D); if (!DIG.list.includes(D)) for (const q of WD.beds.filter(q => q.host === D)) { DIG.list.splice(DIG.list.indexOf(q), 1); digRemove(q); } };
 function wdBeds() {   // twice a second: whoever is by a bed gets better
   for (const D of WD.beds) for (const u of UNITS) {
-    if (!wdMan(u) || !u.alive || u.inVeh || u.mirror || u.remote || Math.hypot(u.pos.x - D.x, u.pos.z - D.z) > 2.2 || Math.abs(u.pos.y - groundH(D.x, D.z) + (D.host ? D.d : 0)) > 1.4) continue; const t = u.bedT = (u.bedT || 0) + 0.5; u.bedAt = WD.t; u.hp = Math.min(u.maxHp || 100, u.hp + 2.5); if (u.kon) wdKonDown(u, 0.5);   // on top of what passes by itself: ten minutes here instead of twenty
+    if (!wdMan(u) || !u.alive || u.inVeh || u.mirror || u.remote || Math.hypot(u.pos.x - D.x, u.pos.z - D.z) > 2.2 || Math.abs(u.pos.y - groundH(D.x, D.z) + (D.host ? D.d : 0)) > 1.4) continue; const t = u.bedT = (u.bedT || 0) + 0.5; u.bedAt = WD.t; u.hp = Math.min(u.maxHp || 100, u.hp + 0.25); if (u.kon) wdKonDown(u, 0.5);   // on top of what passes by itself: ten minutes here instead of twenty
    
-    if (t % 3 !== 0) continue; const n = wdNeed(u); if (n && n !== 'kon') wdApply(u, n === 'splint' ? 'splintM' : n); else if (u.wd && u.wd.length) wdOff(u.wd.shift()); if (u.isPlayer) WD.rev++;
+    if (t % 6 !== 0) continue; const n = wdNeed(u); if (n && n !== 'kon') wdApply(u, n === 'splint' ? 'splintM' : n); else if (t % 90 === 0 && u.wd && u.wd.length) wdOff(u.wd.shift()); else continue; if (u.isPlayer) WD.rev++;
   }
 }
 
@@ -419,7 +419,7 @@ updateMan = function (u, dt) {
   const J = u.mjob; if (!J) return _wdUnit(u, dt); const p = J.u, gone = !wdBot(u) || u.kb || !UNITS.includes(p) || (J.adr ? p.alive || WD.t - p.wdDead > WD.back + (J.T > 0 ? 4 : 0) : !p.alive || !wdNeed(p)) || (J.t += dt) > 20 || u.hitT < 0.5 && !J.T;
   if (gone) { u.mjob = null; p.wdBy = null; return _wdUnit(u, dt); }
   u.hitT = (u.hitT ?? 99) + dt; const d = Math.hypot(p.pos.x - u.pos.x, p.pos.z - u.pos.z);
-  if (d > 1.35) { walkTo(u, p.pos.x, p.pos.z, 4.6, dt); u.crouch = false; u.yaw = angLerp(u.yaw, u.moveYaw || 0, Math.min(1, dt * 8)); } else { u.spd = 0; u.crouch = true; u.yaw = angLerp(u.yaw, Math.atan2(-(p.pos.x - u.pos.x), -(p.pos.z - u.pos.z)), Math.min(1, dt * 8)); if ((J.T += dt) > 2.6) { u.mjob = null; p.wdBy = null; if (J.adr) { u.adr--; wdRaise(p); } else { wdDress(p); p.hp = Math.max(p.hp, 60); if (p.isPlayer) { WD.rev++; HUD.msg(Lx({ ru: 'Медик тебя перевязал', uk: 'Медик тебе перев’язав', en: 'The medic has dressed your wounds' })); } } } }
+  if (d > 1.35) { walkTo(u, p.pos.x, p.pos.z, 4.6, dt); u.crouch = false; u.yaw = angLerp(u.yaw, u.moveYaw || 0, Math.min(1, dt * 8)); } else { u.spd = 0; u.crouch = true; u.yaw = angLerp(u.yaw, Math.atan2(-(p.pos.x - u.pos.x), -(p.pos.z - u.pos.z)), Math.min(1, dt * 8)); if ((J.T += dt) > 2.6) { u.mjob = null; p.wdBy = null; if (J.adr) { u.adr--; wdRaise(p); } else { wdDress(p); p.hp = Math.max(p.hp, Math.min(p.maxHp || 100, p.hp + 8), 30); if (p.isPlayer) { WD.rev++; HUD.msg(Lx({ ru: 'Медик тебя перевязал', uk: 'Медик тебе перев’язав', en: 'The medic has dressed your wounds' })); } } } }
   u.root.position.copy(u.pos); u.root.rotation.y = u.yaw; u.root.visible = true; if (camera.position.distanceToSquared(u.pos) < 4e4) { animSoldier(u.m, dt, u.spd, u.crouch, -0.5, false, false); if (J.T > 0 && u.m.arms) { const b = Math.sin(J.T * 9) * 0.25; u.m.arms[0].sh.rotation.set(0.7 + b, 0, 0.2); u.m.arms[1].sh.rotation.set(0.7 - b, 0, -0.2); u.m.arms.forEach(a => a.el.rotation.set(0.7, 0, 0)); } }
 };
 function wdMedics() {

@@ -77,7 +77,7 @@ const bnFirst = n => n === 'frag' || n === 'splint' || n === 'adr';
 const _brnNeed = wdNeed; wdNeed = function (u) { const n = _brnNeed(u); return u.alive && !bnFirst(n) && n !== 'band' && bnWorst(u) && !(u.bnF > 0) ? 'band' : n; };
 const _brnApply = wdApply; wdApply = function (u, what) {
   const b = (what === 'band' || what === 'bandM') && u.alive && !wdOpen(u) && bnWorst(u); if (!b) return _brnApply(u, what);
-  b.st = 'dressed'; bnShow(u, b); if (what === 'bandM') u.hp = Math.min(u.maxHp || 100, u.hp + 12); if (u.isPlayer) WD.rev++;
+  b.st = 'dressed'; bnShow(u, b); if (what === 'bandM') u.hp = Math.min(u.maxHp || 100, u.hp + 5); if (u.isPlayer) WD.rev++;
 };
 const _brnDress = wdDress; wdDress = function (u) { _brnDress(u); for (const b of u.bn || []) if (b.st === 'open' && b.h >= BRN.n2) { b.st = 'dressed'; bnShow(u, b); } };
 const _brnClear = wdClear; wdClear = function (u) { for (const b of u.bn || []) wdOff(b); u.bn = []; u.bnF = 0; _brnClear(u); };
@@ -92,7 +92,7 @@ function bnTime(u, T) {
   if (!u.bn || !u.bn.length) return; const bed = WD.t - (u.bedAt ?? -9) < 1.2, wet = bnWet(u); let drain = 0;
   for (let i = u.bn.length - 1; i >= 0; i--) {
     const b = u.bn[i], d = bnDeg(b), op = b.st === 'open'; if (op && d > 1) drain += d > 2 ? 0.3 : 0.08; if (wet && op && (b.cool || 0) < 0.2) { b.cool = (b.cool || 0) + 0.012 * T; b.h -= 0.012 * T; }
-    if (!(u.bnF > 0) && (!op || d < 2)) b.h -= (op ? 0.0028 : d > 2 ? 0.0009 : 0.0016) * (bed ? 6 : 1) * T; if (b.h <= 0.005 || !op && b.h < 0.06) { wdOff(b); u.bn.splice(i, 1); if (u.isPlayer) WD.rev++; continue; }
+    if (!(u.bnF > 0) && (!op || d < 2)) b.h -= (op ? 0.0009 : d > 2 ? 0.0003 : 0.0005) * (bed ? 4 : 1) * T; if (b.h <= 0.005 || !op && b.h < 0.06) { wdOff(b); u.bn.splice(i, 1); if (u.isPlayer) WD.rev++; continue; }
     if (op) bnShow(u, b); if (u.isPlayer && b.kd !== d) { b.kd = d; WD.rev++; }
   }
   drain = Math.min(0.7, drain); if (drain && (u.hp > 20 || drain > 0.29)) bnHurt(u, drain * T);

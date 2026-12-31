@@ -133,9 +133,9 @@ const _afPlayer = foPlayer;
 foPlayer = function (K, T) {
   if (!K.aft) return _afPlayer(K, T); const B = PL.body; if (!B || !B.alive) { FO.k = 0; return; } PL.hasMask = true;
   const V = PL.veh || PL.ride, shut = V && afTank(V), lv = FO.lv = V ? 0 : foLevel(B.pos), roof = lv || !V && foRoof(B), wet = K.rain.k > 0.4 && !roof && !shut, m = PL.mask, safe = MISSION.t - K.spawnT < 10 || CHEAT.god; AF.wet = wet; AF.in = !!(roof || shut);
-  const d = (shut ? 0 : lv ? FO_IN[lv] : roof ? 0.25 : 1) * (exClear() ? 0 : exDust()); FO.k = safe ? 0 : d * (m ? 0.02 : 0.35) + (wet ? m ? 0.4 : 0.6 : 0);
+  const d = (shut ? 0 : lv ? FO_IN[lv] : roof ? 0.25 : 1) * (exClear() ? 0 : exDust()); EX.rad = safe ? 0 : exRad((V || B).pos) * (shut ? 0.3 : lv ? FO_IN[lv] : roof ? 0.6 : 1); FO.k = safe ? 0 : d * (m ? 0.02 : 0.35) + (wet ? m ? 0.4 : 0.6 : 0);
   PL.dust = clamp(PL.dust + (wet && !safe ? 0.008 : -0.004) * T, 0, 1);
-  if (AU.ctx) for (let i = 0; i < (d * 3 + (wet ? 9 : 0)) * T * 2; i++) burst(AU.master, anow() + Math.random() * T, 'highpass', 3500, 1, 0.012, 0.14, 0.001);
+  if (AU.ctx) for (let i = 0; i < (d * 3 + EX.rad * 700 + (wet ? 9 : 0)) * T * 2; i++) burst(AU.master, anow() + Math.random() * T, 'highpass', 3500, 1, 0.012, 0.14, 0.001);
   if (safe) return; const hurt = d * (m ? 0 : 1.6) + (wet ? m ? 1.3 : 2.2 : 0); if (wet && !(AF.bt > GAME.t)) { AF.bt = GAME.t + 12; HUD.warn(afT('burn')); }
   if (hurt) { B.hp -= hurt * T; if (B.hp <= 0) kill(B, null, 'blast'); }
 };
@@ -161,7 +161,7 @@ const _afNk = nkHud;
 nkHud = function () {
   const K = MISSION.nk; if (!K.aft) return _afNk(); const R = K.rain, t = Math.max(0, Math.ceil(R.t)), c = Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); let h = `<span style="color:#d8b850">☢ ${afT('title')}</span>`;
   if (R.on) h += `<div style="color:${AF.in ? '#8fdc8f' : '#ff5a3c'}">${afT('now')} ${c} · ${afT(AF.in ? 'safe' : 'hide')}</div>`; else if (R.t < 60) h += `<div style="color:${R.t < AF.warn && !AF.in ? '#ff8a3c' : '#e8cd50'}">${afT('in')} ${c}</div>`;
-  h += `<div style="opacity:.8">${Lx(EX_TX.dust)}: ${Math.round(exDust() * 100)}%</div>`; if (!PL.mask && !exClear()) h += `<div style="color:#ff8a3c">${afT('mask')}</div>`; if (h !== K.h) { nkBox.innerHTML = h; K.h = h; } nkBox.style.display = 'block';
+  h += `<div style="opacity:.8">${Lx(EX_TX.dust)}: ${exClear() ? 0 : Math.round(exDust() * 100)}%${exClear() ? '' : ' · ' + Lx(EX_TX.left).replace('%', (EX.days * (1 - exAge(K))).toFixed(1))}</div><div style="color:${EX.rad > 0.002 ? '#ff8a3c' : EX.rad > 0.0004 ? '#e8cd50' : '#8fdc8f'}">☢ ${Lx(EX_TX.rad)}: ${(EX.rad * 3600).toFixed(EX.rad > 0.0027 ? 0 : 1)} ${Lx(EX_TX.gh)} · ${Lx(EX_TX.end)}</div>`; if (!PL.mask && !exClear()) h += `<div style="color:#ff8a3c">${afT('mask')}</div>`; if (h !== K.h) { nkBox.innerHTML = h; K.h = h; } nkBox.style.display = 'block';
 };
 
 // the sky takes no fog: a brown shell the colour of the haze hides it

@@ -3,15 +3,17 @@
 // After the nuclear war the men live underground: every squad has its own dugout, three floors deep, with a pool beside the way in.
 // Now and then five of them go up, take or scout a point and come back; if one of their tanks is left they ride on its armour.
 // Back home they wash the dust off one after the other, go down and are treated: some masks leak and those men fall ill.
-// The dust itself settles little by little; rain takes it down four times as fast.
-const EX = { n: 5, max: 7, near: 1, life: 1500, low: 0.06, T: {}, tick: 0, out: [], den: 0 };
+// The dust itself hangs for five days of the game; the radiation of the ground stays until the battle is over.
+const EX = { n: 5, max: 7, near: 1, days: 5, rad: 0, low: 0.06, T: {}, tick: 0, out: [], den: 0 };
 const EX_TX = {
   go: { ru: 'Экспедиция из 5 бойцов выходит на поверхность', uk: 'Експедиція з 5 бійців виходить на поверхню', en: 'An expedition of 5 men is going up' }, tank: { ru: 'Экспедиция из 5 бойцов идёт с танком', uk: 'Експедиція з 5 бійців іде з танком', en: 'An expedition of 5 men is going out with a tank' },
-  back: { ru: 'Экспедиция вернулась: мыться и вниз!', uk: 'Експедиція повернулась: митися й униз!', en: 'The expedition is back: wash and get below!' }, fell: { ru: 'Пыль осела, противогаз можно снять', uk: 'Пил осів, протигаз можна зняти', en: 'The dust has settled, the mask can come off' }, dust: { ru: 'Пыль в воздухе', uk: 'Пил у повітрі', en: 'Dust in the air' },
+  back: { ru: 'Экспедиция вернулась: мыться и вниз!', uk: 'Експедиція повернулась: митися й униз!', en: 'The expedition is back: wash and get below!' }, fell: { ru: 'Пыль осела, противогаз можно снять. Радиация осталась: наверху не задерживайся', uk: 'Пил осів, протигаз можна зняти. Радіація лишилася: нагорі не затримуйся', en: 'The dust has settled, the mask can come off. The radiation is still there: do not stay up long' }, dust: { ru: 'Пыль в воздухе', uk: 'Пил у повітрі', en: 'Dust in the air' }, left: { ru: 'осядет через % сут.', uk: 'осяде за % діб', en: 'settles in % days' }, rad: { ru: 'Радиация', uk: 'Радіація', en: 'Radiation' }, gh: { ru: 'Гр/ч', uk: 'Гр/год', en: 'Gy/h' }, end: { ru: 'до конца боя', uk: 'до кінця бою', en: 'until the battle ends' },
 };
 // ---- the dust settles ----
-const exDust = () => { const K = foK(); return K && K.aft ? Math.max(EX.low, (1 - Math.min(1, (K.sd || 0) / EX.life)) ** 1.3) : 0; };   // 1: just after the bomb
-const exClear = () => exDust() < 0.15;
+const exDust = () => { const K = foK(); return K && K.aft ? Math.max(EX.low, 1 - exAge(K) ** 2.2) : 0; };   // 1: just after the bomb
+const exAge = K => Math.min(1, (K.sd || 0) / (EX.days * foLife())), exClear = () => { const K = foK(); return !(K && K.aft) || exAge(K) >= 1; };
+// ---- the ground itself shines till the end of the battle: grays a second in the open, some places worse than others; a mask does not help ----
+const exRad = p => 0.003 * (1 + 0.5 * Math.sin(p.x * 0.011 + 1) * Math.sin(p.z * 0.009));
 // ---- who is out ----
 const exOut = u => !!(u.squad && u.squad.ex);
 const exSwap = f => function (...a) { if (!afOn()) return f.apply(this, a); const L = WAR.sq; WAR.sq = EX.out; try { return f.apply(this, a); } finally { WAR.sq = L; } };   // whoever sits below is neither seen nor hit from afar
@@ -148,15 +150,15 @@ EX.deck = 1.3;
 // ---- illness and treatment ----
 function exHealth() {
   for (const u of UNITS) {
-    if (!wdBot(u)) continue; if (exOut(u) && !afDry(u)) { u.rad = Math.min(5, (u.rad || 0) + foDose(u.pos) * (u.afLeak ? 0.011 : 0.0012) * (arOn(u) ? AR.half : 1)); continue; }
-    if (!u.ai.sh || u.ai.sh.st !== 'sit') continue; if (u.hp < 100) u.hp = Math.min(100, u.hp + 0.5);
+    if (!wdBot(u)) continue; if (exOut(u) && !afDry(u)) { u.rad = Math.min(5, (u.rad || 0) + Math.max(0.0006, foDose(u.pos) * (u.afLeak ? 0.011 : 0.0012)) * (arOn(u) ? AR.half : 1)); continue; }
+    if (!u.ai.sh || u.ai.sh.st !== 'sit') continue; if (u.hp < 100) u.hp = Math.min(100, u.hp + 0.15);
     if (wdNeed(u) === 'rad') { if ((u.afIll = (u.afIll || 0) + 1) > 25 && !u.wdBy) { u.afIll = 0; wdApply(u, 'rad'); } } else u.afIll = 0;   // the medic of the floor comes first; without one he takes the tablets himself
   }
 }
 const _exMis = updateMission;
 updateMission = function (dt) {
   _exMis(dt); const M = MISSION, K = foK(); if (!K || !K.aft || M.ended) { if (EX.out.length) EX.out = []; return; }
-  K.sd = (K.sd || 0) + dt * (1 + 3 * K.rain.k); K.booms = 6 * exDust(); if (exClear() && !K.fell) { K.fell = true; HUD.radio(Lx(EX_TX.fell)); }
+  K.sd = (K.sd || 0) + dt; K.booms = 6 * exDust(); if (exClear() && !K.fell) { K.fell = true; HUD.radio(Lx(EX_TX.fell)); }
   if ((EX.tick -= dt) > 0) return; EX.tick = 1; if (MP.client) { EX.out = WAR.sq.filter(q => q.ex); return; }
   EX.out = WAR.sq.filter(q => q.ex); for (const q of EX.out) exStep(q); EX.out = WAR.sq.filter(q => q.ex); exHealth(); if (!WAR.on) return;
   for (const s of ['sov', 'muj']) { K.exT = K.exT || { sov: rand(45, 80), muj: rand(45, 80) }; if ((K.exT[s] -= 1) > 0) continue; K.exT[s] = rand(35, 70); if (!afWet() && EX.out.filter(q => q.side === s).length < EX.max) exLaunch(s); }

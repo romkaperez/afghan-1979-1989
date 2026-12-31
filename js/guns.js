@@ -266,6 +266,14 @@ function vdvHead(o) {
   // the gaiter: a knitted tube in folds from the nose down into the collar
   const T = [[0.103, -0.03], [0.1055, -0.042], [0.1045, -0.055], [0.1015, -0.074], [0.096, -0.09], [0.0935, -0.104], [0.0945, -0.118], [0.09, -0.132], [0.094, -0.146], [0.088, -0.158]].reverse(), g = new THREE.LatheGeometry(T.map(([r, y]) => new THREE.Vector2(r, y)), 26), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getX(i), -P.getZ(i)), q = 1 + 0.018 * Math.sin(a * 5 + P.getY(i) * 90) + 0.012 * Math.sin(a * 11 - P.getY(i) * 60); P.setX(i, P.getX(i) * q * 0.94); P.setZ(i, P.getZ(i) * q * 1.04); } g.computeVertexNormals(); part(head, g, buff, 0, 0, -0.006);
   for (const [y, r, q] of [[-0.032, 0.103, 0.1], [-0.087, 0.0975, -0.16], [-0.118, 0.094, 0.12], [-0.143, 0.092, -0.08]]) { const t = new THREE.TorusGeometry(r, 0.0052, 7, 26); t.rotateX(Math.PI / 2); t.scale(0.94, 1, 1.04); part(head, t, buff, 0, y, -0.006, q); }
+  // the respirator over it: a rubber half-mask with two filter boxes and a valve, straps round the neck and the back of the head
+  const rub = smat(0x2f332e, 0.72), can = smat(0x59604a, 0.6), cup = new THREE.SphereGeometry(1, 20, 14); { const A = cup.attributes.position; for (let i = 0; i < A.count; i++) { const y = A.getY(i); A.setX(i, A.getX(i) * (y > 0 ? 1 - 0.5 * y : 1 - 0.15 * y * y)); } cup.scale(0.062, 0.058, 0.05); cup.computeVertexNormals(); } part(head, cup, rub, 0, -0.082, -0.098);
+  { const t = new THREE.TorusGeometry(0.056, 0.0055, 7, 24); t.scale(1, 0.98, 1); part(head, t, rub, 0, -0.084, -0.1, -0.06); }
+  for (const s of [-1, 1]) {
+    const c = grp(head, s * 0.05, -0.096, -0.128); c.rotation.set(0.12, -s * 0.62, 0); const cy = (r, l, m, z) => { const q = CYL(r, r, l, 18); q.rotateX(Math.PI / 2); part(c, q, m, 0, 0, z); }; cy(0.022, 0.024, rub, 0.012); cy(0.031, 0.026, can, -0.01); cy(0.0325, 0.004, blk, -0.022); cy(0.0325, 0.004, blk, 0.002); cy(0.024, 0.003, met, -0.0245);
+    gnRope(head, [[s * 0.054, -0.07, -0.108], [s * 0.098, -0.06, -0.05], [s * 0.1, -0.055, 0.03], [s * 0.05, -0.05, 0.103], [0, -0.05, 0.113]], 0.005, blk); gnRope(head, [[s * 0.05, -0.105, -0.106], [s * 0.093, -0.112, -0.045], [s * 0.094, -0.118, 0.03], [s * 0.045, -0.122, 0.092], [0, -0.123, 0.1]], 0.005, blk);
+  }
+  { const q = CYL(0.015, 0.017, 0.014, 16); q.rotateX(Math.PI / 2); part(head, q, blk, 0, -0.112, -0.143, 0.35); const w = CYL(0.0115, 0.0115, 0.004, 14); w.rotateX(Math.PI / 2); part(head, w, met, 0, -0.1145, -0.151, 0.35); }
 }
 { const f = manMore; manMore = function (o) { f(o); if (o.look.hat === 'vdv') vdvHead(o); }; }
 

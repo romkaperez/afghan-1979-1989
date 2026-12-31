@@ -110,7 +110,7 @@ function spawnPlayer(side, x, z, yaw, L = null) {
   const S = priSpec();
   PL.body = addMan(side, x, z, S.ai || 'ak', {}, { camo: L.camo, hat: C.hat, ghillie: (CAMO[L.camo] && CAMO[L.camo].ghillie) || C.ghillie }); PL.body.isPlayer = true; PL.body.root.visible = false; PL.body.ai = null;
   PL.body.hp = PL.body.maxHp = C.hp || 100; PL.spdK = (C.spd || 1) * (S.spd || 1);
-  PL.yaw = yaw; PL.pitch = 0; PL.veh = null; PL.vy = 0; PL.supp = 0; PL.deaf = 0; PL.bandage = 4; PL.grenades = (C.gren ?? 4) + (L.sec === 'none' ? 3 : 0); PL.airT = 30; PL.flares = 8;
+  PL.yaw = yaw; PL.pitch = 0; PL.veh = null; PL.vy = 0; PL.supp = 0; PL.deaf = 0; PL.bandage = 4; grKit(L, side); PL.grenades = (C.gren ?? 4) + (L.sec === 'none' ? 3 : 0); PL.airT = 30; PL.flares = 8;
   ridePurge(); PL.bombN = 1; PL.proneT = false; PL.crouchT = false; PL.swim = false; PL.sel = 'rocket'; PL.airOK = true; PL.lastShot = 9; PL.vis = 1; PL.lockU = null; PL.lockT = 0;
   setupViewModels(side);
 }
@@ -162,10 +162,10 @@ function reload() {
 }
 function finishReload() { const W = PL.weapons[PL.w]; if (!W) return; const full = PL.w === 'pri' ? priSpec().mag : 1, n = Math.min(full - W.mag, W.res); W.mag += n; W.res -= n; }
 function throwGrenade() {
-  if (PL.grenades <= 0 || PL.throwT > 0) return; PL.grenades--; PL.throwT = 0.9;
+  if (PL.throwT > 0) return; if (PL.grenades <= 0) { HUD.msg(Lx(GR_TX.none)); return; } const G = GRN[grCur()]; PL.grenades--; PL.throwT = 0.9;
   const d = V3(0, 0, -1).applyEuler(camera.rotation); d.y += 0.25; d.normalize();
-  launch('grenade', V3().copy(camera.position).addScaledVector(d, 0.5), d.multiplyScalar(17), PL.body);
-  HUD.msg(tr('grenadeOut'));
+  launch(G.t, V3().copy(camera.position).addScaledVector(d, 0.5), d.multiplyScalar(G.v), PL.body);
+  HUD.msg(tr('grenadeOut') + ' ' + Lx(G.n));
 }
 function callAir(mp) {
   if (!PL.airOK) { HUD.msg(tr('noAir')); return; }
