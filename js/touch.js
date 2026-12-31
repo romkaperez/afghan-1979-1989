@@ -131,8 +131,12 @@ body.tch .tList{left:calc(130px + env(safe-area-inset-left))!important;top:62px!
   const b = TCH.box = document.createElement('div'); b.id = 'touch'; b.innerHTML = '<div id="tJ"><b></b><u></u></div><div id="tS"></div><div id="tP"></div><div id="tT"></div><div id="tM"></div>'; document.body.appendChild(b); TCH.st = b.querySelector('#tJ'); TCH.knob = b.querySelector('u');
   const r = TCH.rot = document.createElement('div'); r.id = 'tR'; document.body.appendChild(r);
   for (const [n, f] of [['touchstart', tchStart], ['touchmove', tchMove], ['touchend', tchEnd], ['touchcancel', tchEnd]]) b.addEventListener(n, f, { passive: false });
+  // the mouse presses the same buttons as a finger, or a computer would have no way out of this mode
+  const fake = e => ({ target: e.target, changedTouches: [{ identifier: 'mouse', clientX: e.clientX, clientY: e.clientY, target: e.target }], preventDefault: () => e.preventDefault() }); let held = false;
+  b.addEventListener('mousedown', e => { if (e.button || held) return; held = true; tchStart(fake(e)); }); addEventListener('mousemove', e => { if (held && TCH.on) tchMove(fake(e)); }); addEventListener('mouseup', e => { if (held && !e.button) { held = false; if (TCH.on) tchEnd(fake(e)); } });
   document.addEventListener('visibilitychange', () => { if (TCH.on && document.hidden) { tchFree(); pauseGame(); } });
 }
+addEventListener('keydown', e => { if (TCH.on && e.code === 'Escape' && GAME.state === 'play' && !(typeof RC !== 'undefined' && RC.on)) { tchFree(); pauseGame(); } }, true);   // nothing holds the mouse here, so Esc has to pause by itself
 const tchPx = () => { if (TCH.box) TCH.box.style.setProperty('--px', Math.min(74, Math.max(44, innerHeight * 0.126))); };
 addEventListener('resize', tchPx);
 function tchTick() {
@@ -150,12 +154,14 @@ const _tchLock = lockMouse; lockMouse = function () {
 const _tchCfg = applyCfg; applyCfg = function () { _tchCfg(); if (TCH.on) { RES.base = Math.min(devicePixelRatio, { low: 1.1, mid: 1.5, high: 2 }[CFG.gfx] || 1.1); RES.k = 1; renderer.setPixelRatio(RES.base); renderer.setSize(innerWidth, innerHeight); postSetup(); } };
 function tchSet() {
   const on = tchWant(); if (on === TCH.on) return; if (on) { tchInit(); tchPx(); } TCH.on = on; TCH.was = null; document.body.classList.toggle('tch', on); if (!on) { TCH.box.style.display = 'none'; TCH.rot.style.display = 'none'; }
-  if (on && !CFG.tchV) { CFG.tchV = 1; if (navigator.maxTouchPoints > 0) { CFG.gfx = 'low'; CFG.view = 3; } saveCfg(); } applyCfg();
+  if (on && !CFG.tchV) { CFG.tchV = 1; if (navigator.maxTouchPoints > 0 && !matchMedia('(any-pointer: fine)').matches) { CFG.gfx = 'low'; CFG.view = 3; } saveCfg(); } applyCfg();
 }
 { const d = document.createElement('div'); d.className = 'opt'; const lab = document.createElement('label'), row = document.createElement('div'); row.className = 'row'; row.id = 'sTch'; d.append(lab, row); $('sLang').parentNode.before(d);
   const N = { auto: { ru: 'Сами на телефоне', uk: 'Самі на телефоні', en: 'On a phone' }, on: { ru: 'Всегда', uk: 'Завжди', en: 'Always' }, off: { ru: 'Никогда', uk: 'Ніколи', en: 'Never' } };
   const put = () => { lab.textContent = Lx({ ru: 'Кнопки на экране', uk: 'Кнопки на екрані', en: 'Buttons on the screen' }); for (const b of row.children) { b.textContent = Lx(N[b.dataset.v]); b.classList.toggle('on', b.dataset.v === (CFG.touch || 'auto')); } };
   for (const v in N) { const b = document.createElement('button'); b.dataset.v = v; b.onclick = () => { CFG.touch = v; saveCfg(); tchSet(); put(); }; row.appendChild(b); } const _i = i18n; i18n = function () { _i(); put(); }; put(); }
+{ const b = document.createElement('button'); b.id = 'pTch'; $('pSet').after(b); b.onclick = () => { CFG.touch = 'off'; saveCfg(); tchSet(); i18n(); b.style.display = 'none'; };   // the way back from the pause menu
+  const f = pauseGame; pauseGame = function () { f(); b.textContent = Lx({ ru: 'Убрать кнопки с экрана', uk: 'Прибрати кнопки з екрана', en: 'Remove the on-screen buttons' }); b.style.display = TCH.on && matchMedia('(any-pointer: fine)').matches ? '' : 'none'; }; }
 tchSet();
 
 // ======================= WHICH VIDEO CARD =======================
