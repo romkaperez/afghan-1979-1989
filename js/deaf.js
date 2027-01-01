@@ -10,7 +10,7 @@ const dfCover = () => PL.veh ? isAir(PL.veh) || PL.veh.cls !== 'truck' ? 0.2 : 0
 function dfHear(k) { if (!dfOk() || !(k > 0.002)) return; k *= dfCover(); DF.ear = Math.min(1, DF.ear + k * (1 - DF.ear * 0.5)); if (k > 0.05) DF.hold = Math.max(DF.hold, 1 + k * 6); }
 // ---- what is loud enough ----
 { const f = bwHit; bwHit = function (w, d) { const r = f(w, d), P = bwP(w.W, d); if (P > 3) dfHear(clamp((P - 3) / 38, 0, 1)); return r; }; }   // from 160 dB up
-{ const f = SND.shot; SND.shot = function (p, kind, ...a) { if (p && dfOk()) { const d = camera.position.distanceTo(p); if (kind === 'big') { if (d < 7) dfHear(0.3 * (1 - d / 9)); } else if (d < 3) dfHear(kind === 'mg' ? 0.008 : 0.004); } return f.call(SND, p, kind, ...a); }; }
+{ const f = SND.shot; SND.shot = function (p, kind, ...a) { if (p && dfOk()) { const d = camera.position.distanceTo(p); if (kind === 'big') { if (d < 7) dfHear(0.3 * (1 - d / 9)); } else if (d < 3) dfHear(kind === 'sg' ? 0.02 : kind === 'mg' ? 0.008 : 0.004); } return f.call(SND, p, kind, ...a); }; }
 { const f = SND.cannon; SND.cannon = function (p, ...a) { if (p && dfOk()) { const d = camera.position.distanceTo(p); if (d < 28) dfHear(0.5 * (1 - d / 32)); } return f.call(SND, p, ...a); }; }
 // ---- knocked out ----
 function dfOut(T) {

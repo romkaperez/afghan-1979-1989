@@ -72,7 +72,7 @@ const CHARS = {
     { id: 'mortar', name: { ru: 'Наводчик миномёта', uk: 'Навідник міномета' }, desc: { ru: 'Вместо авиации вызывает миномёт (B) и реактивные снаряды (N), вдвое быстрее.', uk: 'Замість авіації викликає міномет (B) і реактивні снаряди (N), вдвічі швидше.' }, hp: 95, spd: 1, gren: 3, band: 2, hat: 'turban', pri: 'm16', sec: 'none', fastSupport: true },
   ],
 };
-const PRI_CHOICE = { sov: ['ak74', 'aks74u', 'akm', 'rpk', 'pkm', 'svd'], muj: ['m16', 'car15', 'fal', 'm60', 'bur'] };
+const PRI_CHOICE = { sov: ['ak74', 'aks74u', 'akm', 'rpk', 'pkm', 'svd', 'ks23'], muj: ['m16', 'car15', 'fal', 'm60', 'bur', 'r870'] };
 const SEC_CHOICE = ['rpg', 'stinger', 'mines', 'none'];
 const CAMO_CHOICE = { sov: ['afganka', 'butan', 'kzs', 'sand', 'gorka', 'grassg', 'snow'], muj: ['peran', 'brown', 'dark', 'patu', 'sand', 'trophy', 'grassg', 'snow'] };
 const VEH_CHOICE = { sov: ['foot', 't62', 'bmp', 'btr', 'uaz', 'mi24', 'mi8', 'grad', 'podnos', 'su25', 'mig21', 'mig23', 'mig25', 'mig15', 'tu22', 'an12', 'il76'], muj: ['foot', 'm60', 'm113', 'tech', 'jeep', 'mlrs', 'm29', 'ah1', 'uh1', 'f4', 'f86', 'f14', 'b52', 'c130', 'c141'] };
@@ -262,7 +262,7 @@ function bomberRaid(side) {
 
 // ======================= THE BATTLES =======================
 // points are listed from the Soviet end of the map (north, -z) to the mujahideen end (south, +z)
-const INF_MIX = { sov: ['ak', 'ak', 'ak', 'pkm', 'rpg', 'ak', 'svd', 'ak', 'stinger', 'rpg', 'ak', 'pkm'], muj: ['ak', 'ak', 'rpg', 'ak', 'pkm', 'ak', 'rpg', 'bur', 'ak', 'stinger', 'ak', 'pkm'] };
+const INF_MIX = { sov: ['ak', 'ak', 'ak', 'pkm', 'rpg', 'ak', 'svd', 'ak', 'stinger', 'rpg', 'ak', 'pkm', 'sg'], muj: ['ak', 'ak', 'rpg', 'ak', 'pkm', 'ak', 'rpg', 'bur', 'ak', 'stinger', 'ak', 'pkm', 'sg'] };
 const BATTLES = [
   {
     id: 'pass', map: 'pass', own: ['sov', null, 'muj'], tickets: { sov: 280, muj: 280 },

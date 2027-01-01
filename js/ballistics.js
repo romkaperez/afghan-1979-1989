@@ -20,7 +20,7 @@ const blUp = (d, k) => { const L = d.length() || 1; _blU.copy(BL_Y).addScaledVec
 
 function blFix(o, dir, cal, sh) {   // the direction the barrel really takes
   const d = dir.clone(); if (!sh || BL.raw) return d;
-  if (sh.isPlayer) return blUp(d, blDrop(cal, BL.zero) / BL.zero);
+  if (sh.isPlayer) return blUp(d, CAL[cal].pel ? blDrop(cal, 25) / 25 : blDrop(cal, BL.zero) / BL.zero);
   if (sh.kind === 'man') {
     const T = sh.ai && sh.ai.target; if (!T || !T.alive) return blUp(d, blDrop(cal, 100) / 100);
     const c = unitCenter(T, _blC), R = c.distanceTo(o); if (R < 1 || c.sub(o).dot(d) < R * d.length() * 0.985) return blUp(d, blDrop(cal, Math.min(R, 1200)) / Math.max(1, R));
@@ -43,7 +43,7 @@ const BL_Z = [100, 200, 300, 400, 500, 600, 800, 1000];
 const _blKey = playerKey;
 playerKey = function (code) {
   if ((code === 'PageUp' || code === 'PageDown') && GAME.state === 'play' && PL.body && PL.body.alive && !PL.veh && !PL.ride) {
-    if (PL.w !== 'pri') return; const i = clamp(BL_Z.indexOf(BL.zero) + (code === 'PageUp' ? 1 : -1), 0, BL_Z.length - 1); BL.zero = BL_Z[i]; SND.click();
+    if (PL.w !== 'pri' || priSpec().one) return; const i = clamp(BL_Z.indexOf(BL.zero) + (code === 'PageUp' ? 1 : -1), 0, BL_Z.length - 1); BL.zero = BL_Z[i]; SND.click();
     HUD.msg(Lx({ ru: `Прицел: ${BL.zero} м`, uk: `Приціл: ${BL.zero} м`, en: `Sight set to ${BL.zero} m` })); return;
   }
   return _blKey(code);

@@ -6,7 +6,7 @@
 const CF = { t: 0, max: 14, part: 0.3, near: 75, L: new Map(), M: null };
 // the entrance a man is in
 function cfAt(p) { if (!CT.on) return null; for (const b of bldNear(p.x, p.z)) if (b.O && b.room && p.x > b.x0 && p.x < b.x1 && p.z > b.z0 && p.z < b.z1 && p.y > b.y0 && p.y < b.y1 + 3) return b.O; return null; }
-const cfFit = u => u.kind === 'man' && u.alive && u.ai && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.swim && !u.kb && !u.carry && !u.rest && !u.mjob && !u.ai.sh && !u.ai.sap && !(u.gbT > 0) && u.weapon !== 'stinger' && u.ai.mode !== 'follow' && !(u.wdLeg >= 0.7);
+const cfFit = u => u.kind === 'man' && u.alive && u.ai && !u.isPlayer && !u.player && !u.remote && !u.mirror && !u.inVeh && !u.chute && !u.passenger && !u.evac && !u.swim && !u.kb && !u.carry && !u.rest && !u.mjob && !u.ai.sh && !u.ai.sap && !(u.gbT > 0) && u.weapon !== 'stinger' && u.weapon !== 'sg' && u.ai.mode !== 'follow' && !(u.wdLeg >= 0.7);
 const cfW = (O, u, w) => { const p = O.W(O.U + u, w, 0); return [p[0], p[2]]; };
 // the windows of an entrance: s the side (0 the landing), back: into the street behind; key: floor and place
 function cfWins(O) {

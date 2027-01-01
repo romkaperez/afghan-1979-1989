@@ -3,7 +3,7 @@
 // A loud sound (a shell, a cannon, a rocket launcher, a machine gun) comes back from the mountains: separate slaps first, then a long dull tail.
 // The bang itself is duller and softer than before (`AU.loud` in spot(), core.js), and a very close one leaves the ears stopped for a moment.
 // All echoes share one convolver, so a big battle costs the same as a single shot.
-const EH = { boom: 0.62, gun: 0.75, big: 0.6, mg: 0.3, in: null };
+const EH = { boom: 0.62, gun: 0.75, big: 0.6, mg: 0.3, sg: 0.4, in: null };
 function ehIR(C) {   // what the slopes send back in three seconds
   const sr = C.sampleRate, n = Math.floor(sr * 3), b = C.createBuffer(2, n, sr); for (let c = 0; c < 2; c++) {
     const d = b.getChannelData(c), hits = [[0.34, 1], [0.52, 0.55], [0.83, 0.75], [1.21, 0.42], [1.66, 0.34], [2.2, 0.18]].map(([t, a]) => [t + (c ? 0.021 : 0) + Math.random() * 0.03, a * (0.85 + Math.random() * 0.3)]); let lp = 0, l2 = 0;
@@ -19,5 +19,5 @@ const _ehSpot = spot; spot = function (pos, vol, maxD) {
   const free = s.n.free; s.n.free = () => { free(); g.disconnect(); }; return s;
 };
 const ehLoud = (k, f) => function (...a) { const o = AU.loud; AU.loud = typeof k === 'function' ? k(...a) : k; try { return f.apply(SND, a); } finally { AU.loud = o; } };
-SND.boom = ehLoud(EH.boom, SND.boom); SND.cannon = ehLoud(EH.gun, SND.cannon); SND.shot = ehLoud((p, kind) => kind === 'big' ? EH.big : kind === 'mg' ? EH.mg : 0, SND.shot);
+SND.boom = ehLoud(EH.boom, SND.boom); SND.cannon = ehLoud(EH.gun, SND.cannon); SND.shot = ehLoud((p, kind) => kind === 'big' ? EH.big : kind === 'mg' ? EH.mg : kind === 'sg' ? EH.sg : 0, SND.shot);
 const _ehCannon = SND.cannon; SND.cannon = function (pos) { _ehCannon(pos); if (PL.body && PL.body.alive && !PL.veh) { const d = camera.position.distanceTo(pos); if (d < 30) PL.deaf = Math.max(PL.deaf, 1.3 * (1 - d / 40)); } };   // beside a tank that fires

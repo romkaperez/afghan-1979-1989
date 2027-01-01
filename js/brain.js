@@ -8,8 +8,8 @@
 const BR = { t: 0, own: null, M: null, load: null, loadT: -9 };
 const BR_ROLES = ['storm', 'hold', 'push', 'scout'];
 const BR_MIX = {
-  sov: { storm: ['ak', 'ak', 'rpg', 'ak', 'pkm', 'ak', 'rpg', 'ak', 'ak', 'ak'], hold: ['pkm', 'ak', 'ak', 'pkm', 'rpg', 'ak', 'stinger', 'pkm', 'ak', 'ak'], push: ['ak', 'ak', 'pkm', 'ak', 'rpg', 'svd', 'ak', 'ak', 'stinger', 'ak'], scout: ['svd', 'ak', 'svd', 'ak', 'svd', 'pkm'] },
-  muj: { storm: ['ak', 'rpg', 'ak', 'rpg', 'ak', 'ak', 'pkm', 'ak', 'rpg', 'ak'], hold: ['pkm', 'ak', 'rpg', 'ak', 'pkm', 'stinger', 'ak', 'bur', 'ak', 'pkm'], push: ['ak', 'ak', 'rpg', 'ak', 'bur', 'ak', 'pkm', 'ak', 'stinger', 'ak'], scout: ['bur', 'bur', 'ak', 'bur', 'ak', 'stinger'] },
+  sov: { storm: ['ak', 'ak', 'rpg', 'ak', 'pkm', 'sg', 'rpg', 'ak', 'ak', 'ak'], hold: ['pkm', 'ak', 'ak', 'pkm', 'rpg', 'ak', 'stinger', 'pkm', 'ak', 'ak'], push: ['ak', 'ak', 'pkm', 'ak', 'rpg', 'svd', 'ak', 'ak', 'stinger', 'ak'], scout: ['svd', 'ak', 'svd', 'ak', 'svd', 'pkm'] },
+  muj: { storm: ['ak', 'rpg', 'ak', 'rpg', 'ak', 'sg', 'pkm', 'ak', 'rpg', 'ak'], hold: ['pkm', 'ak', 'rpg', 'ak', 'pkm', 'stinger', 'ak', 'bur', 'ak', 'pkm'], push: ['ak', 'ak', 'rpg', 'ak', 'bur', 'ak', 'pkm', 'ak', 'stinger', 'ak'], scout: ['bur', 'bur', 'ak', 'bur', 'ak', 'stinger'] },
 };
 const brRole = () => { const r = Math.random(); return r < 0.36 ? 'storm' : r < 0.58 ? 'hold' : r < 0.9 ? 'push' : 'scout'; };
 const brArms = (side, role, n) => { const L = BR_MIX[side][role], o = Math.floor(Math.random() * L.length); return Array.from({ length: n }, (_, i) => L[(i + o) % L.length]); };

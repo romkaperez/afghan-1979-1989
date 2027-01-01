@@ -245,6 +245,10 @@ function tone(dst, t, type, f0, f1, dur, vol, att = 0.003) {
 }
 const SND = {
   shot(pos, kind = 'ak', near = false) {
+    if (kind === 'sg') {   // a shotgun: a deep, broad thump
+      const s = spot(pos, 2); if (!s) return; burst(s.n, s.t, 'lowpass', 2100, 0.6, 0.36, 1.1); burst(s.n, s.t, 'bandpass', 950, 0.7, 0.1, 0.9, 0.001); tone(s.n, s.t, 'sine', 125, 34, 0.24, 1.1);
+      if (camera.position.distanceTo(pos) > 120) burst(s.n, s.t + 0.15, 'lowpass', 500, 0.5, 1.2, 0.3); return;
+    }
     const s = spot(pos, kind === 'big' ? 3 : kind === 'mg' ? 2 : 1.4); if (!s) return;
     const loud = kind === 'big' ? 1.3 : 1;
     burst(s.n, s.t, 'lowpass', kind === 'big' ? 1400 : 3200, 0.7, kind === 'big' ? 0.5 : 0.22, 0.9 * loud);

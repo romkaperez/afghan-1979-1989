@@ -450,22 +450,30 @@ function blast(p, size, radius, dmg, from, kind = 'blast') {
 }
 
 // ======================= GUNS =======================
-const CAL = { ak: { dmg: 34, kind: 'bullet', sp: 715 }, akm: { dmg: 40, kind: 'bullet', sp: 715 }, svd: { dmg: 95, kind: 'bullet', sp: 830 }, bur: { dmg: 90, kind: 'bullet', sp: 740 }, zu: { dmg: 75, kind: 'hmg', sp: 970, he: 0.6 }, pkm: { dmg: 40, kind: 'bullet', sp: 825 }, hmg: { dmg: 70, kind: 'hmg', sp: 840 }, kpvt: { dmg: 90, kind: 'hmg', sp: 990 }, yakb: { dmg: 60, kind: 'hmg', sp: 860 }, gsh30: { dmg: 110, kind: 'hmg', sp: 870, he: 1.2 }, gsh23: { dmg: 80, kind: 'hmg', sp: 700 } };
+const CAL = { ak: { dmg: 34, kind: 'bullet', sp: 715 }, akm: { dmg: 40, kind: 'bullet', sp: 715 }, svd: { dmg: 95, kind: 'bullet', sp: 830 }, bur: { dmg: 90, kind: 'bullet', sp: 740 }, zu: { dmg: 75, kind: 'hmg', sp: 970, he: 0.6 }, pkm: { dmg: 40, kind: 'bullet', sp: 825 }, hmg: { dmg: 70, kind: 'hmg', sp: 840 }, kpvt: { dmg: 90, kind: 'hmg', sp: 990 }, yakb: { dmg: 60, kind: 'hmg', sp: 860 }, gsh30: { dmg: 110, kind: 'hmg', sp: 870, he: 1.2 }, gsh23: { dmg: 80, kind: 'hmg', sp: 700 },
+  // shotgun shells (shotgun.js): pel balls at once in a cone, dmg of one of them at the muzzle
+  b12: { dmg: 22, kind: 'bullet', sp: 400, pel: 9, cone: 0.0075, range: 130 }, b23: { dmg: 27, kind: 'bullet', sp: 300, pel: 12, cone: 0.015, range: 90 } };
+const shotSnd = cal => CAL[cal] && CAL[cal].pel ? 'sg' : cal === 'pkm' ? 'mg' : 'ak';
 let tracerN = 0;
 // A bullet is a body in flight: it leaves the barrel at its real speed, the air slows it (k, per metre) and it falls, so far away
 // it comes down in an arc and arrives late. Each frame it goes one step on, and what lies on that step is hit.
 // (aiming for the fall and the lead: ballistics.js)
 const BUL = { list: [], g: 9.8, max: 1500 };
-const BUL_K = { ak: 0.0011, akm: 0.0017, svd: 0.0008, bur: 0.0009, pkm: 0.0009, hmg: 0.0005, kpvt: 0.0004, yakb: 0.0005, zu: 0.0005, zur: 0.0005, gsh30: 0.0004, gsh23: 0.0007 };
+const BUL_K = { ak: 0.0011, akm: 0.0017, svd: 0.0008, bur: 0.0009, pkm: 0.0009, hmg: 0.0005, kpvt: 0.0004, yakb: 0.0005, zu: 0.0005, zur: 0.0005, gsh30: 0.0004, gsh23: 0.0007, b12: 0.0066, b23: 0.0085 };
 function fireBullet(o, dir, cal, shooter, spread = 0) {
-  const C = CAL[cal]; if (shooter && PL.body && shooter.side !== PL.side) shooter.spotT = 4;
+  if (shooter && PL.body && shooter.side !== PL.side) shooter.spotT = 4;
+  if (CAL[cal].pel) return sguFire(o, dir, cal, shooter, spread);
   const D = dir.clone(); if (spread) { D.x += rand(-1, 1) * spread; D.y += rand(-1, 1) * spread; D.z += rand(-1, 1) * spread; } D.normalize();
+  const b = bulPut(o, D, cal, shooter);
+  if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu' || cal === 'zur') bulTracer(b);
+}
+function bulPut(o, D, cal, shooter) {
+  const C = CAL[cal];
   // from an aircraft its own speed is added
   const v = D.clone().multiplyScalar(C.sp + (shooter && isAir(shooter) && shooter.vel ? Math.max(0, shooter.vel.dot(D)) : 0));
   const b = { p: o.clone(), v, cal, C, k: BUL_K[cal] || 0.001, sh: shooter, ig: shooter && shooter.inVeh ? shooter.inVeh : shooter, s: 0, far: C.range || 1200, deep: PIT.deep, crack: !(shooter && PL.body && shooter.side !== PL.side), dead: false };
   if (BUL.list.length >= BUL.max) BUL.list.shift().dead = true;
-  BUL.list.push(b);
-  if ((++tracerN) % (cal === 'ak' || cal === 'akm' || cal === 'pkm' ? 3 : 2) === 0 || cal === 'gsh30' || cal === 'zu' || cal === 'zur') bulTracer(b);
+  BUL.list.push(b); return b;
 }
 const _bd = V3();
 function updateBullets(dt) {

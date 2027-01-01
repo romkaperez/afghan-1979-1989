@@ -17,6 +17,9 @@ const WSPEC = {
   fal: { side: 'muj', name: 'FN FAL', cal: 'pkm', rate: 0.1, mag: 20, res: 160, hip: 0.026, aim: 0.0025, kick: 0.019, fov: 46, rel: 2.6, auto: 1, view: 'fal', ai: 'ak' },
   m60: { side: 'muj', name: 'M60', cal: 'pkm', rate: 0.1, mag: 100, res: 300, hip: 0.045, aim: 0.006, kick: 0.013, fov: 48, rel: 5.5, auto: 1, view: 'm60', spd: 0.88, ai: 'pkm' },
   bur: { side: 'muj', name: '«Бур» (Ли-Энфилд)', cal: 'bur', rate: 1.1, mag: 10, res: 60, hip: 0.03, aim: 0.0008, kick: 0.06, fov: 36, rel: 3.5, auto: 0, view: 'bur', ai: 'bur' },
+  // pump shotguns (shotgun.js): one: shells go in one at a time, rel is for one of them
+  ks23: { side: 'sov', name: 'КС-23 (дробовик)', cal: 'b23', rate: 1.15, mag: 4, res: 36, hip: 0.018, aim: 0.003, kick: 0.085, fov: 55, rel: 0.85, auto: 0, one: 1, view: 'ks23', ai: 'sg' },
+  r870: { side: 'muj', name: 'Remington 870 (дробовик)', cal: 'b12', rate: 0.85, mag: 7, res: 49, hip: 0.016, aim: 0.003, kick: 0.06, fov: 55, rel: 0.62, auto: 0, one: 1, view: 'r870', ai: 'sg' },
 };
 // sights for the rifle: fov when aiming (0 = the rifle's own), spread when aiming, a reticle
 const SIGHTS = {
@@ -551,9 +554,9 @@ function updateOnFoot(dt, seat = null) {
       PL.fireT = SP.rate; W.mag--; PL.lastShot = 0;
       const d = V3(0, 0, -1).applyEuler(camera.rotation), o = camera.position.clone();
       fireBullet(o, d, SP.cal, B, PL.spread);
-      const mp = VIEW.pri.muz.getWorldPosition(V3()); muzzleFx(mp, d); SND.shot(o, SP.cal === 'pkm' ? 'mg' : 'ak'); flashLight(mp, 6, 12, 0.05);
+      const mp = VIEW.pri.muz.getWorldPosition(V3()); muzzleFx(mp, d); SND.shot(o, shotSnd(SP.cal)); flashLight(mp, 6, 12, 0.05);
       PL.pitch += SP.kick + Math.random() * SP.kick * 0.5; PL.yaw += rand(-1, 1) * SP.kick * 0.35; PL.recoil = 1; PL.spread += SP.kick * 0.5;
-      if (!SP.auto && SP.rate > 0.8) setTimeout(() => SND.clank(camera.position), 350);   // working the bolt
+      if (!SP.auto && !SP.one && SP.rate > 0.8) setTimeout(() => SND.clank(camera.position), 350);   // working the bolt
     } else if (PL.fireT <= 0) { PL.fireT = 0.3; SND.click(); reload(); }
   }
   PL.lHeld = MOUSE.l;

@@ -120,7 +120,7 @@ RAG.cam = null;
 }; }
 
 // ---- wounded on the ground ----
-Object.assign(STR.ru, { dwKill: 'добить', dwDrag: 'оттащить', dwHow: 'Тащишь раненого · E — отпустить, H — адреналин' }); Object.assign(STR.uk, { dwKill: 'добити', dwDrag: 'відтягти', dwHow: 'Тягнеш пораненого · E — відпустити, H — адреналін' }); Object.assign(STR.en, { dwKill: 'finish him', dwDrag: 'drag him', dwHow: 'Dragging a wounded man · E: let go, H: adrenaline' });
+Object.assign(STR.ru, { dwKill: 'добить', dwDrag: 'оттащить', dwHow: 'Тащишь раненого · E или X — отпустить, H — адреналин' }); Object.assign(STR.uk, { dwKill: 'добити', dwDrag: 'відтягти', dwHow: 'Тягнеш пораненого · E або X — відпустити, H — адреналін' }); Object.assign(STR.en, { dwKill: 'finish him', dwDrag: 'drag him', dwHow: 'Dragging a wounded man · E or X: let go, H: adrenaline' });
 const dwIn = u => !!u.dw && !u.alive && !u.wdOver && WD.t - (u.wdDead ?? -999) < u.dw.T;
 function dwEnd(u, over, net) {   // he is dead now
   if (!u.dw) return; u.dw = null; if (over) { u.wdOver = true; if (!net && netLive()) NET.ev.push(['wf', MP.client ? u.hid : u.id]); } if (RAG.drag && RAG.drag.u === u) dwDrop();
@@ -151,7 +151,7 @@ function dwTick(dt) {
   if (!u || b && b.d !== undefined && b.d < bd) return b; if (u.side === B.side) return u.remote || u.mirror ? b : { kind: 'mission', d: bd, time: 0.7, label: tr('dwDrag'), done: () => dwTake(u) };
   return { kind: 'mission', d: bd, time: 1.1, label: tr('dwKill'), done: () => { if (!dwIn(u)) return; SND.hit(u.pos); const r = rgWake(u); if (r) rgPush(r, 0, 0.5, 0); dwEnd(u, true); } };
 }; }
-function dwTake(u) { const r = rgWake(u); if (!r || u.alive) return; RAG.drag = { u, x: 0, y: 0, z: 0, rx: 1, rz: 0, t: 0 }; PL.zoom = false; PL.crouchT = false; PL.proneT = false; HUD.msg(tr('dwHow')); }
+function dwTake(u) { const r = rgWake(u); if (!r || u.alive) return; const p = r.p; RAG.drag = { u, x: (p[6] + p[9]) / 2, y: (p[7] + p[10]) / 2, z: (p[8] + p[11]) / 2, rx: 1, rz: 0, t: 0 }; /* held where he lies until the player's next step; from zero he was torn away to the middle of the map */ PL.zoom = false; PL.crouchT = false; PL.proneT = false; HUD.msg(tr('dwHow')); }
 function dwDrop() { const D = RAG.drag; RAG.drag = null; if (D && !PL.veh && !PL.ride) VIEW.root.visible = true; }
 { const f = updatePlayer; updatePlayer = function (dt) {
   const D = RAG.drag, B = PL.body; if (!D) return f(dt); const u = D.u; if (!B || !B.alive || u.alive || !u.rg || !UNITS.includes(u) || PL.veh || PL.ride || PL.swim || PL.chute || B.kb || u.pos.distanceTo(B.pos) > 3.2) { dwDrop(); return f(dt); }
@@ -160,6 +160,8 @@ function dwDrop() { const D = RAG.drag; RAG.drag = null; if (D && !PL.veh && !PL
   const p = u.rg.p, sx = (p[6] + p[9]) / 2 - B.pos.x, sz = (p[8] + p[11]) / 2 - B.pos.z, l = Math.hypot(sx, sz) || 1; D.x = B.pos.x + sx / l * 0.62; D.z = B.pos.z + sz / l * 0.62; D.y = B.pos.y + 0.46; let rx = p[9] - p[6], rz = p[11] - p[8]; const q = Math.hypot(rx, rz) || 1; D.rx = rx / q; D.rz = rz / q;
   const r = rgWake(u); if (r) r.lvl = tnUnder(B.pos); u.wdDead = (u.wdDead || 0) + dt * 0.65; u.deadT = 0; VIEW.root.visible = false;   // held, he bleeds slower
 }; }
-{ const f = playerKey; playerKey = function (c) { if (RAG.drag && GAME.state === 'play') { if (c === 'KeyE' || c === 'Space') { if (RAG.drag.t > 0.3) dwDrop(); return; } if (c === 'KeyH') dwDrop(); else if (/^(Digit\d|Key[RGCZFTVQX])$/.test(c)) return; } return f(c); }; }
+{ const f = playerKey; playerKey = function (c) { if (RAG.drag && GAME.state === 'play') { if (c === 'KeyE' || c === 'Space' || c === 'KeyX') { if (RAG.drag.t > 0.3) { dwDrop(); RAG.noJ = c === 'Space'; } return; } if (c === 'KeyH') dwDrop(); else if (/^(Digit\d|Key[RGCZFTVQ])$/.test(c)) return; } return f(c); }; }
+{ const f = updateOnFoot; updateOnFoot = function (...a) { if (!KEY.Space) RAG.noJ = false; if (!RAG.noJ) return f(...a); KEY.Space = false; try { return f(...a); } finally { KEY.Space = true; } }; }   // the press that let him go is not a jump
+{ const f = supPrompt; supPrompt = function (p) { return RAG.drag ? tr('dwHow') : f(p); }; }
 { const f = updateUnits; updateUnits = function (dt) { f(dt); dwTick(dt); rgTick(dt); }; }
 { const f = clearWorld; clearWorld = function () { RAG.L.length = 0; RAG.drag = RAG.cam = null; RAG.hit = null; f(); }; }

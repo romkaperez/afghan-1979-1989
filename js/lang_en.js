@@ -156,7 +156,7 @@ const EN = {
   "Шурави высаживаются у реки!": "The shuravi are landing by the river!", "Держите дорогу, броня не должна пройти.": "Hold the road, the armour must not pass.", "Пошёл! Пошёл! Прыгай, прыгай!": "Go! Go! Jump, jump!", "Прыгай! Прыгай!": "Jump! Jump!",
   "Десант, на выход! Пошли, пошли!": "Troops, out! Go, go!", "Пошли, пошли! За мной!": "Go, go! Follow me!", "Пошёл!": "Go!", "Приехали! Открывай, к бою!": "We're here! Open up, into battle!",
   // weapons and sights
-  "АК-74": "AK-74", "АКС-74У": "AKS-74U", "АКМ": "AKM", "АК-47": "AK-47", "РПК-74": "RPK-74", "ПКМ": "PKM", "СВД": "SVD", "«Бур» (Ли-Энфилд)": "«Bur» (Lee-Enfield)", "«Стрела-2М»": "«Strela-2M»", "ПЗРК «Стрела-2М»": "«Strela-2M» MANPADS",
+  "АК-74": "AK-74", "АКС-74У": "AKS-74U", "АКМ": "AKM", "АК-47": "AK-47", "РПК-74": "RPK-74", "ПКМ": "PKM", "СВД": "SVD", "КС-23 (дробовик)": "KS-23 (shotgun)", "Remington 870 (дробовик)": "Remington 870 (shotgun)", "«Бур» (Ли-Энфилд)": "«Bur» (Lee-Enfield)", "«Стрела-2М»": "«Strela-2M»", "ПЗРК «Стрела-2М»": "«Strela-2M» MANPADS",
   "Штатный": "Iron sights", "Коллиматор": "Red dot", "Коллиматор Aimpoint": "Aimpoint red dot", "ПСО-1 (4×)": "PSO-1 (4×)", "Оптика 4×": "4× scope", "ПОС 8× (снайперский)": "POS 8× (sniper)", "Leupold 8× (снайперский)": "Leupold 8× (sniper)",
   // aircraft and helicopter armament
   "НУРС С-5 ×40, ФАБ-250 ×4, Р-60 ×2": "S-5 rockets ×40, FAB-250 ×4, R-60 ×2", "НУРС С-8 ×40 (мощнее), Р-60 ×2": "S-8 rockets ×40 (stronger), R-60 ×2", "Тяжёлые НУРС С-24 ×8, Р-60 ×2": "Heavy S-24 rockets ×8, R-60 ×2",

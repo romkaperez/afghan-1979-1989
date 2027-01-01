@@ -33,7 +33,7 @@ function spdWarm() {
 // the men of both sides are built behind the loading screen too, several faces for every weapon; in battle they are only copied (detail2.js)
 { const mark = l => { if (l && typeof l === 'object') D2_AI.add(l); return l; }, ai = aiLook, br = brLook; aiLook = (...a) => mark(ai(...a)); brLook = (...a) => mark(br(...a)); }
 function spdMen(war) {
-  const t = performance.now(), W = ['ak', 'ak', 'rpg', 'ak', 'pkm', 'svd', 'ak', 'stinger', 'bur'], R = war ? ['storm', 'hold', 'push', 'scout'] : [undefined]; let k = 0;
+  const t = performance.now(), W = ['ak', 'ak', 'rpg', 'ak', 'pkm', 'svd', 'ak', 'stinger', 'bur', 'sg'], R = war ? ['storm', 'hold', 'push', 'scout'] : [undefined]; let k = 0;
   for (let i = 0; i < 54 && performance.now() - t < 2500; i++) for (const s of ['sov', 'muj']) {
     const w = W[i % W.length]; if (w === 'bur' && s === 'sov') continue; const r = R[(i / 2 | 0) % R.length], n = LODS.length; buildSoldier(s, w, r ? brLook(s, w, r) : aiLook(s, w)); LODS.length = n; k++;
   }
