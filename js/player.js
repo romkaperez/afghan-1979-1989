@@ -943,7 +943,7 @@ function updatePlayer(dt) {
   if (PL.smoke) { PL.smoke.t -= dt; if (PL.smoke.t > 0 && Math.random() < dt * 14) SMOKE.add(PL.smoke.p.x, PL.smoke.p.y + 0.3, PL.smoke.p.z, rand(-0.4, 0.4) + 0.8, rand(1.5, 3), rand(-0.4, 0.4), rand(4, 7), 0.6, 5, 0xc41e1a, 0xd8706a, 0.85, 0, 0.3, -0.05); }
   if (!PL.body.alive) {
     if (PL.ride || PL.chute || PL.armor) ridePurge();
-    const B = PL.body, g = heightAt(B.pos.x, B.pos.z);   // a body in the air falls
+    const B = PL.body, g = rgFloor(B.pos.x, B.pos.z, B.pos.y);   // a body in the air falls, but not through a floor
     if (!PL.veh && !B.inVeh && B.pos.y > g + 0.05) { PL.vy = Math.max((PL.vy || 0) - 9.8 * dt, -55); B.pos.y = Math.max(g, B.pos.y + PL.vy * dt); B.pos.x += B.vel.x * dt; B.pos.z += B.vel.z * dt; B.vel.multiplyScalar(1 - Math.min(1, dt * 0.5)); B.root.position.copy(B.pos); } camera.position.y = lerp(camera.position.y, PL.body.pos.y + 0.3, Math.min(1, dt * 3)); camera.rotation.z = lerp(camera.rotation.z, 1.2, dt * 2); return; }
   if (PL.ride) updateRide(dt); else if (PL.veh) updateInVeh(dt); else if (PL.armor) updateArmor(dt); else updateOnFoot(dt);
   // shake

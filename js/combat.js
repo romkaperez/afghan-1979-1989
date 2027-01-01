@@ -137,7 +137,9 @@ function damage(u, amount, kind, from, part = 'body', dir = null) {
   else dmg *= ARMF[kind] ? ARMF[kind][u.arm] : 1;
   if (dmg <= 0) return;
   u.hp -= dmg; u.lastHit = from; u.hitT = 0;
-  if (u.ai) { u.ai.alert = 3; if (from && from.alive !== undefined && !u.ai.target && enemyOf(u, from)) u.ai.target = from; }
+  if (u.ai) { u.ai.alert = 3; if (from && from.alive !== undefined && !u.ai.target && enemyOf(u, from)) {   // hit: he knows the side it came from, but shoots only at what he sees
+    if (losClear(unitEye(u, V3()), unitCenter(from, V3()))) u.ai.target = from; else if (u.kind === 'man' && !u.inVeh) u.yaw = angLerp(u.yaw, Math.atan2(-(from.pos.x - u.pos.x), -(from.pos.z - u.pos.z)) + rand(-0.5, 0.5), 0.6);
+  } }
   if (u.isPlayer || u.player) onPlayerHurt(dmg, dir, from);
   if (u.hp <= 0) kill(u, from, kind);
   else if (at && isAir(u)) partHit(u, dmg, from, at);
@@ -773,7 +775,7 @@ function updateProjectiles(dt) {
       const s = clamp(_hd.copy(unitCenter(p.target, _v2)).sub(p.pos).dot(_v1), 0, step); if ((!hit || hit.t >= s) && _hd.addScaledVector(_v1, -s).length() < (S.fuse || 8)) hit = { t: s, type: 'unit', u: p.target };
     }
     if (S.bounce) {
-      if (hit && hit.type !== 'unit') { p.pos.addScaledVector(_v1, Math.max(0, hit.t - 0.1)); const n = hit.type === 'ground' ? normalAt(p.pos.x, p.pos.z, V3()) : _v1.clone().negate(); p.vel.reflect(n).multiplyScalar(0.35); hit = null; }
+      if (hit && hit.type !== 'unit') { p.pos.addScaledVector(_v1, Math.max(0, hit.t - 0.1)); const wall = hit.type === 'bld' ? bncWall(p.pos, _v1, hit.t > 0.1 ? 0.1 : hit.t) : null; if (wall) bncOff(p.vel, wall); else p.vel.reflect(hit.type === 'ground' ? normalAt(p.pos.x, p.pos.z, V3()) : bncTrunk(_v1)).multiplyScalar(0.35); hit = null; }
       else p.pos.addScaledVector(p.vel, dt);
       if (p.t > S.life) { PROJ.splice(i, 1); explode(p, p.pos); continue; }
     } else if (hit || p.t > S.life) {
@@ -791,6 +793,19 @@ function updateProjectiles(dt) {
     if (S.bombish || S.tk || p.type === 'shell115' || p.type === 'he73') FIRE.add(p.pos.x, p.pos.y, p.pos.z, 0, 0, 0, 0.03, S.bombish ? 0 : 0.3, 0.1, 0xffe0a0, 0xff9a40, 0.8, 0);
   }
 }
+// which faces of a wall or a floor a thrown grenade has met: every solid is a box along the axes, so a step back along one axis only comes out of it through the face that was hit
+function bncWall(o, d, t) {
+  const H = o.clone().addScaledVector(d, t + 0.002), n = V3(); let any = false;
+  for (const k of ['x', 'y', 'z']) { if (Math.abs(d[k]) < 1e-4) continue; const s = Math.sign(d[k]), q = H.clone(), v = V3(); q[k] -= s * 0.06; v[k] = s; const r = rayBld(q, v, 0.07); if (r && r.t > 0.005) { n[k] = -s; any = true; } }
+  return any ? n : null;
+}
+// off clay or concrete it keeps most of its speed along the surface and little of the speed into it
+function bncOff(v, n) {
+  const f = n.y ? 0.5 : 0.7;
+  for (const k of ['x', 'y', 'z']) v[k] *= n[k] ? (v[k] * n[k] < 0 ? -0.27 : 1) : f;
+}
+// a round trunk: it glances off to either side
+function bncTrunk(d) { const a = rand(-1.1, 1.1), c = Math.cos(a), s = Math.sin(a); return V3(-d.x * c + d.z * s, 0, -d.z * c - d.x * s).normalize(); }
 // a munition shot down in the air: it goes off where it is, without its cluster or fire, plus smoke and burning bits
 function projBurst(p) {
   p.hp = 0; p.down = false; p.burst = true;

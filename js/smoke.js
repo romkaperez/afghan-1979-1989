@@ -13,7 +13,7 @@ function grVeil(a, b) {
     const x = a.x - c.x, y = a.y - c.y - 1, z = a.z - c.z, B = x * dx + y * dy + z * dz, D = B * B - A * (x * x + y * y + z * z - r * r); if (D <= 0) continue; const q = Math.sqrt(D), t0 = Math.max(0, (-B - q) / A), t1 = Math.min(1, (-B + q) / A); if (t1 > t0) s += (t1 - t0) * Math.sqrt(A); }
   return s;
 }
-const GR_VEIL = 2.5, _grLos = losClear; losClear = function (a, b) { return !(GND.S.length && !GND.boom && grVeil(a, b) > GR_VEIL) && _grLos(a, b); };
+const GR_VEIL = 1.5, _grLos = losClear; losClear = function (a, b) { return !(GND.S.length && !GND.boom && grVeil(a, b) > GR_VEIL) && _grLos(a, b); };
 const _grBlast = blast; blast = function (...a) { GND.boom++; try { return _grBlast(...a); } finally { GND.boom--; } };   // splinters do fly through smoke
 
 GND.el = document.createElement('div'); GND.el.style.cssText = 'position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;display:none'; $('hud').appendChild(GND.el);

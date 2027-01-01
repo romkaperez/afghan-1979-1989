@@ -8,6 +8,15 @@ const RG_R = [0.11, 0.11, 0.11, 0.11, 0.115, 0.05, 0.045, 0.05, 0.045, 0.07, 0.0
 const RG_W = [1, 1, 1, 1, 1, 1.6, 2.2, 1.6, 2.2, 1.2, 1.8, 1.2, 1.8, 2, 2];   // the lighter a point, the more it gives
 const RG_S = [[0, 1], [2, 3], [0, 2], [1, 3], [0, 3], [1, 2], [4, 2], [4, 3], [2, 5], [5, 6], [3, 7], [7, 8], [0, 9], [9, 10], [1, 11], [11, 12], [13, 14]];
 const wdBack = u => u.dw ? u.dw.T : WD.back;
+// what a body lies on at the height y: a storey, the floor of a clay house, a roof; not the bare ground under the house
+function rgFloor(x, z, y, g = heightAt(x, z)) {
+  for (const b of bldNear(x, z)) {
+    if (x <= b.x0 || x >= b.x1 || z <= b.z0 || z >= b.z1) continue;
+    if (b.city) { if (b.room) { if (b.O && !ctGone(b.O) && y < b.y1 + 3) g = Math.max(g, ctFloor(b.O, x, z, y)); } else { const t = b.flat ?? b.y1 - 0.6; if (y > t - 0.6) g = Math.max(g, t); } }
+    else if (b.room) { if (b.fl !== undefined && y < b.fl + 2) g = Math.max(g, b.fl); } else if (b.y1 <= y + 0.4 && b.y1 > g + 1.8) g = b.y1;
+  }
+  if (CT.on) for (const F of CT.F) if (!ctGone(F.O) && x > F.x0 && x < F.x1 && z > F.z0 && z < F.z1) g = Math.max(g, F.fl(x, z, y)); return g;
+}
 function rgStart(u, H) {
   const m = u.m; if (!m || !m.arms || !m.legs || !m.gun || u.inVeh || u.chute || !u.root.visible || camera.position.distanceToSquared(u.pos) > RAG.far ** 2) return null;
   if (RAG.L.length >= RAG.max) { const i = RAG.L.findIndex(r => r.still && !r.u.dw); if (i < 0) return null; RAG.L.splice(i, 1); }
@@ -38,7 +47,7 @@ function rgKeep(r, a, b, min, max) {   // the distance of two points kept betwee
 }
 function rgStep(r) {
   const p = r.p, o = r.o, u = r.u, g = 9.8 / 3600; r.t += 1 / 60;
-  const X = (p[0] + p[3]) / 2, Z = (p[2] + p[5]) / 2, wy = waterAt(X, Z), wet = wy > r.gy + 0.25, cO = r.cO, H = cO && !ctGone(cO) ? (x, z) => cfAt(_rgY.set(x, r.gy, z)) === cO ? ctFloor(cO, x, z, r.gy) : r.gy : (x, z) => heightAt(x, z);
+  const X = (p[0] + p[3]) / 2, Z = (p[2] + p[5]) / 2, wy = waterAt(X, Z), wet = wy > r.gy + 0.25, cO = r.cO, H = cO && !ctGone(cO) ? (x, z) => cfAt(_rgY.set(x, r.gy, z)) === cO ? ctFloor(cO, x, z, r.gy) : r.gy : r.lvl ? (x, z) => heightAt(x, z) : (x, z) => rgFloor(x, z, r.gy);
   if (r.ht-- <= 0) { r.ht = 1; const f = () => { for (let i = 0; i < 15; i++) { const h = H(p[i * 3], p[i * 3 + 2]); r.h[i] = Math.abs(h - r.gy) < 1.5 ? h : r.gy; } const c = H(X, Z); if (Math.abs(c - r.gy) < 1.2) r.gy = c; else if (c < r.gy && !r.lvl) r.gy = Math.max(c, r.gy - 0.25); }; r.lvl ? tnDeep(r.lvl, f) : f(); }
   let mv = 0;
   for (let i = 0; i < 15; i++) {
@@ -113,8 +122,8 @@ RAG.cam = null;
 }; }
 { const f = updatePlayer; updatePlayer = function (dt) {
   const K = RAG.cam, B = PL.body; if (!K) return f(dt); if (!B || B.alive || PL.veh || B.inVeh) { RAG.cam = null; return f(dt); } const c = camera.position, x = c.x, y = c.y, z = c.z; f(dt); if (B.alive) return; const T = Math.min(dt, 0.05);
-  K.v.y -= 9.8 * T; c.set(x + K.v.x * T, y + K.v.y * T, z + K.v.z * T); const q = V3(c.x, B.pos.y, c.z); collideCircle(q, 0.25, 0.6); if (q.x !== c.x || q.z !== c.z) { K.v.x *= 0.3; K.v.z *= 0.3; c.x = q.x; c.z = q.z; }
-  const h = tnDeep(tnUnder(B.pos), () => heightAt(c.x, c.z)), g = (Math.abs(h - B.pos.y) < 2.5 ? h : B.pos.y) + 0.2;
+  K.v.y -= 9.8 * T; c.set(x + K.v.x * T, y + K.v.y * T, z + K.v.z * T); const q = V3(c.x, B.pos.y, c.z); COL_IN = true; collideCircle(q, 0.25, 0.6); COL_IN = false; if (q.x !== c.x || q.z !== c.z) { K.v.x *= 0.3; K.v.z *= 0.3; c.x = q.x; c.z = q.z; }
+  const lv = tnUnder(B.pos), h0 = tnDeep(lv, () => heightAt(c.x, c.z)), h = lv ? h0 : rgFloor(c.x, c.z, B.pos.y, h0), g = (Math.abs(h - B.pos.y) < 2.5 ? h : B.pos.y) + 0.2;
   if (c.y <= g) { c.y = g; if (K.v.y < -1.5) { if (!K.n++) SND.hurt(); K.v.y *= -0.22; K.v.x *= 0.6; K.v.z *= 0.6; K.w *= 0.5; } else { K.v.y = 0; const e = Math.exp(-8 * T); K.v.x *= e; K.v.z *= e; K.z += (K.to - K.z) * Math.min(1, T * 7); K.w = 0; } }
   K.z += K.w * T; camera.rotation.z = K.z; B.pos.x = c.x; B.pos.z = c.z; if (c.y <= g + 0.05) B.pos.y = g - 0.2; B.root.position.copy(B.pos);
 }; }

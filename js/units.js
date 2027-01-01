@@ -12,7 +12,7 @@ function findTarget(u, range, filter) {
     const d2 = eye.distanceToSquared(t.pos);
     if (t.isPlayer) {   // noticing the player takes time: the closer and plainer he is, the sooner
       if (d2 > R * R || !losClear(eye, unitCenter(t, _v3))) { u.seeP = (u.seeP || 0) * 0.6; continue; }
-      if ((u.seeP || 0) < 1) { u.seeP = (u.seeP || 0) + 0.3 + 0.9 * (1 - Math.sqrt(d2) / R) + (PL.lastShot < 1 ? 1 : 0); if (u.seeP < 1) continue; }
+      if ((u.seeP || 0) < 1) { u.seeP = (u.seeP || 0) + 0.3 + 0.9 * (1 - Math.sqrt(d2) / R) + (PL.lastShot < 1 ? 0.35 : 0); if (u.seeP < 1) continue; }
     } else if (d2 > R * R) continue;
     cands.push([d2, t]);
   }
@@ -22,6 +22,8 @@ function findTarget(u, range, filter) {
 }
 function removeUnit(u) { scene.remove(u.root); if (u.voice) killVoice(u.voice); const i = UNITS.indexOf(u); if (i >= 0) UNITS.splice(i, 1); }
 
+// how long a soldier needs from the sight of a new enemy to the first shot: he has to understand, turn round and lay his weapon
+const manReact = (u, T) => { const a = Math.abs(wrapA(Math.atan2(-(T.pos.x - u.pos.x), -(T.pos.z - u.pos.z)) - u.yaw)), me = T.isPlayer || T.player || T.remote; return (rand(0.65, 1.3) + a * 0.35) * (me ? 1 : 0.6) / DIFF.acc; };
 // ---- soldiers ----
 function walkTo(u, tx, tz, speed, dt) {
   const dx = tx - u.pos.x, dz = tz - u.pos.z, d = Math.hypot(dx, dz);
@@ -78,10 +80,11 @@ function updateMan(u, dt) {
     const range = u.weapon === 'rpg' ? 260 : u.weapon === 'stinger' ? 2300 : u.weapon === 'svd' || u.weapon === 'bur' ? 480 : u.weapon === 'sg' ? SGU.far : A.range || 200;
     const t = findTarget(u, range, u.weapon === 'stinger' ? (t => isAir(t) && (!t.S.high || t.nk)) : u.weapon === 'rpg' ? (t => t.kind === 'veh' && (!isAir(t) || t.pos.y - heightAt(t.pos.x, t.pos.z) < 150) || Math.random() < 0.15) : null);
     if (!t && A.target && A.target.alive) { A.lostT = (A.lostT || 0) + 0.45; if (A.lostT > 3.5) { A.target = null; A.lostT = 0; } }   // out of sight: keep the last place in mind a little, then give up
-    else { A.lostT = 0; if (t !== A.target) { if (t && !A.target) A.react = rand(0.5, 1.1) / DIFF.acc; A.target = t; } if (t) A.lastSeen = unitCenter(t, A.lastSeen || V3()).clone(); }
+    else { if (t && t === A.target && A.lostT > 0.8) A.react = Math.max(A.react, rand(0.3, 0.6) / DIFF.acc); A.lostT = 0; if (t !== A.target) { if (t && !A.target) A.react = rand(0.5, 1.1) / DIFF.acc; A.target = t; } if (t) A.lastSeen = unitCenter(t, A.lastSeen || V3()).clone(); }
     if (!t && A.target && !A.target.alive) A.target = null;
   }
   const T = A.target && A.target.alive ? A.target : null;
+  if (T !== A.tgO) { A.tgO = T; A.tgT = 0; if (T) A.react = Math.max(A.react || 0, manReact(u, T)); } else if (T && !(A.react > 0)) A.tgT = (A.tgT || 0) + dt;   // a new target, whoever he fought before
   let speed = 0, aim = false;
   if (T) {
     const tc = A.lostT > 0 && A.lastSeen ? _v2.copy(A.lastSeen) : unitCenter(T, _v2), eye = unitEye(u, V3()), d = eye.distanceTo(tc);
@@ -93,7 +96,7 @@ function updateMan(u, dt) {
     else if (A.mode === 'follow' && A.leader && A.leader.alive && u.pos.distanceTo(A.leader.pos) > 25) { speed = 4; walkTo(u, A.leader.pos.x + A.off.x, A.leader.pos.z + A.off.z, speed, dt); }
     else u.spd = 0;
     u.crouch = u.spd < 0.1 && (A.alert > 0 || d < 80) && !(A.mode === 'hold' && A.stand);
-    if (A.react <= 0) {
+    if (A.react <= 0 && Math.abs(wrapA(yaw - u.yaw)) < 0.3) {   // nobody shoots over his shoulder
       if (u.weapon === 'rpg') {
         if (A.rpgT <= 0 && A.ammo > 0 && d < 260 && (T.kind === 'veh' || d < 120)) {
           A.rpgT = rand(5, 8); A.ammo--;
@@ -113,7 +116,7 @@ function updateMan(u, dt) {
       } else if (u.weapon === 'svd' || u.weapon === 'bur') {
         if (A.cool <= 0) {
           A.cool = rand(1.8, 3.4);
-          const spread = (0.002 + d * 0.000012) / DIFF.acc * (T.isPlayer ? 1.6 : 1) * (T.crouch ? 1.3 : 1);
+          const spread = (0.002 + d * 0.000012) / DIFF.acc * (T.isPlayer ? 1.6 : 1) * (T.crouch ? 1.3 : 1) * (1 + 1.5 * Math.exp(-(A.tgT || 0) / 1.5));
           const dir = V3().copy(tc).sub(eye).normalize(), o = eye.clone().addScaledVector(dir, 0.7);
           fireBullet(o, dir, u.weapon, u, spread); muzzleFx(o, dir); SND.shot(o, 'ak');
         }
@@ -122,7 +125,7 @@ function updateMan(u, dt) {
         if (A.burst <= 0) { A.burst = u.weapon === 'pkm' ? Math.floor(rand(5, 10)) : Math.floor(rand(2, 6)); }
         A.cool = u.weapon === 'pkm' ? 0.09 : 0.11; A.burst--;
         if (A.burst <= 0) A.cool = rand(0.6, 1.6);
-        const spread = (0.012 + d * 0.00016 + (u.spd > 0.5 ? 0.03 : 0) + (T.isPlayer ? 0.018 : 0)) / DIFF.acc * (T.crouch ? 1.4 : 1);
+        const spread = (0.012 + d * 0.00016 + (u.spd > 0.5 ? 0.03 : 0) + (T.isPlayer ? 0.018 : 0)) / DIFF.acc * (T.crouch ? 1.4 : 1) * (1 + 1.2 * Math.exp(-(A.tgT || 0) / 1.3));   // the first rounds are hasty
         const dir = V3().copy(tc).sub(eye).normalize(), o = eye.clone().addScaledVector(dir, 0.7);
         fireBullet(o, dir, u.weapon === 'pkm' ? 'pkm' : 'ak', u, spread);
         muzzleFx(o, dir); SND.shot(o, u.weapon === 'pkm' ? 'mg' : 'ak');
@@ -295,7 +298,7 @@ function updateVeh(u, dt) {
   }
   if (u.S.gun && u.crew) {
     const A = u.ai; A.t -= dt;
-    if (A.t <= 0) { A.t = rand(0.4, 0.8); A.target = u.S.aa ? findTarget(u, adNear(u, 1800), isAir) || findTarget(u, 600, null) : findTarget(u, u.cls === 'tank' ? 900 : u.cls === 'static' ? 800 : 550, u.cls === 'static' ? null : t => !isAir(t) || u.S.gun === 'kpvt'); if (A.target && !A.seen) { A.seen = true; A.cool = rand(1, 2) / DIFF.acc; } }
+    if (A.t <= 0) { A.t = rand(0.4, 0.8); A.target = u.S.aa ? findTarget(u, adNear(u, 1800), isAir) || findTarget(u, 600, null) : findTarget(u, u.cls === 'tank' ? 900 : u.cls === 'static' ? 800 : 550, u.cls === 'static' ? null : t => !isAir(t) || u.S.gun === 'kpvt'); if (A.target && (!A.seen || A.target !== A.tgO && !isAir(A.target))) { A.seen = true; A.cool = Math.max(A.cool || 0, rand(1, 2) / DIFF.acc); } A.tgO = A.target; }
     // anti-aircraft guns fight the aircraft first; a bomb or a missile only when there is no aircraft to shoot at,
     // or when it is coming down right on the gun
     if (u.S.aa && (A.pjT = (A.pjT || 0) - dt) <= 0) {
