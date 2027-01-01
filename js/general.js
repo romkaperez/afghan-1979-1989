@@ -11,7 +11,7 @@ const GN_T = {
   force: { ru: 'Сила врага', uk: 'Сила ворога', en: 'Enemy strength' }, why: { ru: 'растёт после побед, падает после поражений', uk: 'зростає після перемог, падає після поразок', en: 'grows after victories, falls after defeats' },
 };
 // (friends who all fight on one side meet the same general; with people on both sides there is none)
-const gnOn = () => MISSION && !MP.client && CFG.adapt !== 'off' && CFG.diff !== 'easy' && !MISSION.def.tut && !(typeof afOn === 'function' && afOn()) && !(MP.host && NET.conns.some(c => c.side && c.side !== PL.side));
+const gnOn = () => MISSION && !MP.client && CFG.adapt !== 'off' && CFG.diff !== 'easy' && !MISSION.def.tut && !MISSION.def.solo && !(typeof afOn === 'function' && afOn()) && !(MP.host && NET.conns.some(c => c.side && c.side !== PL.side));
 const gnW = s => CFG['gnl_' + s] || 0;   // counted apart for each side
 const gnLvl = (s = GAME.side) => clamp((GN.base[CFG.diff] ?? 3) + gnW(s), 0, GN.max);
 function gnStart(M) {

@@ -41,7 +41,7 @@ function sptDraw(P) {
   }
 }
 function sptRender() {
-  const d = GAME.mission, L = curLoad(), P = sptPts(), T = SPT_TX, V = VSPEC[L.veh], ride = L.role === 'ride' || L.role === 'snipe'; sptBox.style.display = P.length && !d.tut ? '' : 'none'; if (!P.length || d.tut) return;
+  const d = GAME.mission, L = curLoad(), P = sptPts(), T = SPT_TX, V = VSPEC[L.veh], ride = L.role === 'ride' || L.role === 'snipe'; sptBox.style.display = P.length && !d.tut && !d.solo ? '' : 'none'; if (!P.length || d.tut || d.solo) return;
   sptGet(); if (SPT.at && !P.some(p => p.id === SPT.at && p.ok)) SPT.at = null; const c = P.find(p => p.id === SPT.at), plane = V && V.cls === 'plane' && !ride, off = plane || !!GAME.respOwn;
   sptBox.classList.toggle('off', off); sptBox.querySelector('label').textContent = Lx(T.label); const a = sptBox.querySelector('.at'), b = sptBox.querySelector('.pts'); a.innerHTML = b.innerHTML = ''; optBtn(a, Lx(T.auto), !c, () => sptSet(null));
   for (const p of P) optBtn(b, p.name, p === c, () => sptSet(p.id), !p.ok).classList.add(p.owner === GAME.side ? 'o' : p.owner ? 'e' : 'n');
@@ -68,7 +68,7 @@ function sptSpot(side, p, kind) {   // kind: foot, car, gun (stands farther back
 { const f = pickPoint; pickPoint = function (side, from) { return SPT.use && side === MISSION.side ? SPT.use : f(side, from); }; }
 { const f = snPoint; snPoint = function (c) { return SPT.use || f(c); }; }
 { const f = spawnPlayerBattle; spawnPlayerBattle = function (L) {
-  const M = MISSION, d = M.def, at = !d.tut && SPT.key === d.id + M.side ? M.pts.find(p => p.id === SPT.at) : null; if (!at) return f(L);
+  const M = MISSION, d = M.def, at = !d.tut && !d.solo && SPT.key === d.id + M.side ? M.pts.find(p => p.id === SPT.at) : null; if (!at) return f(L);
   SPT.use = at; let r; try { r = f(L); } finally { SPT.use = null; }
   const u = PL.veh; if (!u || !u.playerVeh || u.cls === 'plane') return r; const heli = u.cls === 'heli', q = sptSpot(M.side, at, heli ? 'heli' : u.S.arty || u.S.how ? 'gun' : 'car'); if (!q) return r;
   const y = heightAt(q.x, q.z), h = heli ? Math.max(25, u.pos.y - heightAt(u.pos.x, u.pos.z)) : 0; u.pos.set(q.x, y + h, q.z); u.yaw = Math.atan2(-(q.to.x - q.x), -(q.to.z - q.z)); if (!heli) placeVeh(u, 0); else u.root.position.copy(u.pos); u.ai.path = null;

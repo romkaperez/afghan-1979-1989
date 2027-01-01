@@ -23,7 +23,7 @@ function ciRoom(O, k) {   // one floor
     const heater = (w0, w1) => { for (let a = 1; a < 2.1; a += 0.1) b(M.linen, a, a + 0.07, 0.14, 0.7, w0, w1); b(M.linen, 1, 2.07, 0.18, 0.23, w0 + 0.02, w1 - 0.02); b(M.linen, 0.42, 1, 0.18, 0.22, w0 + 0.02, w0 + 0.06); b(M.linen, 0.42, 0.46, 0, 2.78, w0 + 0.02, w0 + 0.06); };
     const lamp = w => { b(M.black, 1.52, 1.535, 2.3, 2.78, w - 0.007, w + 0.007); b(ciP([M.cream, M.mustard, M.sky]), 1.38, 1.68, 2.16, 2.3, w - 0.15, w + 0.15); b(M.bulb, 1.48, 1.58, 2.1, 2.17, w - 0.05, w + 0.05); };
     // the door of the flat stands open against the wall, its frame
-    b(M.oak, 0.01, 0.06, 0.02, 2.04, wa + 1.68, wa + 2.7); b(M.steel, 0.06, 0.1, 1, 1.04, wa + 2.5, wa + 2.62); for (const w of [wa + 0.44, wa + 1.6]) b(M.pale, -0.16, 0.03, 0, 2.14, w, w + 0.07); b(M.pale, -0.16, 0.03, 2.08, 2.15, wa + 0.44, wa + 1.67);
+    if (!O.shut) { b(M.oak, 0.01, 0.06, 0.02, 2.04, wa + 1.68, wa + 2.7); b(M.steel, 0.06, 0.1, 1, 1.04, wa + 2.5, wa + 2.62); } for (const w of [wa + 0.44, wa + 1.6]) b(M.pale, -0.16, 0.03, 0, 2.14, w, w + 0.07); b(M.pale, -0.16, 0.03, 2.08, 2.15, wa + 0.44, wa + 1.67);
     // ---- the living room ----
     const L = F - P, m = P + L * 0.5; rug(0.75, 2.05, m - 1.15, m + 0.95); curtain(F - 0.12); heater(F - 0.14, F - 0.05); lamp(m);
     { const c = ciP([M.olive, M.wine, M.navy, M.mustard, M.green]), w0 = m - 1.1, w1 = m + 0.9; b(c, 2.2, 3.02, 0.12, 0.42, w0, w1); b(c, 2.8, 3.03, 0.42, 0.86, w0, w1); for (const w of [w0, w1 - 0.16]) b(c, 2.2, 3.02, 0.42, 0.6, w, w + 0.16); for (const w of [w0 + 0.2, w0 + 1.05]) b(ciP([M.cream, M.mustard, M.red]), 2.62, 2.8, 0.43, 0.76, w, w + 0.42); legs(M.dark, 2.24, 3, 0.12, w0 + 0.05, w1 - 0.05); sub(2.2, 3.05, 0.86, w0, w1);

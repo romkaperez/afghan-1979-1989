@@ -29,6 +29,7 @@ function cfTake(u, O, w, inside) {
 function cfFree(u) { const c = u.cw; if (!c) return; if (c.w && c.w.u === u) c.w.u = null; u.cw = null; CF.L.delete(u); const A = u.ai; if (A && u.alive) { A.mode = c.mode; A.goal = c.goal; A.stand = c.stand; A.home = c.home || u.pos.clone(); A.t = 0; } }
 function cfOut(u) { const c = u.cw; c.way = cfWay(c.O, c.w, null); c.i = 0; c.st = 'out'; if (c.w.u === u) c.w.u = null; }
 function cfThink() {
+  if (MISSION.def.solo) return;
   if (CF.M !== MISSION) { CF.M = MISSION; CF.L.clear(); CF.t0 = GAME.t; for (const O of CT.O) if (O.wins) for (const w of O.wins) w.u = null; }
   for (const u of [...CF.L.keys()]) if (!UNITS.includes(u) || !u.alive || !u.cw) { if (u.cw && u.cw.w && u.cw.w.u === u) u.cw.w.u = null; CF.L.delete(u); }
   if (typeof afOn === 'function' && afOn()) return; const first = GAME.t - CF.t0 < 25;   // when the battle begins some are at their windows already, if nobody sees them get there

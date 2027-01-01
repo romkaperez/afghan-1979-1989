@@ -543,7 +543,7 @@ function updateOnFoot(dt, seat = null) {
   const SP = priSpec(), isPri = PL.w === 'pri', SG = SIGHTS[PL.sight] || SIGHTS.iron, scopeOn = SG.scope || PL.sight === 'iron' && SP.scope;
   const baseSpread = isPri ? (PL.zoom ? SP.aim * SG.k : SP.hip) : PL.zoom ? 0.0035 : 0.022, mvSpread = moving * (isPri && scopeOn && PL.zoom ? 0.02 : 0.006) + (PL.onGround ? 0 : 0.05);
   // how far away the enemy notices you: camouflage that fits the ground, crouching, standing still; a shot gives you away
-  PL.lastShot = (PL.lastShot || 9) + dt;
+  PL.lastShot = (PL.lastShot ?? 9) + dt;
   { let v = 1 - 0.6 * camoMatch(PL.camo, MAP.biome); if (PL.ghillie) v *= PL.grassSuit ? 0.6 : 0.75; if (prone) v *= 0.45; else if (crouch) v *= 0.65; if (sprint) v *= 1.25; if (moving < 0.3) v *= 0.8;
     const cv = coverAt(B.pos.x, B.pos.z), bush = cv.bush * (prone ? 1 : crouch ? 0.95 : 0.35), grass = Math.min(1, cv.grass * (prone ? 1.1 : crouch ? 0.4 : 0) * (PL.grassSuit ? 1.4 : 1));
     PL.cover = Math.max(bush, grass); v *= 1 - 0.85 * PL.cover * (moving > 2.5 ? 0.6 : 1);
