@@ -105,7 +105,7 @@ function nkSay(code, side, x, z) {
 // ---- a call: one bomber with one warhead, from NK.back metres away ----
 function nkLaunch(x, z, side, from) {
   const K = MISSION.nk; if (K.ch[side] < 1) return null; K.ch[side]--;
-  const p = V3(x, heightAt(x, z), z), a = strikeHeading(p, 2), sx = x + Math.sin(a) * NK.back, sz = z + Math.cos(a) * NK.back, ty = Math.random() < 0.5 ? side === 'muj' ? 'f16' : 'su24' : nkPlane(side), u = addVeh(ty, side, sx, sz, a, { alt: 0, crew: true });
+  const p = V3(x, heightAt(x, z), z), a = strikeHeading(p, 2), sx = x + Math.sin(a) * NK.back, sz = z + Math.cos(a) * NK.back, ty = Math.random() < 0.5 ? side === 'muj' ? 'f16' : Math.random() < 0.4 ? 'il28' : 'su24' : nkPlane(side), u = addVeh(ty, side, sx, sz, a, { alt: 0, crew: true });
   if (!u.S.high) u.S = Object.assign({}, u.S, { high: true });   // the Su-24 and the F-16 fly this strike like the heavy bombers
   u.pos.y = Math.max(p.y + NK.alt, heightAt(sx, sz) + 400); u.speed = NK.spd; u.hp = u.maxHp = NK.hp; u.ammoB = 1; u.ammoC = 0; u.bombK = 'tacnuke'; u.nkBy = from || null;
   Object.assign(u.ai, { alt: NK.alt, strike: p, big: 3, dropT: 0, load: 1 });
