@@ -636,7 +636,7 @@ function artyStep(u, dt) {
   for (let i = 0; i < 4; i++) SMOKE.add(o.x, o.y, o.z, rand(-2, 2), rand(0, 2), rand(-2, 2), rand(2, 4), 0.5, 4, 0xc9c2b5, 0xd6d0c4, 0.7, 0, 1.6, -0.05);
 }
 // the angle the tubes rise to for a shot at distance d
-const artyElev = (u, d) => u.S.arty.cruise ? u.m.gun.rotation.x : u.S.arty.high ? 1.0 : clamp(0.15 + d / 6000, 0.15, 0.8);
+const artyElev = (u, d) => u.S.arty.cruise ? u.m.gun.rotation.x : u.S.arty.el ? u.S.arty.el(d) : u.S.arty.high ? 1.0 : clamp(0.15 + d / 6000, 0.15, 0.8);
 // ---- laser guidance of KABs and cruise missiles ----
 // The aircraft that dropped the weapon keeps its laser on the target, like a real targeting pod: a locked enemy is tracked
 // while the aircraft lives and sees it, and the seeker leads a moving target. With no enemy locked the player's laser

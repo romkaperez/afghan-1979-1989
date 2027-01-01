@@ -147,7 +147,7 @@ Object.assign(NUKE_STR.uk, { veh_t64: 'танк Т-64', veh_m1: 'танк M1 «�
 Object.assign(NUKE_STR.en, { veh_t64: 'T-64 tank', veh_m1: 'M1 Abrams tank', veh_asu85: 'ASU-85 assault gun', veh_m109: 'M109 howitzer' });
 
 // about one tank in three of the armies is the newer one
-const amMix = t => t === 't62' && Math.random() < 0.35 ? 't64' : t === 'm60' && Math.random() < 0.35 ? 'm1' : t;
+const amMix = t => t === 't62' && Math.random() < 0.35 ? 't64' : t === 'm60' && Math.random() < 0.35 ? 'm1' : t === 'grad' && Math.random() < TOS.mix ? 'tos1' : t;
 // a self-propelled gun kicks harder than a towed one
 const _amStep = artyStep; artyStep = function (u, dt) {
   const n = u.salvo; _amStep(u, dt); if (!u.S.spg || !(n > u.salvo)) return; const o = muzzleWorld(u); u.recoil = 1; SND.cannon(o); flashLight(o, 34, 34, 0.09); if (u.player) CAM.shake = Math.max(CAM.shake, 0.6);
