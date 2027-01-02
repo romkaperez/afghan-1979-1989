@@ -1,15 +1,15 @@
 'use strict';
 // ======================= TOS-1 "BURATINO" =======================
-// A heavy flamethrower system, not artillery: thirty 220 mm rockets on the hull of a T-72, fired over open sights at 400-3600 m. There is no map
+// A heavy flamethrower system, not artillery: thirty 220 mm rockets on the hull of a T-72, fired over open sights. The AI keeps to 400-3600 m; the player's rockets always go: nearer than 90 m they are laid at 90, at the sky at 3600. There is no map
 // sight; the crosshair is the aim, and while the trigger is held the rockets go where it points. The rocket bursts into a cloud of fuel that
 // burns as a ball of fire: no crater and hardly a splinter, but heat, and a pressure that runs round corners, into trenches and rooms.
 // The same fire is given to the ODAB bombs (every blast of size 9). The box is thinly armoured: a loaded launcher that is killed burns whole.
-const TOS = { n: 30, rate: 0.25, load: 2.5, wait: 8, min: 400, max: 3600, F: [], w: 0, mix: 0.3, ai: [5, 9], near: 85 };
+const TOS = { n: 30, rate: 0.25, load: 2.5, wait: 8, min: 400, near0: 90, max: 3600, F: [], w: 0, mix: 0.3, ai: [5, 9], near: 85 };
 const tosIs = u => !!(u && u.S && u.S.tos);
 const TOS_T = {
-  left: { ru: 'Ракет', uk: 'Ракет', en: 'Rockets' }, near: { ru: 'Слишком близко: не ближе 400 м', uk: 'Занадто близько: не ближче 400 м', en: 'Too close: 400 m at the least' },
-  far: { ru: 'Слишком далеко: не дальше 3600 м', uk: 'Занадто далеко: не далі 3600 м', en: 'Too far: 3600 m at the most' }, rel: { ru: 'заряжаем', uk: 'заряджаємо', en: 'loading' }, none: { ru: 'Ракет нет: стой на месте, экипаж заряжает', uk: 'Ракет немає: стій на місці, екіпаж заряджає', en: 'No rockets left: stand still, the crew is loading' },
-  hint: { ru: 'Держи ЛКМ — ракеты по прицелу, 400–3600 м · стоишь — экипаж заряжает · ПКМ — оптика · V камера', uk: 'Тримай ЛКМ — ракети по прицілу, 400–3600 м · стоїш — екіпаж заряджає · ПКМ — оптика · V камера', en: 'Hold LMB — rockets where you aim, 400–3600 m · the crew loads while you stand · RMB — optics · V camera' },
+  left: { ru: 'Ракет', uk: 'Ракет', en: 'Rockets' }, near: { ru: 'Близко: огонь может достать и тебя', uk: 'Близько: вогонь може дістати й тебе', en: 'Close: the fire may reach you too' },
+  rel: { ru: 'заряжаем', uk: 'заряджаємо', en: 'loading' }, none: { ru: 'Ракет нет: стой на месте, экипаж заряжает', uk: 'Ракет немає: стій на місці, екіпаж заряджає', en: 'No rockets left: stand still, the crew is loading' },
+  hint: { ru: 'Держи ЛКМ — ракеты по прицелу, до 3600 м · стоишь — экипаж заряжает · ПКМ — оптика · V камера', uk: 'Тримай ЛКМ — ракети по прицілу, до 3600 м · стоїш — екіпаж заряджає · ПКМ — оптика · V камера', en: 'Hold LMB — rockets where you aim, up to 3600 m · the crew loads while you stand · RMB — optics · V camera' },
 };
 
 // ---- the machine ----
@@ -57,24 +57,25 @@ Object.assign(STR.ru, { veh_tos1: 'ТОС-1 «Буратино»' }); Object.ass
 const tosN = u => u.tosN ?? (u.tosN = TOS.n);
 function tosShow(u) { const I = u.m && u.m.tosI, n = Math.floor(tosN(u)); if (I && I.count !== n) I.count = n; }
 function tosAim(u) {   // where the crosshair of the player rests
-  const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, TOS.max + 400, u); return r ? camera.position.clone().addScaledVector(d, r.t) : null;
+  const d = V3(0, 0, -1).applyEuler(camera.rotation), r = castRay(camera.position, d, TOS.max + 400, u); const p = camera.position.clone().addScaledVector(d, r ? r.t : TOS.max + 400), D = tosDist(u, p);
+  if (r && D >= TOS.near0 && D <= TOS.max) return p; const h = Math.hypot(d.x, d.z) || 1, k = D > TOS.max || !r ? TOS.max : TOS.near0; p.x = u.pos.x + d.x / h * k; p.z = u.pos.z + d.z / h * k; p.y = heightAt(p.x, p.z); return p;   // the trigger always gives fire
 }
 const tosDist = (u, p) => Math.hypot(p.x - u.pos.x, p.z - u.pos.z);
 const tosOwn = (u, p) => UNITS.some(f => f.alive && f.side === u.side && f !== u && !isAir(f) && !f.inVeh && Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < TOS.near);
 { const f = artyFire; artyFire = function (u, T) {
   if (!tosIs(u)) return f(u, T); if (u.salvo > 0 || u.reload > 0) return false; if (tosN(u) < 1) { if (u === PL.veh) HUD.msg(Lx(TOS_T.none)); return false; } const d = tosDist(u, T), me = u === PL.veh;
-  if (d < TOS.min || d > TOS.max) { if (me) HUD.msg(Lx(d < TOS.min ? TOS_T.near : TOS_T.far)); return false; } if (!me && tosOwn(u, T)) return false;   // the fire spares nobody: the crew waits while its own men are there
+  if (!me && (d < TOS.min || d > TOS.max || tosOwn(u, T))) return false; if (me && d < 130) HUD.msg(Lx(TOS_T.near));   // the fire spares nobody: the crew waits while its own men are there
   u.salvo = me ? Math.floor(tosN(u)) : Math.min(Math.floor(tosN(u)), Math.round(rand(...TOS.ai))); u.salvoT = me ? 0 : 0.8; u.salvoAt = T.clone(); u.artyShots = (u.artyShots || 0) + 1; u.reload = 0.5; return u.salvo > 0;
 }; }
 { const f = artyStep; artyStep = function (u, dt) {
   if (!tosIs(u)) return f(u, dt); if (!u.alive) return; tosShow(u);
-  if (!(u.salvo > 0) && u === PL.veh && MOUSE.l && PL.artyHeld && u.reload <= 0 && tosN(u) >= 1 && GAME.state === 'play') { const p = tosAim(u), d = p ? tosDist(u, p) : 0; if (d >= TOS.min && d <= TOS.max) artyFire(u, p); }   // pressed again a moment too early: it goes on as soon as it can
+  if (!(u.salvo > 0) && u === PL.veh && MOUSE.l && PL.artyHeld && u.reload <= 0 && tosN(u) >= 1 && GAME.state === 'play') artyFire(u, tosAim(u));   // pressed again a moment too early: it goes on as soon as it can
   if (!(u.salvo > 0)) {   // the crew loads one rocket after another while the machine stands and does not fire
     u.tosW = Math.abs(u.speed || 0) > 1 ? 0 : (u.tosW || 0) + dt; u.tosL = u.tosW > TOS.wait && tosN(u) < TOS.n && !!(u.crew || u.player); if (u.tosL) u.tosN = Math.min(TOS.n, u.tosN + dt / TOS.load); return;
   }
   u.tosW = 0; u.tosL = false; const me = u === PL.veh, A = u.S.arty;
   if (me && !MOUSE.l) { u.salvo = 0; u.reload = 0.4; return; } if ((u.salvoT -= dt) > 0) return;
-  if (me) { const p = tosAim(u), d = p ? tosDist(u, p) : 0; if (p && d >= TOS.min && d <= TOS.max) u.salvoAt = p; }
+  if (me) u.salvoAt = tosAim(u);
   u.salvoT = TOS.rate; u.salvo--; u.tosN = Math.floor(tosN(u)) - 1; const i = u.tosN, q = u.m.tosT[clamp(Math.round(i), 0, TOS.n - 1)], T = u.salvoAt, d = tosDist(u, T), e = 7 + d * 0.011, tx = T.x + rand(-1, 1) * e, tz = T.z + rand(-1, 1) * e * 1.2, ty = Math.max(heightAt(tx, tz), T.y - 0.3);
   u.m.muz.position.set(q[0], q[1], u.m.tosZ); u.m.muz.updateWorldMatrix(true, false); const o = muzzleWorld(u).clone(), l = Math.hypot(tx - o.x, tz - o.z), t = tosTof(l), v = V3((tx - o.x) / t, (ty - o.y) / t + 4.9 * t, (tz - o.z) / t);
   launch(A.p, o, v, u); const n = v.clone().normalize(); muzzleFx(o, n, true); SND.shot(o, 'big'); u.recoil = 0.3; if (me) CAM.shake = Math.max(CAM.shake, 0.35);

@@ -719,7 +719,7 @@ function updateInVeh(dt) {
     if (u.m.gun) u.m.gun.rotation.x = lerp(u.m.gun.rotation.x, artyElev(u, dist), Math.min(1, dt * 3));
     PL.artyInfo = { dist, ok: (r || !!u.S.arty.cruise) && dist <= u.S.arty.range };
     const click = MOUSE.l && !PL.artyHeld; PL.artyHeld = MOUSE.l;
-    if (click) { if (!r && u.S.arty.cruise) HUD.msg(tr('glMap')); else if (!r || dist > u.S.arty.range) HUD.msg(tr('artyFar')); else if (u.reload > 0 || u.salvo > 0) HUD.msg(tr('reloading')); else { if (PL.artyMap) PL.artyTgt = ap.clone(); if (artyFire(u, ap)) HUD.msg(tr('artyGo')); } }
+    if (click) { if (u.S.tos) { if (!(u.reload > 0 || u.salvo > 0)) artyFire(u, tosAim(u)); } else if (!r && u.S.arty.cruise) HUD.msg(tr('glMap')); else if (!r || dist > u.S.arty.range) HUD.msg(tr('artyFar')); else if (u.reload > 0 || u.salvo > 0) HUD.msg(tr('reloading')); else { if (PL.artyMap) PL.artyTgt = ap.clone(); if (artyFire(u, ap)) HUD.msg(tr('artyGo')); } }
   } else PL.artyInfo = null;
   if (!isAir(u) && u.S.gun && !fb && !u.S.arty) {
     const ap = vehAimPoint(), cal = blCal(u); PL.gunR = ap.distanceTo(u.pos); aimTurret(u, cal ? blAim(muzzleWorld(u, V3()), cal, ap) : ap, dt);   // the sight is set to the range under the crosshair
