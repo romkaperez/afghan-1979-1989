@@ -88,14 +88,14 @@ function updateMan(u, dt) {
   let speed = 0, aim = false;
   if (T) {
     const tc = A.lostT > 0 && A.lastSeen ? _v2.copy(A.lastSeen) : unitCenter(T, _v2), eye = unitEye(u, V3()), d = eye.distanceTo(tc);
-    if (A.lostT > 1.2) A.cool = Math.max(A.cool, 0.3);   // stop wasting rounds at a spot that is empty
+    if (A.lostT > (u.weapon === 'pkm' ? 3.2 : 1.2)) A.cool = Math.max(A.cool, 0.3);   // stop wasting rounds at a spot that is empty
     const yaw = Math.atan2(-(tc.x - eye.x), -(tc.z - eye.z)); u.yaw = angLerp(u.yaw, yaw, Math.min(1, dt * 6));
     u.pitch = Math.atan2(tc.y - eye.y, Math.hypot(tc.x - eye.x, tc.z - eye.z)); aim = true;
     // move up when far, crouch when close and under fire
     if (A.mode === 'advance' && A.goal && (d > 60 || brRush(u, d, dt))) { speed = u.role === 'storm' ? 4 : 3.2; if (walkTo(u, A.goal.x, A.goal.z, speed, dt)) { A.mode = 'hold'; A.home.copy(u.pos); } aim = false; }
     else if (A.mode === 'follow' && A.leader && A.leader.alive && u.pos.distanceTo(A.leader.pos) > 25) { speed = 4; walkTo(u, A.leader.pos.x + A.off.x, A.leader.pos.z + A.off.z, speed, dt); }
     else u.spd = 0;
-    u.crouch = u.spd < 0.1 && (A.alert > 0 || d < 80) && !(A.mode === 'hold' && A.stand);
+    u.crouch = u.spd < 0.1 && (A.alert > 0 || d < 80 || u.sup > 0.3) && !(A.mode === 'hold' && A.stand);
     if (A.react <= 0 && Math.abs(wrapA(yaw - u.yaw)) < 0.3) {   // nobody shoots over his shoulder
       if (u.weapon === 'rpg') {
         if (A.rpgT <= 0 && A.ammo > 0 && d < 260 && (T.kind === 'veh' || d < 120)) {
@@ -116,7 +116,7 @@ function updateMan(u, dt) {
       } else if (u.weapon === 'svd' || u.weapon === 'bur') {
         if (A.cool <= 0) {
           A.cool = rand(1.8, 3.4);
-          const spread = (0.002 + d * 0.000012) / DIFF.acc * (T.isPlayer ? 1.6 : 1) * (T.crouch ? 1.3 : 1) * (1 + 1.5 * Math.exp(-(A.tgT || 0) / 1.5));
+          const spread = (0.002 + d * 0.000012) / DIFF.acc * (T.isPlayer ? 1.6 : 1) * (T.crouch ? 1.3 : 1) * (1 + 1.5 * Math.exp(-(A.tgT || 0) / 1.5)) * pinK(u);
           const dir = V3().copy(tc).sub(eye).normalize(), o = eye.clone().addScaledVector(dir, 0.7);
           fireBullet(o, dir, u.weapon, u, spread); muzzleFx(o, dir); SND.shot(o, 'ak');
         }
@@ -125,7 +125,7 @@ function updateMan(u, dt) {
         if (A.burst <= 0) { A.burst = u.weapon === 'pkm' ? Math.floor(rand(5, 10)) : Math.floor(rand(2, 6)); }
         A.cool = u.weapon === 'pkm' ? 0.09 : 0.11; A.burst--;
         if (A.burst <= 0) A.cool = rand(0.6, 1.6);
-        const spread = (0.012 + d * 0.00016 + (u.spd > 0.5 ? 0.03 : 0) + (T.isPlayer ? 0.018 : 0)) / DIFF.acc * (T.crouch ? 1.4 : 1) * (1 + 1.2 * Math.exp(-(A.tgT || 0) / 1.3));   // the first rounds are hasty
+        const spread = (0.012 + d * 0.00016 + (u.spd > 0.5 ? 0.03 : 0) + (T.isPlayer ? 0.018 : 0)) / DIFF.acc * (T.crouch ? 1.4 : 1) * (1 + 1.2 * Math.exp(-(A.tgT || 0) / 1.3)) * pinK(u);   // the first rounds are hasty
         const dir = V3().copy(tc).sub(eye).normalize(), o = eye.clone().addScaledVector(dir, 0.7);
         fireBullet(o, dir, u.weapon === 'pkm' ? 'pkm' : 'ak', u, spread);
         muzzleFx(o, dir); SND.shot(o, u.weapon === 'pkm' ? 'mg' : 'ak');

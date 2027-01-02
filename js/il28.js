@@ -22,9 +22,10 @@ function buildIl28() {
   // the round body: [half width, half height, middle], t from nose to tail; it rises towards the gunner
   const fn = t => { const n = clamp(t / 0.2, 0, 1), e = Math.sin(n * PI / 2) ** 0.62, k = smooth(0.5, 1, t); return [Math.max(0.02, 0.9 * e * (1 - 0.42 * k)), Math.max(0.02, 0.94 * e * (1 - 0.36 * k)), 0.34 * k - 0.1 * (1 - n)]; };
   const ring = (z, off) => { const [w, h, y] = fn((z - z0) / L); return [w + off, h + off, y]; }, band = (za, zb, a0, a1, off, m, nz = 8, na = 24) => add(surfGeo(nz, na, (i, j) => { const z = lerp(za, zb, i), [w, h, y] = ring(z, off), a = lerp(a0, a1, j); return [Math.sin(a) * w, y + Math.cos(a) * h, z]; }, (i, j) => [j, i]), m);
-  add(hullGeo(z0, L, fn, 30, 60), S);
+  const hull = (za, zb, n) => add(hullGeo(za, zb - za, t => fn((za + t * (zb - za) - z0) / L), 30, n), S), wall = z => { const [w, h, y] = ring(z, -0.01), g = new THREE.CircleGeometry(1, 30); g.scale(w, h, 1); for (const r of [0, PI]) part(b, g.clone(), BSKIN.dark, 0, y, z + (r ? 0.01 : -0.01), 0, r); };   // the nose and the gunner's cabin are hollow, behind glass
+  hull(-6.7, 7.0, 50); wall(-6.7); wall(7.0); band(z0 + 0.02, -6.7, 2.2, 2 * PI - 2.2, 0, S, 16, 20); band(7.0, 8.0, 1.5, 2 * PI - 1.5, 0, S, 6, 24);
   // the navigator's glass: the whole nose, panes between ribs; the bomb-aiming window below
-  band(z0 + 0.02, -6.7, -PI, PI, 0.008, BSKIN.win, 16, 40); for (const z of [-8.25, -7.55, -6.75]) band(z, z + 0.055, -PI, PI, 0.022, S, 1, 40); for (let i = 0; i < 8; i++) { const a = -PI + (i + 0.5) * PI / 4; band(-8.5, -6.7, a - 0.035, a + 0.035, 0.02, S, 12, 1); }
+  band(z0 + 0.02, -6.7, -2.2, 2.2, 0.004, BSKIN.win, 16, 40); tgnMan(b, 0, 0.12, -7.05, 1); part(b, BOX(0.5, 0.05, 1.0), BSKIN.dark, 0, -0.55, -7.2); part(b, CYL(0.05, 0.07, 0.34, 10), M.black, 0, -0.36, -7.75, 0.5); part(b, BOX(0.3, 0.16, 0.12), BSKIN.dark, 0, -0.1, -7.5); for (const z of [-8.25, -7.55, -6.75]) band(z, z + 0.055, -PI, PI, 0.022, S, 1, 40); for (let i = 0; i < 8; i++) { const a = -PI + (i + 0.5) * PI / 4; band(-8.5, -6.7, a - 0.035, a + 0.035, 0.02, S, 12, 1); }
   // the pilot's canopy, set a little to the left in life, in the middle here; its frame and the fairing behind it
   { const c = (z, a, off) => { const t = clamp((z + 6.3) / 2.6, 0, 1), w = 0.47 * Math.sin(Math.min(1, t / 0.35 + 0.06) * PI / 2) * (1 - 0.35 * smooth(0.6, 1, t)), h = (t < 0.33 ? lerp(0.05, 0.62, Math.sin(t / 0.33 * PI / 2)) : lerp(0.62, 0.3, smooth(0.45, 1, t))) + off; return [Math.sin(a) * (w + off), 0.74 + Math.cos(a) * h, z]; };
     const pc = (za, zb, a0, a1, off, m, nz = 16, na = 16) => add(surfGeo(nz, na, (i, j) => c(lerp(za, zb, i), lerp(a0, a1, j), off), (i, j) => [j, i]), m);
@@ -36,8 +37,8 @@ function buildIl28() {
   // the two cannon beside the chin
   for (const s of [-1, 1]) { tubeZ(b, 0.035, 1.5, M.black, s * 0.46, -0.66, -7.3, 10); part(b, BOX(0.15, 0.14, 1.2), S, s * 0.47, -0.64, -6.1); }
   // the gunner: a glazed cabin over a ball with two guns
-  band(7.0, 7.95, -1.5, 1.5, 0.014, BSKIN.win, 8, 20); for (const z of [7.0, 7.45, 7.92]) band(z, z + 0.05, -1.5, 1.5, 0.026, S, 1, 20); for (const a of [-1.5, -0.55, 0.55, 1.5]) band(7.0, 7.95, a - 0.045, a + 0.045, 0.026, S, 6, 1);
-  part(b, new THREE.SphereGeometry(0.46, 20, 14), S, 0, 0.22, 8.1); part(b, BOX(0.5, 0.3, 0.04), BSKIN.win, 0, 0.5, 8.43, -0.5); for (const s of [-1, 1]) tubeZ(b, 0.03, 1.1, M.black, s * 0.16, 0.1, 8.85, 10);
+  band(7.0, 7.95, -1.5, 1.5, 0.014, BSKIN.win, 8, 20); tgnMan(b, 0, 0.66, 7.42, -1); for (const z of [7.0, 7.45, 7.92]) band(z, z + 0.05, -1.5, 1.5, 0.026, S, 1, 20); for (const a of [-1.5, -0.55, 0.55, 1.5]) band(7.0, 7.95, a - 0.045, a + 0.045, 0.026, S, 6, 1);
+  { const [w, h, y] = ring(7.95, 0), g = new THREE.CircleGeometry(1, 30); g.scale(w, h, 1); part(b, g, BSKIN.win, 0, y, 7.95); }   // its guns turn: tailgun.js
   for (const s of [-1, 1]) {
     // a straight wing with a square-cut tip, its flap and aileron
     part(b, foilGeo([[0.6, -1.95, 4.2, 0.52], [3.75, -1.62, 3.6, 0.42], [10.2, -0.95, 2.1, 0.2], [10.72, -0.55, 1.35, 0.08]], s), S, 0, 0.3, 0);

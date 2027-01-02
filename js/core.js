@@ -302,7 +302,7 @@ function loopVoice(kind) {
 }
 function setVoice(v, pos, vol, rate) {
   if (!v) return;
-  const d = camera.position.distanceTo(pos), t = anow();
+  const d = camera.position.distanceTo(pos), t = anow(); if (!isFinite(d + vol + (rate || 0))) return;
   v.g.gain.setTargetAtTime(vol / (1 + d / 30) ** 1.1, t, 0.1);
   v.f.frequency.setTargetAtTime(clamp(9000 / (1 + d / 80), 300, 9000), t, 0.1);
   if (v.p) { _v1.copy(pos).sub(camera.position); const rx = Math.cos(camera.rotation.y), rz = -Math.sin(camera.rotation.y); v.p.pan.setTargetAtTime(d > 1 ? clamp((_v1.x * rx + _v1.z * rz) / d * lrSign(), -0.8, 0.8) : 0, t, 0.1); }

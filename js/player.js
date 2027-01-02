@@ -550,12 +550,12 @@ function updateOnFoot(dt, seat = null) {
     if (PL.lastShot < 2.5) v = Math.max(v, SP.scope || SP.cal === 'bur' ? 0.4 : 0.85); PL.vis = clamp(v, 0.03, 1); }
   PL.spread = lerp(PL.spread, (baseSpread + mvSpread) * (prone ? 0.55 : 1) + (crouch ? -0.002 : 0), Math.min(1, dt * 8));
   if (isPri && MOUSE.l && !busy && PL.fireT <= 0 && (SP.auto || !PL.lHeld)) {
-    if (W.mag > 0) {
+    if (ohBlock(W)) { } else if (W.mag > 0) {
       PL.fireT = SP.rate; W.mag--; PL.lastShot = 0;
       const d = V3(0, 0, -1).applyEuler(camera.rotation), o = camera.position.clone();
       fireBullet(o, d, SP.cal, B, PL.spread);
       const mp = VIEW.pri.muz.getWorldPosition(V3()); muzzleFx(mp, d); SND.shot(o, shotSnd(SP.cal)); flashLight(mp, 6, 12, 0.05);
-      PL.pitch += SP.kick + Math.random() * SP.kick * 0.5; PL.yaw += rand(-1, 1) * SP.kick * 0.35; PL.recoil = 1; PL.spread += SP.kick * 0.5;
+      PL.pitch += SP.kick + Math.random() * SP.kick * 0.5; PL.yaw += rand(-1, 1) * SP.kick * 0.35; PL.recoil = 1; PL.spread += SP.kick * 0.5; ohShot(W, SP);
       if (!SP.auto && !SP.one && SP.rate > 0.8) setTimeout(() => SND.clank(camera.position), 350);   // working the bolt
     } else if (PL.fireT <= 0) { PL.fireT = 0.3; SND.click(); reload(); }
   }

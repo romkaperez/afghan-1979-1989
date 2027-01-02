@@ -37,10 +37,10 @@ function airSoot(a, S, x0, y0, z0, z1, q0, q1, R = 1.35) {
 }
 const _airDet = detAir; detAir = function (t, m, A) {
   _airDet(t, m, A); const a = A.hull, f = A.frame, S = A.S, b = S.bb, e = m.eye, heli = !!m.rotor, L = b.max.z - b.min.z, big = L > 25, ms = m.root.children[0].children.filter(o => o.isMesh);
-  const skin = ms.filter(o => ![M.glass, M.star, M.mark, M.black, M.steel].includes(o.material)).sort((p, q) => q.geometry.attributes.position.count - p.geometry.attributes.position.count)[0]?.material, C = airCast(ms.filter(o => o.material !== M.star && o.material !== M.mark && !(o.material.transparent && o.material !== M.glass))), GL = t === 'su24' ? BSKIN.win : M.glass, hull = t === 'su24' ? BSKIN.fencer : skin;
+  const skin = ms.filter(o => ![M.glass, M.star, M.mark, M.black, M.steel].includes(o.material)).sort((p, q) => q.geometry.attributes.position.count - p.geometry.attributes.position.count)[0]?.material, C = airCast(ms.filter(o => o.material !== M.star && o.material !== M.mark && !(o.material.transparent && o.material !== M.glass))), GL = t === 'su24' || t === 'il28' ? BSKIN.win : M.glass, hull = t === 'su24' ? BSKIN.fencer : t === 'il28' ? BSKIN.beagle : skin;
   // ---- under the glass: a dark tub, panels, seats, the crew ----
   if (e && skin && ms.some(o => o.material === GL)) {
-    const cL = airCast(ms.filter(o => o.material === GL)), cF = airCast(ms.filter(o => o.material === hull)), lid = (x, z) => cL(x, 60, z, 0, -1), flo = (x, z) => { const g = t === 'su24' ? lid(x, z) : null; return cF(x, g ? g.y - 0.04 : 60, z, 0, -1); }, gap = (x, z) => { const g = lid(x, z); if (!g) return false; const h = flo(x, z); return !!h && g.y > h.y + 0.012; };
+    const cL = airCast(ms.filter(o => o.material === GL)), cF = airCast(ms.filter(o => o.material === hull)), lid = (x, z) => cL(x, 60, z, 0, -1), flo = (x, z) => { const g = t === 'su24' || t === 'il28' ? lid(x, z) : null; return cF(x, g ? g.y - 0.04 : 60, z, 0, -1); }, gap = (x, z) => { const g = lid(x, z); if (!g) return false; const h = flo(x, z); return !!h && g.y > h.y + 0.012; };
     // rows across the canopy: the edge of the glass is found by halving, so the outline is smooth
     const P = [], I = [], C = 8, N = 40, dz = 6 / N; let was = false, n = 0;
     const cut = (a0, b0) => { for (let i = 0; i < 6; i++) { const c = (a0 + b0) / 2; gap(0, c) ? a0 = c : b0 = c; } return a0; };   // a0 under the glass, b0 not
@@ -81,7 +81,7 @@ const _airDet = detAir; detAir = function (t, m, A) {
   if (!heli) for (const [x, y, z, r] of nz) for (const s of [-1, 1]) { const i = r > 0.3 ? z - 0.3 : z; airSoot(a, C, x, y, i, i - 2.8, 0.05 * s, 3.1 * s, r + 0.7); }   // scorched skin before the nozzles
 };
 for (const t of Object.keys(VSPEC)) if (/plane|heli/.test(VSPEC[t].cls)) {
-  const b = VSPEC[t].build; VSPEC[t].build = (...x) => { const m = b(...x), h = m.root.children[0]; if (h) for (const o of h.children) if (o.isMesh && (o.material === M.glass || t === 'su24' && o.material === BSKIN.win)) { o.material = AIR.canopy; o.castShadow = false; o.renderOrder = 1; } return m; };
+  const b = VSPEC[t].build; VSPEC[t].build = (...x) => { const m = b(...x), h = m.root.children[0]; if (h) for (const o of h.children) if (o.isMesh && (o.material === M.glass || (t === 'su24' || t === 'il28') && o.material === BSKIN.win)) { o.material = AIR.canopy; o.castShadow = false; o.renderOrder = 1; } return m; };
 }
 // from the pilot's seat the glass outside is taken away: no glare of the front canopy in his eyes
 { const f = ckHull; ckHull = function (u, on) { f(u, on); if (on) { u.m.canG = []; u.root.traverse(o => { if (o.isMesh && o.material === AIR.canopy && o.visible) { o.visible = false; u.m.canG.push(o); } }); } else if (u.m.canG) { for (const o of u.m.canG) o.visible = true; u.m.canG = null; } }; }

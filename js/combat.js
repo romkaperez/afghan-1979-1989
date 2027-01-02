@@ -92,6 +92,7 @@ function rayUnits(o, d, maxD, ignore) {
       const top = u.prone ? 0.5 : u.crouch ? 1.25 : 1.8, ax = u.pos.x, az = u.pos.z;
       const wx = o.x - ax, wz = o.z - az, a = d.x * d.x + d.z * d.z, b = wx * d.x + wz * d.z, c = wx * wx + wz * wz - 0.09;
       if (a < 1e-9) continue;
+      if (PIN.b && b < 0 && -b / a <= best + 2.5) { const q = c + 0.09 - b * b / a, h = o.y - d.y * b / a - u.pos.y; if (q < PIN.R * PIN.R && h > -0.8 && h < 2.7) pinNear(u, Math.sqrt(Math.max(0, q))); }   // it cracks past him (pinned.js)
       const disc = b * b - a * c; if (disc < 0) continue;
       const t = (-b - Math.sqrt(disc)) / a; if (t < 0 || t > best) continue;
       const y = o.y + d.y * t - u.pos.y; if (y < 0 || y > top) continue;
@@ -855,7 +856,7 @@ function updateTraps() {
     if (!t.armed) continue;
     for (const u of UNITS) {
       if (!u.alive || u.inVeh || isAir(u) || u.cls === 'static') continue;
-      if (t.kind === 'tm62') { if (u.kind === 'veh' && u.pos.y - t.pos.y < 3 && Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 1.8) { triggerTrap(t, u); break; } }
+      if (t.kind === 'tm62' || t.kind === 'm15') { if (u.kind === 'veh' && u.pos.y - t.pos.y < 3 && Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 1.8) { triggerTrap(t, u); break; } }
       else if (u.kind !== 'man') continue;
       else if (t.kind === 'pmn') { if (Math.hypot(u.pos.x - t.pos.x, u.pos.z - t.pos.z) < 0.55) { triggerTrap(t, u); break; } }
       else if (segDist2(u.pos, t.pos, t.b) < 0.09 && !u.crouchSafe) { triggerTrap(t, u); break; }
