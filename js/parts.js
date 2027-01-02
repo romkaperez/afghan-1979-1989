@@ -57,7 +57,7 @@ kill = function (u, from, kind) {
   const P = u.pm || (u.pm = pmNew()); if (u.doomT > 0) { if (kind !== 'fire') u.doomT -= 1; if (u.doomT > 0) { u.hp = 1; return; } u.doomEnd = 1; u.hp = 0; return _crDie(u, u.doomBy, kind); }
   u.hp = 1; u.doomBy = from; u.doomT = u.player ? CR.burn : rand(3, 7); P.eng = P.gun = 1; P.rep = null; P.fire = Math.max(P.fire, u.doomT + 2); if (u.cargo && !u.player) unloadTroops(u); if (u === PL.veh) { HUD.warn(Lx(CR_T.out)); COCKPIT.say && isAir(u) && COCKPIT.say('fire'); }
 };
-const pmName = (u, k) => Lx(PM_N[!pmTrk(u) && !isAir(u) ? { trL: 'whL', trR: 'whR' }[k] || k : k]);
+const pmName = (u, k) => k === 'tgn' && TGN.T[u.type] && TGN.T[u.type].radar ? Lx({ ru: 'хвостовая установка', uk: 'хвостова установка', en: 'tail turret' }) : Lx(PM_N[!pmTrk(u) && !isAir(u) ? { trL: 'whL', trR: 'whR' }[k] || k : k]);
 // where things are inside: x, z in halves of the machine (forward is minus)
 function pmLay(u) {
   if (PM.lay[u.type]) return PM.lay[u.type]; let L; const t = u.type;
@@ -197,7 +197,7 @@ function pmDraw(u) {
   if (air) {
     if (u.cls === 'heli') { for (const [rz, rr] of u.m.rings || [[0, h.z * 0.78]]) { const [a, b] = at([0, rz / h.z]), R = Math.min(W / 2 - 6, rr * sc); x.strokeStyle = 'rgba(14,12,8,.6)'; x.lineWidth = 6; x.beginPath(); x.arc(a, b, R, 0, 7); x.stroke(); x.strokeStyle = pmCss(P.rot); x.lineWidth = 2.4; x.setLineDash([9, 6]); x.stroke(); x.setLineDash([]); } eng([0, 0.02], P.eng); fuel([0, 0.24], P.fuel); }
     else { const n = u.m.props ? u.m.props.length : (u.m.nozzles || [0]).length, two = u.S.high || u.S.transport || n > 2; if (two) for (const e of [-0.42, 0.42]) eng([e, -0.08], P.eng); else if (n > 1) eng([0, 0.62], P.eng); else eng([0, 0.62], P.eng); fuel([0, 0.05], P.fuel); }
-    man(L.pil[0], P.pil); { const Q = TGN_CREW[u.type]; if (Q) { if (Q.nav) man(Q.nav, 0); if (Q.tgn) man(Q.tgn, P.tgn); } }   // tailgun.js
+    man(L.pil[0], P.pil); { const Q = TGN_CREW[u.type]; if (Q) { if (Q.nav) man(Q.nav, 0); const far = TGN.T[u.type].radar; if (Q.tgn) man(Q.tgn, far ? 0 : P.tgn); if (far) box([0, 0.9], s * 0.9, s * 0.8, P.tgn, () => { for (const e of [-1, 1]) x.fillRect(e * 4 - 1.5, -6, 3, 12); }); } }   // tailgun.js
   } else { eng(L.eng[0], P.eng); fuel(L.fuel[0], P.fuel); if (L.ammo) for (const q of L.ammo) amm(q, P.ammo); }
   if (B.tur) { const a = W / 2 + B.px * sc, b = H / 2 + (B.pz - cz) * sc; x.save(); x.translate(a, b); x.rotate(-(u.m.turret ? u.m.turret.rotation.y : 0)); x.globalAlpha = 0.93; x.drawImage(PM.c2, -a, -b); x.restore(); }
   if (!air) { const cr = P.cr || crRoles(u).map(r => ({ r, h: 1 })), S = u.cls === 'tank' ? { drv: [-0.3, -0.72], gun: [0.34, -0.12], com: [0.34, 0.24], load: [-0.36, 0.06] } : L.crew.length > 1 ? { drv: L.crew[0], gun: L.crew[1], com: [L.crew[0][0], L.crew[0][1] + 0.34] } : { drv: L.crew[0], gun: [0, 0.35] }; const o = crRoles(u); cr.forEach((m, i) => { const q = S[o[i]]; if (!q) return; man(q, m.h <= 0 ? 1 : m.h < 0.3 ? 0.6 : m.h < 0.6 ? 0.3 : 0); if (m.h <= 0) { const [a, b] = at(q); x.strokeStyle = '#160a06'; x.lineWidth = 3.4; x.beginPath(); x.moveTo(a - 8, b - 9); x.lineTo(a + 8, b + 9); x.moveTo(a + 8, b - 9); x.lineTo(a - 8, b + 9); x.stroke(); } }); }
