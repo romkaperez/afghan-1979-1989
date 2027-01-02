@@ -2,7 +2,7 @@
 // ======================= NUCLEAR IL-28 =======================
 // The first Soviet jet front-line bomber, 1950: straight wings, two VK-1 engines in long pods under them, a glazed nose for the navigator, a
 // gunner with two cannon in the tail. Slow and without afterburner, but sturdy; one nuclear bomb or three tonnes of iron bombs inside the
-// body. Only in the nuclear escalation, as the Su-24 is (nukejets.js).
+// body. It flies in every battle; the nuclear bomb is in its list only in the nuclear escalation.
 VSPEC.il28 = { cls: 'plane', arm: 1, hp: 900, build: buildIl28, gun: 'gsh23', bombs: 4, aam: 0, vmax: 250, maxV: 215, ptr: 0.42 };
 GEAR.il28 = { H: 2.35, pm: 0.16, n: -5.6, m: [3.75, 0.6], r: 0.5 };
 ENG.il28 = { v: 1.0, R: 1300, roar: [360, 0.85], hiss: [1400, 0.38], hz: 1700, w: [[1, 0.07], [1.02, 0.05], [2.02, 0.02]] };   // two VK-1: the whistle of the MiG-15, doubled and beating
@@ -60,5 +60,6 @@ function buildIl28() {
 }
 { const b = VSPEC.il28.build; VSPEC.il28.build = () => { const m = b(); try { return detApply('il28', m); } catch (e) { console.error('detail il28', e); return m; } }; }
 NK_PLANES.push('il28');
-{ const f = nkArms; nkArms = function (on) { f(on); const A = ARMS.il28, i = A.indexOf(NK_LOAD), V = VEH_CHOICE.sov, j = V.indexOf('il28'); if (i >= 0) A.splice(i, 1); if (on && j < 0) V.splice(V.indexOf('su24') + 1, 0, 'il28'); else if (!on && j >= 0) V.splice(j, 1); }; }
+VEH_CHOICE.sov.splice(VEH_CHOICE.sov.indexOf('tu22'), 0, 'il28');
+{ const f = nkArms, N = ARMS.il28[0]; nkArms = function (on) { f(on); const A = ARMS.il28, i = A.indexOf(NK_LOAD); if (i >= 0) A.splice(i, 1); const j = A.indexOf(N); if (on && j < 0) A.unshift(N); else if (!on && j >= 0) A.splice(j, 1); }; }
 Object.assign(NUKE_STR.ru, { veh_il28: 'Ил-28 (бомбардировщик)' }); Object.assign(NUKE_STR.uk, { veh_il28: 'Іл-28 (бомбардувальник)' }); Object.assign(NUKE_STR.en, { veh_il28: 'Il-28 «Beagle» bomber' });

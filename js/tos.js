@@ -51,7 +51,7 @@ PSPEC.r220 = { v: 0, g: 9.8, size: 9, r: 24, dmg: 1250, kind: 'blast', life: 30,
 PHP.r220 = 90; if (typeof ENG !== 'undefined') ENG.tos1 = ENG.t62; D2_NUM.tos1 = ['hull', 1.5, -0.4, 0.26, 3, D2_W];
 { const f = VSPEC.tos1.build; VSPEC.tos1.build = () => { const m = f(); try { return detApply('tos1', m); } catch (e) { console.error('detail tos1', e); return m; } }; }
 VEH_CHOICE.sov.splice(VEH_CHOICE.sov.indexOf('grad') + 1, 0, 'tos1');
-Object.assign(NUKE_STR.ru, { veh_tos1: 'ТОС-1 «Буратино»' }); Object.assign(NUKE_STR.uk, { veh_tos1: 'ТОС-1 «Буратіно»' }); Object.assign(NUKE_STR.en, { veh_tos1: 'TOS-1 «Buratino» flamethrower' });
+Object.assign(STR.ru, { veh_tos1: 'ТОС-1 «Буратино»' }); Object.assign(STR.uk, { veh_tos1: 'ТОС-1 «Буратіно»' }); Object.assign(STR.en, { veh_tos1: 'TOS-1 «Buratino» flamethrower' });
 
 // ---- the salvo ----
 const tosN = u => u.tosN ?? (u.tosN = TOS.n);
